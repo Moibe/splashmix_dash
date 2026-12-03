@@ -134,7 +134,11 @@
   const FACEID_SPACE_URL = 'https://moibe-instantid2.hf.space'
   const FACEID_API = '/faceid-api'  // Proxy para evitar CORS
   const isDev = import.meta.env.DEV
-  
+
+  // El logo lleva al sitio principal del dominio desde el que se sirve la app
+  // (imagen.vibradual.com → vibradual.com, imagen.splashmix.ink → splashmix.ink), sin fijar ninguno.
+  const siteDomain = window.location.hostname.match(/^[a-z0-9-]+\.([a-z0-9-]+\.[a-z]{2,})$/i)?.[1] || 'splashmix.ink'
+
   // ⚙️ Configuración: Bandera para mostrar toast de clasificación en producción
   const showClassificationToastInProd = false // Cambiar a true para ver el toast en producción
   
@@ -2073,7 +2077,7 @@
 <main>
   <div class="header-top">
     <div class="header-left">
-      <a href="https://splashmix.ink" class="logo">
+      <a href="https://{siteDomain}" class="logo">
         <span>splashmix.ink</span>
         <span>🐙</span>
       </a>
