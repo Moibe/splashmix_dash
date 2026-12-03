@@ -23,12 +23,17 @@ export const MAX_IMAGEN_BYTES = 10 * 1024 * 1024;
 // Cada proveedor es una cuenta de Hugging Face con su cuota de GPU: una variable HF_TOKEN_<NOMBRE>
 // por cuenta (HF_TOKEN_MOIBE, ..., HF_TOKEN_COSTO). Los nombres coinciden con src/lib/proveedores.js.
 const PREFIJO_TOKEN = 'HF_TOKEN_';
+// Un token de Hugging Face es "hf_" + letras y números (37 caracteres). Cualquier otro valor, como el
+// "hf_..." de .env.example, cuenta como vacío: si contara, la página rotaría hacia esa cuenta y
+// Hugging Face trataría la llamada como anónima (la cuota de la IP del servidor, compartida por todos).
+const FORMA_TOKEN = /^hf_[A-Za-z0-9]{30,}$/;
 
 export function tokensHf(): Record<string, string> {
 	const tokens: Record<string, string> = {};
 	for (const [nombre, valor] of Object.entries(env)) {
-		if (nombre.toUpperCase().startsWith(PREFIJO_TOKEN) && valor?.trim()) {
-			tokens[nombre.slice(PREFIJO_TOKEN.length).toLowerCase()] = valor.trim();
+		const token = valor?.trim() ?? '';
+		if (nombre.toUpperCase().startsWith(PREFIJO_TOKEN) && FORMA_TOKEN.test(token)) {
+			tokens[nombre.slice(PREFIJO_TOKEN.length).toLowerCase()] = token;
 		}
 	}
 	return tokens;
