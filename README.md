@@ -20,8 +20,9 @@ Files of interest:
 
 Env setup:
 - Copy [.env.example](.env.example) to [.env](.env) and fill values.
-- To enable prompt classification, set `VITE_OPENAI_API_KEY` in [.env](.env).
-- In production, ensure the server’s [.env](.env) includes the same variable; the deploy workflow reads it before build.
+- Never put a secret key in [.env](.env): every `VITE_` variable is inlined into the public JS bundle.
+- Image generation, FaceID, prompt classification and style detection go through the intermediate server `splashmix-proxy` (HF Space `Moibe/splashmix-proxy`), which holds the OpenAI and Hugging Face keys as Space secrets. Set `VITE_PROXY_URL` to point at a local copy.
+- The deploy workflow reads the server's [.env](.env) before building and refuses to publish a bundle that contains something shaped like an OpenAI or HF key.
 
 Next steps I can do for you:
 - Switch to SvelteKit or add TypeScript

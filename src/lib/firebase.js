@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, increment, query, where, getDocs, deleteField, onSnapshot } from 'firebase/firestore'
 import { dbQuota } from './firebaseQuota'
-import { tokens, proveedores, process_cost, process_margin, api_cost } from './bridges'
+import { proveedores, process_cost, process_margin, api_cost } from './proveedores'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -130,7 +130,6 @@ export async function revisorCuotas() {
       // NO actualizar cuota aquí - se hará DESPUÉS de que se genere la imagen exitosamente
       return {
         proveedor: proveedor,
-        token: tokens[proveedor],
         quotaDisponible: quotaDisponible,
         quotaUsada: process_cost
       }
@@ -141,7 +140,6 @@ export async function revisorCuotas() {
   console.log('❌ Ningún proveedor tiene cuota suficiente - usando crédito COSTO')
   return {
     proveedor: 'costo',
-    token: tokens.costo,
     quotaDisponible: 0,
     quotaUsada: api_cost
   }

@@ -4,7 +4,7 @@
   import { user } from './lib/authStore'
   import { auth } from './lib/firebase'
   import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
-  import { Client, handle_file } from '@gradio/client'
+  import { generarImagen, postForm } from './lib/proxy'
   import { onMount } from 'svelte'
   import { revisorCuotas, actualizarCuotaDespuesDeGenerar, marcarProveedorSinCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from './lib/firebase'
   import { detectarEstilos } from './lib/openaiStyleDetector'
@@ -130,9 +130,6 @@
   let languageToastMessage = '' // Mensaje del toast de idioma
   let userLanguageSet = false // Rastrear si ya se estableció el idioma del usuario
   
-  const SPACE_URL = 'https://black-forest-labs-flux-2-dev.hf.space'
-  const FACEID_SPACE_URL = 'https://moibe-instantid2.hf.space'
-  const FACEID_API = '/faceid-api'  // Proxy para evitar CORS
   const isDev = import.meta.env.DEV
 
   // El logo lleva al sitio principal del dominio desde el que se sirve la app
@@ -462,139 +459,23 @@
         imageUrl = null
         providerInfo = await revisorCuotas()
         selectedProvider = providerInfo.proveedor
-        const hfToken = providerInfo.token
 
         console.log(`🔄 Intento ${attempt}/${maxAttempts}`)
         console.log(`✅ Proveedor seleccionado: ${providerInfo.proveedor}`)
 
         try {
-          console.log('🔗 Conectando a InstantID2 via proxy...')
-          
-          // === PASO 1: Subir imágenes al Space ===
-          console.log('📁 Subiendo imágenes al Space...')
+          // El servidor intermedio sube las imágenes al Space de InstantID con el token del proveedor.
           const formData = new FormData()
-          formData.append('files', faceBlob, 'face.png')
-          formData.append('files', poseBlob, 'pose.png')
-          
-          const uploadResponse = await fetch(`${FACEID_API}/gradio_api/upload`, {
-            method: 'POST',
-            headers: hfToken ? { 'Authorization': `Bearer ${hfToken}` } : {},
-            body: formData
-          })
-          
-          if (!uploadResponse.ok) {
-            throw new Error(`Error subiendo imágenes: ${uploadResponse.status}`)
-          }
-          
-          const uploadedFiles = await uploadResponse.json()
-          console.log('✅ Imágenes subidas:', uploadedFiles)
-          // Gradio devuelve: ["/tmp/gradio/...", "/tmp/gradio/..."]
-          const uploadedFacePath = uploadedFiles[0]
-          const uploadedPosePath = uploadedFiles[1] || uploadedFiles[0]  // Usar segunda imagen o la misma
-          
-          // === PASO 2: Llamar al endpoint de predicción con el path del servidor ===
-          console.log('📤 Enviando request a /generate_image...')
-          const predictResponse = await fetch(`${FACEID_API}/gradio_api/call/generate_image`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(hfToken ? { 'Authorization': `Bearer ${hfToken}` } : {})
-            },
-            body: JSON.stringify({
-              data: [
-                { path: uploadedFacePath, meta: { _type: "gradio.FileData" } }, // face_image_path
-                { path: uploadedPosePath, meta: { _type: "gradio.FileData" } }, // pose_image_path
-                textContent.trim(),
-                // "(lowres, low quality, worst quality:1.2), (text:1.2), watermark, (frame:1.2), deformed, ugly, deformed eyes, blur, out of focus, blurry, deformed cat, deformed, photo, anthropomorphic cat, monochrome, photo, pet collar, gun, weapon, blue, 3d, drones, drone, buildings in background, green",
-                "",  // negative_prompt (comentado - usar line anterior si lo necesitas)
-                "(No style)",   // style_name
-                30,             // num_steps
-                0.8,            // identitynet_strength_ratio
-                0.8,            // adapter_strength_ratio
-                0.4,            // canny_strength
-                0.4,            // depth_strength
-                ["depth"],      // controlnet_selection
-                5,              // guidance_scale
-                Math.floor(Math.random() * 2147483647), // seed
-                "EulerDiscreteScheduler",               // scheduler
-                false,          // enable_LCM
-                true            // enhance_face_region
-              ]
-            })
-          })
-          
-          if (!predictResponse.ok) {
-            const errText = await predictResponse.text()
-            throw new Error(`Error en predicción: ${predictResponse.status} - ${errText}`)
-          }
-          
-          const predictResult = await predictResponse.json()
-          const eventId = predictResult.event_id
-          console.log('✅ Predicción iniciada, event_id:', eventId)
-          
-          // === PASO 3: Obtener resultado (SSE polling) ===
-          console.log('⏳ Esperando resultado...')
-          const resultResponse = await fetch(`${FACEID_API}/gradio_api/call/generate_image/${eventId}`, {
-            headers: hfToken ? { 'Authorization': `Bearer ${hfToken}` } : {}
-          })
-          
-          if (!resultResponse.ok) {
-            throw new Error(`Error obteniendo resultado: ${resultResponse.status}`)
-          }
-          
-          const resultText = await resultResponse.text()
-          console.log('📦 Respuesta SSE:', resultText)
-          
-          // Parsear respuesta SSE para encontrar el evento "process_completed" o "complete"
-          // El formato es stream, así que pueden llegar múltiples líneas y eventos
-          const lines = resultText.split('\n')
-          let resultData = null
-          
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.substring(6))
-                // Si data es un array y tiene elementos, asumimos que es el resultado final
-                // (los eventos intermedios "generating" suelen tener otro formato o null)
-                if (Array.isArray(data) && data.length > 0) {
-                   resultData = data
-                   // No hacemos break por si hay más líneas posteriores con el resultado final
-                }
-              } catch (e) {
-                console.warn('⚠️ No se pudo parsear línea:', line)
-              }
-            }
-          }
-          
-          console.log('📦 Resultado final seleccionado:', resultData)
+          formData.append("cara", faceBlob, "face.png")
+          formData.append("pose", poseBlob, "pose.png")
+          formData.append("prompt", textContent.trim())
+          formData.append("proveedor", selectedProvider)
 
-          // Extraer URL de la imagen
-          if (resultData && Array.isArray(resultData) && resultData.length > 0) {
-            // El resultado suele ser [ { image: { path: "..." } }, ... ] o [ { path: "..." } ]
-            // O a veces [ "ruta/temporal" ]
-            const item = resultData[0]
-            
-            console.log('🔍 Inspeccionando item 0:', item)
-
-            if (item && item.url) {
-              imageUrl = item.url.replace(FACEID_SPACE_URL, FACEID_API)
-            } else if (item && item.path) {
-              imageUrl = `${FACEID_API}/gradio_api/file=${item.path}`
-            } else if (item && item.image && item.image.path) {
-              // Estructura anidada común en algunos componentes
-              imageUrl = `${FACEID_API}/gradio_api/file=${item.image.path}`
-            } else if (item && item.image && item.image.url) {
-              imageUrl = item.image.url.replace(FACEID_SPACE_URL, FACEID_API)
-            } else if (typeof item === 'string' && item.startsWith('/')) {
-              // Ruta absoluta temporal
-              imageUrl = `${FACEID_API}/gradio_api/file=${item}`
-            } else if (typeof item === 'string' && item.startsWith('http')) {
-              imageUrl = item.replace(FACEID_SPACE_URL, FACEID_API)
-            }
-          }
+          const result = await postForm("/faceid", formData)
+          imageUrl = result?.url || null
 
           if (!imageUrl) {
-            throw new Error('No se obtuvo URL de imagen del Space')
+            throw new Error("No se obtuvo URL de imagen del Space")
           }
 
           generationSuccess = true
@@ -602,7 +483,7 @@
         } catch (attemptError) {
           const message = attemptError?.message || ''
           const lowered = typeof message === 'string' ? message.toLowerCase() : ''
-          const quotaExceeded = lowered.includes('pro gpu quota') || lowered.includes('free gpu quota')
+          const quotaExceeded = attemptError?.motivo === 'cuota_gpu' || lowered.includes('pro gpu quota') || lowered.includes('free gpu quota')
 
           if (quotaExceeded && selectedProvider && selectedProvider !== 'costo') {
             await marcarProveedorSinCuota(selectedProvider)
@@ -687,7 +568,8 @@
     showRating = false
     showAdvice = false
     showToast = true
-    const hasOpenAI = !!import.meta.env.VITE_OPENAI_API_KEY
+    // La clasificación y los estilos los consulta el servidor intermedio; si falla, la generación sigue igual.
+    const hasOpenAI = true
     if (hasOpenAI) {
       toastMessage = $t('toasts.analyzing')
     } else {
@@ -821,43 +703,21 @@
         seed = null
         providerInfo = await revisorCuotas()
         selectedProvider = providerInfo.proveedor
-        const hfToken = providerInfo.token
-
         console.log(`✅ Proveedor seleccionado: ${providerInfo.proveedor}`)
         console.log(`📊 Cuota disponible: ${providerInfo.quotaDisponible} segundos`)
-        console.log('🔑 Token:', hfToken ? `✅ Presente (${hfToken.slice(0, 10)}...)` : '❌ No encontrado')
-        console.log('🔐 Token completo para verificación:', hfToken)
 
         try {
-          console.log('🔗 Conectando a Space:', SPACE_URL)
-          console.log('📤 Parámetros de conexión:', { token: hfToken ? '✅ Presente' : '❌ No encontrado' })
-          const client = await Client.connect(SPACE_URL, { token: hfToken })
-          console.log('✅ Conexión exitosa al Space')
-
-          const result = await client.predict('/infer', {
+          // El servidor intermedio llama al Space con el token del proveedor; este sitio no tiene tokens.
+          const result = await generarImagen({
             prompt: cleanedPrompt,
-            input_images: [],
             seed: useRandom ? 0 : explicitSeed,
             randomize_seed: useRandom,
-            width: 1024,
-            height: 1024,
-            num_inference_steps: 30,
-            guidance_scale: 4,
-            prompt_upsampling: false
+            proveedor: selectedProvider
           })
 
-          console.log('📦 Respuesta del Space:', result)
-
-          if (result.data && Array.isArray(result.data)) {
-            const imageData = result.data[0]
-            seed = result.data[1]
-
-            if (imageData && imageData.url) {
-              imageUrl = imageData.url
-            } else if (typeof imageData === 'string' && imageData.startsWith('http')) {
-              imageUrl = imageData
-            }
-          }
+          console.log('📦 Respuesta del servidor:', result)
+          imageUrl = result?.url || null
+          seed = result?.seed ?? null
 
           if (!imageUrl) {
             throw new Error('No se obtuvo URL de imagen del Space')
@@ -867,7 +727,7 @@
         } catch (attemptError) {
           const message = attemptError?.message || ''
           const lowered = typeof message === 'string' ? message.toLowerCase() : ''
-          const quotaExceeded = lowered.includes('pro gpu quota') || lowered.includes('free gpu quota')
+          const quotaExceeded = attemptError?.motivo === 'cuota_gpu' || lowered.includes('pro gpu quota') || lowered.includes('free gpu quota')
 
           if (quotaExceeded && selectedProvider && selectedProvider !== 'costo') {
             await marcarProveedorSinCuota(selectedProvider)
@@ -972,7 +832,7 @@
       error = 'Error al generar la imagen: ' + (err.message || 'Intenta de nuevo')
       generatedImage = null
       const errLower = typeof err?.message === 'string' ? err.message.toLowerCase() : ''
-      const quotaExceeded = errLower.includes('pro gpu quota') || errLower.includes('free gpu quota')
+      const quotaExceeded = err?.motivo === 'cuota_gpu' || errLower.includes('pro gpu quota') || errLower.includes('free gpu quota')
       if (quotaExceeded && selectedProvider && selectedProvider !== 'costo') {
         await marcarProveedorSinCuota(selectedProvider)
       }

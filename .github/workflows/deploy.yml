@@ -33,13 +33,22 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H "$DROPLET" >> ~/.ssh/known_hosts
 
-      - name: Download sensitive files from server
+      # El .env solo trae valores públicos (config web de Firebase, URLs). Las claves de OpenAI
+      # y Hugging Face viven como secretos del servidor intermedio (splashmix-proxy), no aquí.
+      - name: Download env from server
         run: |
-          scp "root@$DROPLET:/root/code/splashmix_dash/src/lib/bridges.js" src/lib/
           scp "root@$DROPLET:/root/code/splashmix_dash/.env" .env
 
       - name: Build project
         run: npm run build
+
+      # Todo lo que hay en dist/ lo puede leer cualquier visitante: si se coló una clave, no se publica.
+      - name: Check bundle has no secret keys
+        run: |
+          if grep -rEo 'sk-(proj-)?[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}' dist/; then
+            echo "❌ El bundle contiene algo con forma de clave de OpenAI o Hugging Face. No se publica."
+            exit 1
+          fi
 
       - name: Pull latest code on server
         run: |
