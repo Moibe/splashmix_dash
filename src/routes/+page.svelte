@@ -1,16 +1,18 @@
 <script>
-  import LoginButton from './lib/LoginButton.svelte'
-  import LanguageSwitcher from './lib/LanguageSwitcher.svelte'
-  import { user } from './lib/authStore'
-  import { auth } from './lib/firebase'
+
+
+  import LoginButton from '$lib/LoginButton.svelte'
+  import LanguageSwitcher from '$lib/LanguageSwitcher.svelte'
+  import { user } from '$lib/authStore'
+  import { auth } from '$lib/firebase'
   import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
-  import { generarImagen, postForm } from './lib/proxy'
+  import { generarImagen, postForm } from '$lib/api'
   import { onMount } from 'svelte'
-  import { revisorCuotas, actualizarCuotaDespuesDeGenerar, marcarProveedorSinCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from './lib/firebase'
-  import { detectarEstilos } from './lib/openaiStyleDetector'
-  import { getRandomAdvice } from './lib/adviceTexts'
+  import { revisorCuotas, actualizarCuotaDespuesDeGenerar, marcarProveedorSinCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
+  import { detectarEstilos } from '$lib/openaiStyleDetector'
+  import { getRandomAdvice } from '$lib/adviceTexts'
   import { t, locale } from 'svelte-i18n'
-  import { getLanguageByCountry } from './lib/countryLanguageMap'
+  import { getLanguageByCountry } from '$lib/countryLanguageMap'
   import { getDoc } from 'firebase/firestore'
   
   // Cargar configuraciones al iniciar la aplicación
@@ -32,88 +34,62 @@
   })
   
   let name = 'Svelte Moibe'
-  let textContent = ''
-  let textareaElement = null // Referencia al textarea del DOM
-  let generatedImage = null
-  let isLoading = false
-  let error = null
-  let progress = 0
+  let textContent = $state('')
+  let textareaElement = $state(null) // Referencia al textarea del DOM
+  let generatedImage = $state(null)
+  let isLoading = $state(false)
+  let error = $state(null)
+  let progress = $state(0)
   let progressInterval = null
-  let seedInput = '182'
-  let randomizeSeed = false
-  let lastSeed = null
-  let showFullImage = false
-  let showFullFaceIDImage = false
+  let seedInput = $state('182')
+  let randomizeSeed = $state(false)
+  let lastSeed = $state(null)
+  let showFullImage = $state(false)
+  let showFullFaceIDImage = $state(false)
   let selectedProvider = null
   let providerInfo = null
-  let showLoginPrompt = false
-  let showToast = false
-  let toastMessage = $t('toasts.creatingImage')
-  let showToastClassification = false
-  let toastClassification = ''
+  let showLoginPrompt = $state(false)
+  let showToast = $state(false)
+  let toastMessage = $state($t('toasts.creatingImage'))
+  let showToastClassification = $state(false)
+  let toastClassification = $state('')
   
   function handleTextareaKeydown(event) {
     if (event.key === 'Enter') {
       event.preventDefault()
     }
   }
-  let showToastEstilos = false
-  let toastEstilos = ''
-  let showToastCaravaggio = false
-  let toastCaravaggio = ''
+  let showToastEstilos = $state(false)
+  let toastEstilos = $state('')
+  let showToastCaravaggio = $state(false)
+  let toastCaravaggio = $state('')
   let estadoCaravaggio = 'sin estilo agregado' // Rastrear si se agregó Caravaggio
   let lastClassification = null // Almacenar clasificación para usar en registro de API
   let lastEstilos = [] // Almacenar estilos detectados para usar en registro
   let originalPrompt = '' // Almacenar prompt original sin modificaciones
-  let showRating = false // Mostrar componente de calificación
-  let showAdvice = false // Mostrar recuadro de consejos
-  let userRating = 0 // Calificación del usuario (1-5)
-  let hoveredRating = 0 // Estrella que está siendo hoveada
-  let lastId = null // Almacenar ID de registro para guardar calificación después
-  let currentAdvice = '' // Consejo aleatorio
-  let fieldsCleaned = false // Flag para asegurar que se ejecuta solo una vez
-  let showActionCallModal = false // Mostrar modal de action_call
-  let showWelcomeModal = false // Mostrar modal de bienvenida
-  let modalPrice = null // Precio dinámico según país para la modal
-  let loadingPayment = false // Mostrar spinner de carga en el botón de comprar
+  let showRating = $state(false) // Mostrar componente de calificación
+  let showAdvice = $state(false) // Mostrar recuadro de consejos
+  let userRating = $state(0) // Calificación del usuario (1-5)
+  let hoveredRating = $state(0) // Estrella que está siendo hoveada
+  let lastId = $state(null) // Almacenar ID de registro para guardar calificación después
+  let currentAdvice = $state('') // Consejo aleatorio
+  let fieldsCleaned = $state(false) // Flag para asegurar que se ejecuta solo una vez
+  let showActionCallModal = $state(false) // Mostrar modal de action_call
+  let showWelcomeModal = $state(false) // Mostrar modal de bienvenida
+  let modalPrice = $state(null) // Precio dinámico según país para la modal
+  let loadingPayment = $state(false) // Mostrar spinner de carga en el botón de comprar
   // 🏷️ BANDERA DE PESTAÑAS: Cambiar a false para ocultar pestañas y mostrar solo sección "Imagen"
   let showTabs = false // Controla si se muestran las pestañas o solo la sección default
-  let activeTab = 'generate' // 'generate' o 'newTab'
-  let uploadedImage = null // Imagen facial cargada por el usuario
-  let uploadedPoseImage = null // Imagen de pose cargada por el usuario
-  let faceIDGeneratedImage = null // Imagen generada con Face ID
+  let activeTab = $state('generate') // 'generate' o 'newTab'
+  let uploadedImage = $state(null) // Imagen facial cargada por el usuario
+  let uploadedPoseImage = $state(null) // Imagen de pose cargada por el usuario
+  let faceIDGeneratedImage = $state(null) // Imagen generada con Face ID
 
-  // Cuando las pestañas están ocultas, forzar la sección default (Imagen)
-  $: if (!showTabs && activeTab !== 'generate') {
-    activeTab = 'generate'
-  }
 
-  // Asegurar campos de usuario cuando ingresa o inicia sesión (una sola vez)
-  $: if ($user && !fieldsCleaned) {
-    fieldsCleaned = true
-    asegurarCamposUsuario($user.uid).catch(err => {
-      console.warn('⚠️ Error asegurando campos al cargar:', err)
-    })
-    limpiarCamposDebug($user.uid).catch(err => {
-      console.warn('⚠️ Error limpiando campos de debug:', err)
-    })
-  }
 
-  // Obtener precio cuando se abre el modal
-  $: if (showActionCallModal && $user) {
-    obtenerPrecioActual($user.uid).then(priceInfo => {
-      if (priceInfo) {
-        modalPrice = priceInfo
-      }
-    })
-  }
 
   // Mostrar modal de bienvenida apenas carga la página
-  let welcomeShownInSession = false
-  $: if (!welcomeShownInSession && !sessionStorage.getItem('welcomeShown')) {
-    showWelcomeModal = true
-    welcomeShownInSession = true
-  }
+  let welcomeShownInSession = $state(false)
 
   async function handleGoogleLoginFromWelcome() {
     try {
@@ -126,9 +102,9 @@
     }
   }
 
-  let showLanguageToast = false // Mostrar toast de idioma seleccionado
-  let languageToastMessage = '' // Mensaje del toast de idioma
-  let userLanguageSet = false // Rastrear si ya se estableció el idioma del usuario
+  let showLanguageToast = $state(false) // Mostrar toast de idioma seleccionado
+  let languageToastMessage = $state('') // Mensaje del toast de idioma
+  let userLanguageSet = $state(false) // Rastrear si ya se estableció el idioma del usuario
   
   const isDev = import.meta.env.DEV
 
@@ -151,10 +127,6 @@
     console.warn = () => {}
   }
 
-  // Detectar idioma cuando el usuario se loguea
-  $: if ($user && !userLanguageSet) {
-    detectUserLanguage()
-  }
 
   async function detectUserLanguage() {
     try {
@@ -229,18 +201,7 @@
     }
   }
   
-  // Limpiar imagen y texto cuando cierra sesión
-  $: if (!$user) {
-    generatedImage = null
-    textContent = ''
-  }
 
-  // Cerrar el modal de login después de unos segundos cuando el usuario se loguea
-  $: if ($user && showLoginPrompt) {
-    setTimeout(() => {
-      showLoginPrompt = false
-    }, 2500)
-  }
   function parseSeed(value) {
     if (value === '' || value === null || value === undefined) return null
     const parsed = Number(value)
@@ -595,7 +556,7 @@
 
       // Clasificar el prompt con OpenAI (no bloquea la generación)
       if (hasOpenAI) {
-        import('./lib/openaiClassifier').then(async (m) => {
+        import('$lib/openaiClassifier').then(async (m) => {
           try {
             const { classifyPrompt, summarizeLabels } = m
             const cls = await classifyPrompt(textContent)
@@ -627,7 +588,7 @@
         })
 
         // Detectar estilos artísticos
-        import('./lib/openaiStyleDetector').then(async (m) => {
+        import('$lib/openaiStyleDetector').then(async (m) => {
           try {
             const { detectarEstilos } = m
             console.log('🎨 DETECCIÓN DE ESTILOS INICIADA')
@@ -849,6 +810,61 @@
       setTimeout(() => { showToast = false }, 2500)
     }
   }
+  // Cuando las pestañas están ocultas, forzar la sección default (Imagen)
+  $effect.pre(() => {
+    if (!showTabs && activeTab !== 'generate') {
+      activeTab = 'generate'
+    }
+  });
+  // Asegurar campos de usuario cuando ingresa o inicia sesión (una sola vez)
+  $effect.pre(() => {
+    if ($user && !fieldsCleaned) {
+      fieldsCleaned = true
+      asegurarCamposUsuario($user.uid).catch(err => {
+        console.warn('⚠️ Error asegurando campos al cargar:', err)
+      })
+      limpiarCamposDebug($user.uid).catch(err => {
+        console.warn('⚠️ Error limpiando campos de debug:', err)
+      })
+    }
+  });
+  // Obtener precio cuando se abre el modal
+  $effect.pre(() => {
+    if (showActionCallModal && $user) {
+      obtenerPrecioActual($user.uid).then(priceInfo => {
+        if (priceInfo) {
+          modalPrice = priceInfo
+        }
+      })
+    }
+  });
+  $effect.pre(() => {
+    if (!welcomeShownInSession && !sessionStorage.getItem('welcomeShown')) {
+      showWelcomeModal = true
+      welcomeShownInSession = true
+    }
+  });
+  // Detectar idioma cuando el usuario se loguea
+  $effect.pre(() => {
+    if ($user && !userLanguageSet) {
+      detectUserLanguage()
+    }
+  });
+  // Limpiar imagen y texto cuando cierra sesión
+  $effect.pre(() => {
+    if (!$user) {
+      generatedImage = null
+      textContent = ''
+    }
+  });
+  // Cerrar el modal de login después de unos segundos cuando el usuario se loguea
+  $effect.pre(() => {
+    if ($user && showLoginPrompt) {
+      setTimeout(() => {
+        showLoginPrompt = false
+      }, 2500)
+    }
+  });
 </script>
 
 <style>
@@ -1912,7 +1928,7 @@
   }
 </style>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} />
 
 {#if showToast}
   <div class="toast">{toastMessage}</div>
@@ -1954,14 +1970,14 @@
     <button 
       class="tab-btn" 
       class:active={activeTab === 'generate'}
-      on:click={() => activeTab = 'generate'}
+      onclick={() => activeTab = 'generate'}
     >
       Imagen
     </button>
     <button 
       class="tab-btn" 
       class:active={activeTab === 'newTab'}
-      on:click={() => activeTab = 'newTab'}
+      onclick={() => activeTab = 'newTab'}
     >
       Face ID
     </button>
@@ -1971,7 +1987,7 @@
   {#if activeTab === 'generate'}
   <div class="content">
     <div class="text-area-container">
-      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} on:keydown={handleTextareaKeydown}></textarea>
+      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown}></textarea>
     </div>
 
     {#if isDev}
@@ -1985,7 +2001,7 @@
             step="1"
             placeholder="Random"
             bind:value={seedInput}
-            on:input={() => {
+            oninput={() => {
               const parsed = parseSeed(seedInput)
               if (parsed !== null) {
                 randomizeSeed = false
@@ -1999,7 +2015,7 @@
           <input
             type="checkbox"
             bind:checked={randomizeSeed}
-            on:change={() => {
+            onchange={() => {
               if (randomizeSeed) {
                 seedInput = ''
               }
@@ -2014,7 +2030,7 @@
     {/if}
     
     <div class="button-container">
-      <button class="create-button" disabled={isLoading} on:click={generateImage}>
+      <button class="create-button" disabled={isLoading} onclick={generateImage}>
         {isLoading ? '⏳ ' + $t('buttons.generating') : $t('buttons.create')}
     </button>
   </div>
@@ -2030,7 +2046,7 @@
   {/if}
 
   {#if showLoginPrompt}
-    <div class="login-prompt-backdrop" on:click={() => showLoginPrompt = false}></div>
+    <div class="login-prompt-backdrop" onclick={() => showLoginPrompt = false}></div>
     <div class="login-prompt">
       <div class="login-prompt-text">
         {$t('login.prompt')}
@@ -2047,9 +2063,9 @@
           <button
             class="star"
             class:filled={star <= (hoveredRating || userRating)}
-            on:mouseenter={() => { hoveredRating = star }}
-            on:mouseleave={() => { hoveredRating = 0 }}
-            on:click={() => { 
+            onmouseenter={() => { hoveredRating = star }}
+            onmouseleave={() => { hoveredRating = 0 }}
+            onclick={() => { 
               userRating = star
               const calificacionNumerica = star * 20 // Convertir a escala 0-100
               console.log('⭐ Calificación:', userRating, '| Escala 0-100:', calificacionNumerica)
@@ -2085,7 +2101,7 @@
             {#if modalPrice}
               <span class="modal-price-inline">{modalPrice.amount} {modalPrice.currency}</span>
             {/if}
-            <button class="modal-buy-btn" on:click={irAComprar} disabled={loadingPayment}>
+            <button class="modal-buy-btn" onclick={irAComprar} disabled={loadingPayment}>
               {#if loadingPayment}
                 <span class="spinner"></span>
               {:else}
@@ -2095,7 +2111,7 @@
           </div>
         </div>
         <p class="stripe-security">Pago Seguro con Stripe ®</p>
-        <button class="close-btn" on:click={() => {
+        <button class="close-btn" onclick={() => {
           showActionCallModal = false
           // Ejecutar en background sin esperar
           marcarCancelBuy($user.uid)
@@ -2112,12 +2128,12 @@
         <p class="welcome-subtitle">{$t('welcome.subtitle')}</p>
         <p class="welcome-text-final">{$t('welcome.finalText')}</p>
         {#if $user}
-          <button class="welcome-btn" on:click={() => {
+          <button class="welcome-btn" onclick={() => {
             showWelcomeModal = false
             sessionStorage.setItem('welcomeShown', 'true')
           }}>{$t('welcome.startButton')}</button>
         {:else}
-          <button class="welcome-btn" on:click={handleGoogleLoginFromWelcome}>{$t('welcome.googleButton')}</button>
+          <button class="welcome-btn" onclick={handleGoogleLoginFromWelcome}>{$t('welcome.googleButton')}</button>
         {/if}
       </div>
     </div>
@@ -2127,12 +2143,12 @@
     <div class="image-display">
       {#if generatedImage}
         <div class="image-wrapper">
-          <img src={generatedImage} alt="Imagen generada" on:dblclick={() => showFullImage = true} />
+          <img src={generatedImage} alt="Imagen generada" ondblclick={() => showFullImage = true} />
           <div class="image-actions">
-            <button class="action-btn" on:click={() => showFullImage = true} title="Ver en grande" aria-label="Ver imagen en grande">
+            <button class="action-btn" onclick={() => showFullImage = true} title="Ver en grande" aria-label="Ver imagen en grande">
               ⤢
             </button>
-            <button class="action-btn" on:click={downloadImage} title="Descargar imagen" aria-label="Descargar imagen">
+            <button class="action-btn" onclick={downloadImage} title="Descargar imagen" aria-label="Descargar imagen">
               ⬇️
             </button>
           </div>
@@ -2148,7 +2164,7 @@
   {#if activeTab === 'newTab'}
   <div class="content new-tab-content">
     <div class="text-area-container">
-      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} on:keydown={handleTextareaKeydown}></textarea>
+      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown}></textarea>
     </div>
     
     <div class="three-column-layout">
@@ -2172,7 +2188,7 @@
             id="image-upload" 
             type="file" 
             accept="image/*" 
-            on:change={handleImageUpload}
+            onchange={handleImageUpload}
             style="display: none;"
           />
         </div>
@@ -2198,7 +2214,7 @@
             id="pose-upload" 
             type="file" 
             accept="image/*" 
-            on:change={handlePoseImageUpload}
+            onchange={handlePoseImageUpload}
             style="display: none;"
           />
         </div>
@@ -2210,12 +2226,12 @@
           <div class="image-display">
             {#if faceIDGeneratedImage}
               <div class="image-wrapper">
-                <img src={faceIDGeneratedImage} alt="Imagen Face ID generada" on:dblclick={() => showFullFaceIDImage = true} />
+                <img src={faceIDGeneratedImage} alt="Imagen Face ID generada" ondblclick={() => showFullFaceIDImage = true} />
                 <div class="image-actions">
-                  <button class="action-btn" on:click={() => showFullFaceIDImage = true} title={$t('buttons.viewFullSize')} aria-label={$t('buttons.viewFullSize')}>
+                  <button class="action-btn" onclick={() => showFullFaceIDImage = true} title={$t('buttons.viewFullSize')} aria-label={$t('buttons.viewFullSize')}>
                     ⤢
                   </button>
-                  <button class="action-btn" on:click={downloadFaceIDImage} title={$t('buttons.download')} aria-label={$t('buttons.download')}>
+                  <button class="action-btn" onclick={downloadFaceIDImage} title={$t('buttons.download')} aria-label={$t('buttons.download')}>
                     ⬇️
                   </button>
                 </div>
@@ -2229,7 +2245,7 @@
     </div>
 
     <div class="button-container">
-      <button class="create-button" on:click={handleFaceIDGeneration} disabled={isLoading}>
+      <button class="create-button" onclick={handleFaceIDGeneration} disabled={isLoading}>
         {isLoading ? '⏳ ' + $t('buttons.generating') : '🎨 ' + $t('buttons.create')}
       </button>
     </div>
@@ -2243,20 +2259,20 @@
   {/if}
   
   {#if showFullImage && generatedImage}
-    <div class="fullscreen-backdrop" on:click={() => showFullImage = false}></div>
+    <div class="fullscreen-backdrop" onclick={() => showFullImage = false}></div>
     <div class="fullscreen-modal">
-      <img src={generatedImage} alt="Imagen generada ampliada" on:dblclick={() => showFullImage = false} />
-      <button class="close-fullscreen" on:click={() => showFullImage = false} title={$t('buttons.close')} aria-label={$t('buttons.close')}>
+      <img src={generatedImage} alt="Imagen generada ampliada" ondblclick={() => showFullImage = false} />
+      <button class="close-fullscreen" onclick={() => showFullImage = false} title={$t('buttons.close')} aria-label={$t('buttons.close')}>
         ✕
       </button>
     </div>
   {/if}
   
   {#if showFullFaceIDImage && faceIDGeneratedImage}
-    <div class="fullscreen-backdrop" on:click={() => showFullFaceIDImage = false}></div>
+    <div class="fullscreen-backdrop" onclick={() => showFullFaceIDImage = false}></div>
     <div class="fullscreen-modal">
-      <img src={faceIDGeneratedImage} alt="Imagen Face ID ampliada" on:dblclick={() => showFullFaceIDImage = false} />
-      <button class="close-fullscreen" on:click={() => showFullFaceIDImage = false} title={$t('buttons.close')} aria-label={$t('buttons.close')}>
+      <img src={faceIDGeneratedImage} alt="Imagen Face ID ampliada" ondblclick={() => showFullFaceIDImage = false} />
+      <button class="close-fullscreen" onclick={() => showFullFaceIDImage = false} title={$t('buttons.close')} aria-label={$t('buttons.close')}>
         ✕
       </button>
     </div>

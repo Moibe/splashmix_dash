@@ -1,9 +1,9 @@
 /**
  * Detecta estilos artísticos en un prompt. La llamada a OpenAI la hace el servidor
- * intermedio (splashmix-proxy), que es el que tiene la clave.
+ * de esta app (src/routes/api/estilos), que es el que tiene la clave.
  * Devuelve { estilos: string[], ok }.
  */
-import { postJSON } from './proxy'
+import { postJSON } from './api'
 
 export async function detectarEstilos(prompt) {
   if (!prompt || prompt.trim() === '') {

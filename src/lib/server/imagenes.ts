@@ -1,0 +1,110 @@
+// Llamadas a los Spaces de imagen con el token de Hugging Face del proveedor elegido.
+import { Client, handle_file } from '@gradio/client';
+import { FACEID_SPACE, FLUX_SPACE } from './config';
+
+// El proveedor se quedó sin cuota de GPU: la página marca su cuota en 0 y prueba con otro.
+export class CuotaAgotada extends Error {}
+
+const clientes = new Map<string, Promise<Client>>();
+
+function cliente(src: string, token: string | undefined): Promise<Client> {
+	const clave = `${src}\n${token || ''}`;
+	let c = clientes.get(clave);
+	if (!c) {
+		c = Client.connect(src, token ? { token: token as `hf_${string}` } : {});
+		// Si la conexión falla, que el siguiente intento vuelva a probar.
+		c.catch(() => clientes.delete(clave));
+		clientes.set(clave, c);
+	}
+	return c;
+}
+
+// Hugging Face ha usado varias redacciones: "You have exceeded your free GPU quota",
+// "...Pro GPU quota" y (2026-12) "You have exceeded your ZeroGPU runs limit".
+export function esCuota(mensaje: string): boolean {
+	return /gpu quota|zerogpu\b.*\b(limit|quota)/i.test(mensaje);
+}
+
+export function mensajeDe(e: unknown): string {
+	if (e instanceof Error) return e.message;
+	if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
+	return String(e);
+}
+
+async function predecir(src: string, token: string | undefined, endpoint: string, datos: unknown) {
+	try {
+		const c = await cliente(src, token);
+		return (await c.predict(endpoint, datos as Record<string, unknown>)).data as unknown[];
+	} catch (e) {
+		const mensaje = mensajeDe(e);
+		if (esCuota(mensaje)) throw new CuotaAgotada(mensaje);
+		// Por si el Space se reinició: el siguiente intento reconecta.
+		clientes.delete(`${src}\n${token || ''}`);
+		throw new Error(mensaje);
+	}
+}
+
+type Archivo = { url?: string; path?: string; image?: Archivo };
+
+export function urlDeArchivo(resultado: unknown, base: string): string | null {
+	if (typeof resultado === 'string') return resultado.startsWith('http') ? resultado : null;
+	if (resultado && typeof resultado === 'object') {
+		const r = resultado as Archivo;
+		if (r.url) return r.url;
+		if (r.path) return `${base}/gradio_api/file=${r.path}`;
+		if (r.image) return urlDeArchivo(r.image, base);
+	}
+	return null;
+}
+
+// Texto a imagen con FLUX.2. Devuelve la URL pública de la imagen y la semilla usada.
+export async function generar(prompt: string, seed: number, randomizeSeed: boolean, token?: string) {
+	const datos = await predecir(FLUX_SPACE(), token, '/infer', {
+		prompt,
+		input_images: [],
+		seed,
+		randomize_seed: randomizeSeed,
+		width: 1024,
+		height: 1024,
+		num_inference_steps: 30,
+		guidance_scale: 4,
+		prompt_upsampling: false
+	});
+	const url = urlDeArchivo(datos?.[0], FLUX_SPACE());
+	if (!url) throw new Error('El Space no devolvió una imagen');
+	return { url, seed: datos[1] };
+}
+
+// Imagen con la cara de una foto y la pose de otra (InstantID). Devuelve la imagen como data URL,
+// porque el Space puede ser privado y sus archivos no se ven sin token.
+export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: number, token?: string) {
+	const src = FACEID_SPACE();
+	const datos = await predecir(src, token, '/generate_image', [
+		handle_file(cara),
+		handle_file(pose),
+		prompt,
+		'', // negative_prompt
+		'(No style)',
+		30, // num_steps
+		0.8, // identitynet_strength_ratio
+		0.8, // adapter_strength_ratio
+		0.4, // canny_strength
+		0.4, // depth_strength
+		['depth'],
+		5, // guidance_scale
+		seed,
+		'EulerDiscreteScheduler',
+		false, // enable_LCM
+		true // enhance_face_region
+	]);
+	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
+	const url = urlDeArchivo(datos?.[0], base);
+	if (!url) throw new Error('El Space no devolvió una imagen');
+	const r = await fetch(url, {
+		headers: token ? { Authorization: `Bearer ${token}` } : {},
+		signal: AbortSignal.timeout(60_000)
+	});
+	if (!r.ok) throw new Error(`No se pudo descargar la imagen del Space: HTTP ${r.status}`);
+	const tipo = (r.headers.get('content-type') || 'image/png').split(';')[0];
+	return { url: `data:${tipo};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}` };
+}

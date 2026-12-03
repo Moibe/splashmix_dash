@@ -1,6 +1,6 @@
 // Cuentas de Hugging Face que se turnan la cuota de GPU, en orden de uso.
-// Aquí solo van los nombres: los tokens viven como secretos del servidor intermedio
-// (HF_TOKEN_<PROVEEDOR>), nunca en este sitio.
+// Aquí solo van los nombres: los tokens viven en el .env del servidor (HF_TOKEN_<PROVEEDOR>)
+// y solo los lee src/lib/server, nunca el navegador.
 export const proveedores = ['moibe', 'irina', 'sosa', 'buzzword', 'sun', 'servidoria', 'desarrolloia']
 
 // Segundos de GPU que cuesta una imagen, margen para el encendido preventivo y costo del crédito "costo".

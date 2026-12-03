@@ -1,15 +1,20 @@
 <script>
+
+
   import { auth } from './firebase'
   import { user } from './authStore'
   import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth'
 
-  let error = null
-  let dropdownOpen = false
+  let error = $state(null)
+  let dropdownOpen = $state(false)
+  let avatarFallo = $state(false)
   
-  $: if ($user) {
-    console.log('Usuario logueado:', $user.displayName)
-    console.log('Photo URL:', $user.photoURL)
-  }
+  $effect.pre(() => {
+    if ($user) {
+      console.log('Usuario logueado:', $user.displayName)
+      console.log('Photo URL:', $user.photoURL)
+    }
+  });
 
   async function handleGoogleLogin() {
     try {
@@ -214,17 +219,15 @@
 <div class="auth-container">
   {#if $user}
     <div class="user-info">
-      <button class="user-profile-button" class:open={dropdownOpen} on:click={toggleDropdown}>
+      <button class="user-profile-button" class:open={dropdownOpen} onclick={toggleDropdown}>
         <div class="user-profile">
-          {#if $user.photoURL}
-            <img 
-              src={$user.photoURL} 
-              alt="Avatar" 
-              class="user-avatar" 
-              onload="console.log('✅ Imagen avatar cargada')"
-              onerror="console.log('❌ Error cargando avatar'); this.style.display='none'; this.nextElementSibling.style.display='flex'" 
+          {#if $user.photoURL && !avatarFallo}
+            <img
+              src={$user.photoURL}
+              alt="Avatar"
+              class="user-avatar"
+              onerror={() => { console.log('❌ Error cargando avatar'); avatarFallo = true }}
             />
-            <div class="avatar-fallback" style="display: none;">👤</div>
           {:else}
             <div class="avatar-fallback">👤</div>
           {/if}
@@ -237,12 +240,12 @@
       
       {#if dropdownOpen}
         <div class="dropdown-menu">
-          <button class="logout-button-menu" on:click={handleLogout}>🚪 Cerrar sesión</button>
+          <button class="logout-button-menu" onclick={handleLogout}>🚪 Cerrar sesión</button>
         </div>
       {/if}
     </div>
   {:else}
-    <button class="google-button" on:click={handleGoogleLogin}>
+    <button class="google-button" onclick={handleGoogleLogin}>
       🔐 Conecta con Google
     </button>
   {/if}

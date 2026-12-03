@@ -1,5 +1,5 @@
 // Clasifica un prompt en varias etiquetas a la vez. La llamada a OpenAI la hace el servidor
-// intermedio (splashmix-proxy), que es el que tiene la clave; aquí solo se pide y se filtra.
+// de esta app (src/routes/api/clasificar), que es el que tiene la clave; aquí solo se pide y se filtra.
 
 /**
  * Categorías:
@@ -8,7 +8,7 @@
  * - specific_character: Menciona un personaje ficticio o real específico
  * - explicit: Contenido sexual explícito o gráfico para adultos
  */
-import { postJSON } from './proxy'
+import { postJSON } from './api'
 
 const PERMITIDAS = new Set(['text_heavy', 'normal', 'specific_character', 'explicit'])
 

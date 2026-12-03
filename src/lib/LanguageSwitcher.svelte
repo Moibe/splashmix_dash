@@ -6,7 +6,7 @@
   <button
     class="lang-btn"
     class:active={$locale === 'es'}
-    on:click={() => {
+    onclick={() => {
       locale.set('es')
       localStorage.setItem('locale', 'es')
     }}
@@ -18,7 +18,7 @@
   <button
     class="lang-btn"
     class:active={$locale === 'en'}
-    on:click={() => {
+    onclick={() => {
       locale.set('en')
       localStorage.setItem('locale', 'en')
     }}

@@ -1,71 +1,46 @@
-name: Deploy to Production
+name: deploy splashmix-dash 🚀
 
 on:
-  push:
-    branches:
-      - main
+    push:
+        branches:
+            - main
+    workflow_dispatch: # permite correrlo a mano desde la pestaña Actions
 
 jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
+    deploy:
+        name: pull · build · pm2
+        runs-on: ubuntu-latest
 
-    # Al droplet se entra por IP y no por dominio: el sitio se sirve en más de un dominio
-    # (imagen.vibradual.com, imagen.splashmix.ink) y el deploy no debe depender de ninguno.
-    env:
-      DROPLET: 165.22.53.200
+        # Al droplet se entra por IP y no por dominio: el sitio se sirve en más de un dominio
+        # (imagen.vibradual.com, imagen.splashmix.ink) y el deploy no debe depender de ninguno.
+        env:
+            DROPLET: 165.22.53.200
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+        steps:
+            - name: install ssh key
+              run: |
+                  install -m 600 -D /dev/null ~/.ssh/id_rsa
+                  echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+                  ssh-keyscan -H "$DROPLET" > ~/.ssh/known_hosts
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '18'
+            # Todo corre en el droplet, encadenado con && para que cualquier fallo aborte antes de
+            # reiniciar pm2 (la versión anterior sigue sirviendo).
+            # - nvm no está en el PATH de una shell SSH no interactiva: se carga explícito.
+            # - fetch + reset --keep en vez de pull: no se traba si la historia se reescribe y no borra
+            #   archivos sin versionar (.env).
+            # - Al .env se le quita el BOM (EF BB BF) si lo tiene: con él, Vite 8 no reconoce la primera
+            #   variable (VITE_FIREBASE_API_KEY) y el login falla con auth/invalid-api-key.
+            # - El .env del droplet tiene la config web de Firebase (VITE_*, pública: va al JS del
+            #   navegador) y las claves del servidor (OPENAI_API_KEY, HF_TOKEN_*), que solo lee
+            #   src/lib/server. Antes de arrancar se revisa que ninguna clave se haya colado al JS
+            #   del navegador.
+            # - PROTOCOL_HEADER/HOST_HEADER: nginx pasa el dominio real (vibradual o splashmix); sin eso
+            #   SvelteKit rechaza el POST multipart de FaceID como "cross-site".
+            # - BODY_SIZE_LIMIT: FaceID sube dos fotos de hasta 10 MB; el default de adapter-node es 512 KB.
+            - name: deploy on droplet
+              run: |
+                  ssh "root@$DROPLET" 'export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && nvm use node >/dev/null && cd ~/code/splashmix_dash && git checkout main && git fetch origin main && git reset --keep FETCH_HEAD && { [ -f .env ] && sed -i "1s/^\xEF\xBB\xBF//" .env || true; } && npm ci && npm run build && if grep -rEq "sk-(proj-)?[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}" build/client; then echo "El JS del navegador contiene algo con forma de clave de OpenAI o Hugging Face. No se publica."; exit 1; fi && { [ -f .env ] && set -a && . ./.env && set +a || true; } && export PORT=5100 HOST=127.0.0.1 BODY_SIZE_LIMIT=25M PROTOCOL_HEADER=x-forwarded-proto HOST_HEADER=x-forwarded-host && { pm2 delete splashmix-dash >/dev/null 2>&1 || true; } && pm2 start build/index.js --name splashmix-dash --update-env && pm2 save && sleep 2 && curl -fsS http://127.0.0.1:5100/api/health && echo'
 
-      - name: Install dependencies
-        run: npm install
-
-      - name: Setup SSH
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H "$DROPLET" >> ~/.ssh/known_hosts
-
-      # El .env solo trae valores públicos (config web de Firebase, URLs). Las claves de OpenAI
-      # y Hugging Face viven como secretos del servidor intermedio (splashmix-proxy), no aquí.
-      - name: Download env from server
-        run: |
-          scp "root@$DROPLET:/root/code/splashmix_dash/.env" .env
-
-      - name: Build project
-        run: npm run build
-
-      # Todo lo que hay en dist/ lo puede leer cualquier visitante: si se coló una clave, no se publica.
-      - name: Check bundle has no secret keys
-        run: |
-          if grep -rEo 'sk-(proj-)?[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}' dist/; then
-            echo "❌ El bundle contiene algo con forma de clave de OpenAI o Hugging Face. No se publica."
-            exit 1
-          fi
-
-      - name: Pull latest code on server
-        run: |
-          ssh "root@$DROPLET" "cd /root/code/splashmix_dash && git fetch origin main && git reset --keep FETCH_HEAD"
-
-      - name: Deploy to server
-        run: |
-          rsync -av --delete dist/ "root@$DROPLET:/root/code/splashmix_dash/dist/"
-
-      - name: Verify deployment
-        run: |
-          ssh "root@$DROPLET" "ls -la /root/code/splashmix_dash/dist/ | head -10"
-
-      - name: Deployment summary
-        if: success()
-        run: echo "🚀 Deploy al droplet ($DROPLET) completado exitosamente"
-
-      - name: Notify deployment failure
-        if: failure()
-        run: echo "❌ El deploy falló. Revisa los logs arriba."
+            - name: cleanup
+              if: always()
+              run: rm -rf ~/.ssh

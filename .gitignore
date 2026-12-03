@@ -6,3 +6,5 @@ dist/
 config_prod.json
 *.json.example
 src/lib/bridges.js
+.svelte-kit/
+build/

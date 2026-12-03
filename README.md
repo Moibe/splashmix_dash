@@ -1,32 +1,34 @@
-# Splashmix Dash — Svelte app (scaffold)
+# splashmix-dash
 
-This repository was intentionally empty. I scaffolded a minimal Vite + Svelte app so you can start developing quickly.
+App de generación de imágenes de `imagen.vibradual.com` (y `imagen.splashmix.ink`). SvelteKit 2 + Svelte 5, adapter-node, pm2 en el droplet, puerto **5100**.
 
-Quick start (Windows PowerShell):
+## Desarrollo
 
-```powershell
+```bash
 npm install
-npm run dev
+cp .env.example .env   # y llenarlo
+npm run dev            # http://localhost:5100
+npm run check          # svelte-check
 ```
 
-Open http://localhost:5173 (default Vite port) in your browser.
+## Cómo está armada
 
-Files of interest:
-- `index.html` — app entry
-- `src/main.js` — client bootstrap
-- `src/App.svelte` — main component
-- `vite.config.js`, `svelte.config.js` — build tooling
-- `package.json` — scripts and dependencies
+- La página ([src/routes/+page.svelte](src/routes/+page.svelte)) corre solo en el navegador (`ssr = false`): Firebase Auth, Firestore, cuotas de proveedores, pagos con Stripe Kraken y registro en la API de MariaDB (`VITE_API_URL`).
+- Lo que necesita una clave lo hace el servidor, en [src/routes/api](src/routes/api) con la lógica en [src/lib/server](src/lib/server):
 
-Env setup:
-- Copy [.env.example](.env.example) to [.env](.env) and fill values.
-- Never put a secret key in [.env](.env): every `VITE_` variable is inlined into the public JS bundle.
-- Image generation, FaceID, prompt classification and style detection go through the intermediate server `splashmix-proxy` (HF Space `Moibe/splashmix-proxy`), which holds the OpenAI and Hugging Face keys as Space secrets. Set `VITE_PROXY_URL` to point at a local copy.
-- The deploy workflow reads the server's [.env](.env) before building and refuses to publish a bundle that contains something shaped like an OpenAI or HF key.
+  | Ruta | Qué hace |
+  |---|---|
+  | `GET /api/health` | Dice si hay clave de OpenAI y cuántos tokens de HF hay, sin mostrarlos. |
+  | `POST /api/clasificar` | `{prompt}` → etiquetas del prompt (OpenAI). |
+  | `POST /api/estilos` | `{prompt}` → estilos artísticos (OpenAI). |
+  | `POST /api/generar` | `{prompt, seed, randomize_seed, proveedor}` → `{url, seed}` con FLUX.2 y el token del proveedor. Sin cuota: 429 `motivo: "cuota_gpu"`. |
+  | `POST /api/faceid` | multipart `cara`, `pose`, `prompt`, `proveedor` → `{url}` (data URL) con InstantID. |
 
-Next steps I can do for you:
-- Switch to SvelteKit or add TypeScript
-- Add a CSS framework (Tailwind, Bootstrap)
-- Add testing (Vitest) and CI workflow
+  Todas (salvo health) exigen `Authorization: Bearer <token de Firebase>` y tienen un límite por usuario.
+- Nunca pongas una clave en una variable `VITE_`: se copia al JS público. Las claves van en el `.env` del servidor (`OPENAI_API_KEY`, `HF_TOKEN_<PROVEEDOR>`), ver [.env.example](.env.example).
 
-Tell me which direction you prefer and I'll proceed.
+## Deploy
+
+Push a `main` → GitHub Actions entra al droplet, construye y reinicia pm2 (`splashmix-dash`). El deploy se niega a arrancar si encuentra algo con forma de clave en el JS del navegador. nginx (repo `nx-routes`) manda los dos dominios a `127.0.0.1:5100`.
+
+`scripts/` tiene migraciones sueltas de Firestore a MariaDB (`npm run migrate`).
