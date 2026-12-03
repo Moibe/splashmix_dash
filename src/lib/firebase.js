@@ -73,6 +73,20 @@ export function getStripeKrakenURL() {
     : 'https://moibe-stripe-kraken-prod.hf.space/creaLinkSesion/'
 }
 
+// Las bitácoras (generaciones, calificaciones, action_call, embudo de compra) se guardan en la SQLite
+// de esta misma app, por rutas /api que exigen la sesión de Firebase. Antes iban a un MariaDB externo.
+async function postApi(ruta, cuerpo) {
+  const usuario = auth.currentUser
+  return fetch(`/api${ruta}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(usuario ? { Authorization: `Bearer ${await usuario.getIdToken()}` } : {})
+    },
+    body: JSON.stringify(cuerpo)
+  })
+}
+
 // Función para obtener la cuota disponible de un proveedor (desde flux-ia-182)
 async function getQuotaForProvider(proveedor) {
   try {
@@ -633,7 +647,7 @@ export async function restarCredito(user) {
 // Función para registrar generación en MariaDB via FastAPI
 export async function registrarGeneracionEnAPI(user, prompt, seed, proveedor, classification, estilos = [], estadoCaravaggio = 'sin estilo agregado') {
   try {
-    const apiUrl = import.meta.env.VITE_API_URL
+    const apiUrl = '/api' // bitácoras: rutas de esta misma app (SQLite)
     console.log('🎨 registrarGeneracionEnAPI recibió estilos:', estilos)
     console.log('🎨 registrarGeneracionEnAPI recibió estadoCaravaggio:', estadoCaravaggio)
     if (!apiUrl) {
@@ -730,11 +744,7 @@ export async function registrarGeneracionEnAPI(user, prompt, seed, proveedor, cl
 
     console.log('📤 Payload a enviar:', payload)
 
-    const response = await fetch(`${apiUrl}/registrar`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    })
+    const response = await postApi('/registrar', payload)
 
     if (!response.ok) {
       console.warn(`⚠️ Error registrando en API: ${response.status}`)
@@ -846,24 +856,18 @@ async function registrarActionCompra(userUid, accion) {
     const userEmail = userData.email || 'unknown@email.com'
     const fechaActual = new Date().toISOString()
     
-    const apiUrl = import.meta.env.VITE_API_URL
+    const apiUrl = '/api' // bitácoras: rutas de esta misma app (SQLite)
     if (!apiUrl) {
       console.warn('⚠️ URL de API no configurada')
       return false
     }
     
-    const response = await fetch(`${apiUrl}/funel-compra`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
+    const response = await postApi('/funel-compra', {
         usuario: usuarioNombre,
         mail: userEmail,
         accion: accion,
         fecha: fechaActual
       })
-    })
     
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}))
@@ -909,7 +913,7 @@ export async function marcarCancelBuy(userUid) {
 }
 export async function registrarErrorEnAPI(user, prompt, errorMessage, proveedor) {
   try {
-    const apiUrl = import.meta.env.VITE_API_URL
+    const apiUrl = '/api' // bitácoras: rutas de esta misma app (SQLite)
     if (!apiUrl) {
       console.warn('⚠️ VITE_API_URL no configurado')
       return false
@@ -945,11 +949,7 @@ export async function registrarErrorEnAPI(user, prompt, errorMessage, proveedor)
       proveedor: proveedor
     }
 
-    const response = await fetch(`${apiUrl}/registrar`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    })
+    const response = await postApi('/registrar', payload)
 
     if (!response.ok) {
       console.warn(`⚠️ Error registrando error en API: ${response.status}`)
@@ -967,7 +967,7 @@ export async function registrarErrorEnAPI(user, prompt, errorMessage, proveedor)
 // Función para guardar calificación de imagen en MariaDB
 export async function guardarCalificacion(user, id, calificacionNumerica) {
   try {
-    const apiUrl = import.meta.env.VITE_API_URL
+    const apiUrl = '/api' // bitácoras: rutas de esta misma app (SQLite)
     if (!apiUrl) {
       console.warn('⚠️ VITE_API_URL no configurado')
       return false
@@ -985,11 +985,7 @@ export async function guardarCalificacion(user, id, calificacionNumerica) {
 
     console.log('⭐ Guardando calificación:', payload)
 
-    const response = await fetch(`${apiUrl}/guardar-calificacion`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    })
+    const response = await postApi('/guardar-calificacion', payload)
 
     if (!response.ok) {
       const errorText = await response.text()
@@ -1010,7 +1006,7 @@ export async function guardarCalificacion(user, id, calificacionNumerica) {
 async function registrarActionEnMariaDB(userData, userUid, documentId, triggerFields = []) {
   try {
     console.log('🔴 [MARIADB] Iniciando registro de acción...')
-    const apiUrl = import.meta.env.VITE_API_URL
+    const apiUrl = '/api' // bitácoras: rutas de esta misma app (SQLite)
     console.log('🔴 [MARIADB] VITE_API_URL:', apiUrl)
     
     if (!apiUrl) {
@@ -1047,13 +1043,7 @@ async function registrarActionEnMariaDB(userData, userUid, documentId, triggerFi
     
     console.log('🔴 [MARIADB] Payload completo:', payload)
     
-    const response = await fetch(`${apiUrl}/action`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    })
+    const response = await postApi('/action', payload)
     
     console.log('🔴 [MARIADB] Response status:', response.status)
     console.log('🔴 [MARIADB] Response ok:', response.ok)

@@ -9,23 +9,25 @@
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "migrate": "node scripts/migrate-firestore-to-mariadb.js",
-    "migrate:errors": "node scripts/migrate-firestore-errors-to-mariadb.js"
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.1.0",
     "@gradio/client": "^2.9.0",
-    "dotenv": "^16.6.1",
+    "better-sqlite3": "^12.11.1",
+    "drizzle-orm": "^0.45.4",
     "firebase": "^12.7.0",
-    "firebase-admin": "^12.0.0",
     "jose": "^6.2.19",
-    "mysql2": "^3.16.2",
     "svelte-i18n": "^4.0.1"
   },
   "devDependencies": {
     "@sveltejs/adapter-node": "^5.5.8",
     "@sveltejs/kit": "^2.70.4",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@types/better-sqlite3": "^7.6.13",
+    "drizzle-kit": "^0.31.11",
     "svelte": "^5.60.0",
     "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",

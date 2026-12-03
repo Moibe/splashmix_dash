@@ -13,8 +13,9 @@ export const FLUX_SPACE = () => env.FLUX_SPACE || 'https://black-forest-labs-flu
 export const FACEID_SPACE = () => env.FACEID_SPACE || 'moibe/instantid2';
 
 // Solicitudes por minuto que puede hacer un mismo usuario, sumando todas las rutas.
-// Una generación usa 3 (clasificar, estilos, generar) más los reintentos por cuota.
-export const LIMITE_POR_MINUTO = () => Number(env.LIMITE_POR_MINUTO) || 30;
+// Una generación usa unas 6 (clasificar, estilos, generar, registrar, calificación, action)
+// más los reintentos por cuota.
+export const LIMITE_POR_MINUTO = () => Number(env.LIMITE_POR_MINUTO) || 60;
 
 export const MAX_PROMPT = 2000;
 export const MAX_IMAGEN_BYTES = 10 * 1024 * 1024;

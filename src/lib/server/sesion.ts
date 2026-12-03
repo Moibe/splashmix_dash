@@ -32,18 +32,23 @@ function limitar(uid: string) {
 	ventanas.set(uid, ventana);
 }
 
-// Para el inicio de cada ruta /api: exige sesión válida y aplica el límite por usuario. Devuelve el uid.
-export async function exigirSesion(request: Request): Promise<string> {
+// Para el inicio de cada ruta /api: exige sesión válida y aplica el límite por usuario.
+// Devuelve el uid y el correo que vienen firmados en el token (no los que diga el cuerpo de la petición).
+export async function exigirUsuario(request: Request): Promise<{ uid: string; email: string | null }> {
 	const cabecera = request.headers.get('authorization') || '';
 	if (!cabecera.startsWith('Bearer ')) {
 		error(401, { message: 'Falta el token de sesión', motivo: 'sesion' });
 	}
-	let uid: string;
+	let datos: JWTPayload & { sub: string };
 	try {
-		uid = (await verificarToken(cabecera.slice(7).trim())).sub;
+		datos = await verificarToken(cabecera.slice(7).trim());
 	} catch {
 		error(401, { message: 'Sesión inválida o vencida', motivo: 'sesion' });
 	}
-	limitar(uid);
-	return uid;
+	limitar(datos.sub);
+	return { uid: datos.sub, email: typeof datos.email === 'string' ? datos.email : null };
+}
+
+export async function exigirSesion(request: Request): Promise<string> {
+	return (await exigirUsuario(request)).uid;
 }

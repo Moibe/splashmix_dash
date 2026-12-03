@@ -8,3 +8,8 @@ config_prod.json
 src/lib/bridges.js
 .svelte-kit/
 build/
+
+# SQLite (datos locales)
+local.db
+local.db-shm
+local.db-wal

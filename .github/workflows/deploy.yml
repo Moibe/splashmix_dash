@@ -34,12 +34,14 @@ jobs:
             #   navegador) y las claves del servidor (OPENAI_API_KEY, HF_TOKEN_*), que solo lee
             #   src/lib/server. Antes de arrancar se revisa que ninguna clave se haya colado al JS
             #   del navegador.
+            # - db:migrate aplica las migraciones de drizzle/ a la SQLite (local.db, o DATABASE_URL del .env).
+            #   El archivo está en .gitignore: el deploy no lo toca.
             # - PROTOCOL_HEADER/HOST_HEADER: nginx pasa el dominio real (imagen.splashmix.ink); sin eso
             #   SvelteKit rechaza el POST multipart de FaceID como "cross-site".
             # - BODY_SIZE_LIMIT: FaceID sube dos fotos de hasta 10 MB; el default de adapter-node es 512 KB.
             - name: deploy on droplet
               run: |
-                  ssh "root@$DROPLET" 'export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && nvm use node >/dev/null && cd ~/code/splashmix_dash && git checkout main && git fetch origin main && git reset --keep FETCH_HEAD && { [ -f .env ] && sed -i "1s/^\xEF\xBB\xBF//" .env || true; } && npm ci && npm run build && if grep -rEq "sk-(proj-)?[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}" build/client; then echo "El JS del navegador contiene algo con forma de clave de OpenAI o Hugging Face. No se publica."; exit 1; fi && { [ -f .env ] && set -a && . ./.env && set +a || true; } && export PORT=5100 HOST=127.0.0.1 BODY_SIZE_LIMIT=25M PROTOCOL_HEADER=x-forwarded-proto HOST_HEADER=x-forwarded-host && { pm2 delete splashmix-dash >/dev/null 2>&1 || true; } && pm2 start build/index.js --name splashmix-dash --update-env && pm2 save && sleep 2 && curl -fsS http://127.0.0.1:5100/api/health && echo'
+                  ssh "root@$DROPLET" 'export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && nvm use node >/dev/null && cd ~/code/splashmix_dash && git checkout main && git fetch origin main && git reset --keep FETCH_HEAD && { [ -f .env ] && sed -i "1s/^\xEF\xBB\xBF//" .env || true; } && npm ci && npm run db:migrate && npm run build && if grep -rEq "sk-(proj-)?[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}" build/client; then echo "El JS del navegador contiene algo con forma de clave de OpenAI o Hugging Face. No se publica."; exit 1; fi && { [ -f .env ] && set -a && . ./.env && set +a || true; } && export PORT=5100 HOST=127.0.0.1 BODY_SIZE_LIMIT=25M PROTOCOL_HEADER=x-forwarded-proto HOST_HEADER=x-forwarded-host && { pm2 delete splashmix-dash >/dev/null 2>&1 || true; } && pm2 start build/index.js --name splashmix-dash --update-env && pm2 save && sleep 2 && curl -fsS http://127.0.0.1:5100/api/health && echo'
 
             - name: cleanup
               if: always()

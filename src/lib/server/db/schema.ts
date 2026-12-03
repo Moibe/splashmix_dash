@@ -1,0 +1,77 @@
+import { sqliteTable, integer, text, real, index } from 'drizzle-orm/sqlite-core';
+
+// Bitácoras de la app. Antes vivían en un MariaDB de Opalstack detrás del Space fastapi-mariadb;
+// la cuenta se cerró en 2026 y ese historial se perdió. La app solo escribe aquí: los usuarios,
+// créditos y cuotas siguen en Firestore.
+
+const creado = () =>
+	integer('created_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date());
+
+// Una fila por imagen generada (o por error de generación: prompt = "error: ...").
+export const creacion = sqliteTable(
+	'creacion',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		uid: text('uid').notNull(),
+		displayName: text('display_name'),
+		pais: text('pais'),
+		correo: text('correo'),
+		usos: integer('usos'),
+		ritmo: real('ritmo'),
+		prompt: text('prompt'),
+		promptType: text('prompt_type'),
+		promptEval: text('prompt_eval'),
+		estilo: text('estilo'),
+		estiloAgregado: text('estilo_agregado'),
+		calificacion: integer('calificacion'),
+		proveedor: text('proveedor'),
+		seed: integer('seed'),
+		createdAt: creado()
+	},
+	(t) => [index('creacion_uid').on(t.uid), index('creacion_created_at').on(t.createdAt)]
+);
+
+// Foto del usuario cuando rebasa un umbral y se le muestra la oferta de compra. Una fila por usuario
+// (se actualiza si vuelve a pasar). `usuario` es el id de su documento en Firestore (timestamp-correo).
+export const actionCall = sqliteTable('action_call', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	usuario: text('usuario').notNull().unique(),
+	uid: text('uid').notNull(),
+	displayName: text('display_name'),
+	email: text('email'),
+	actionCall: integer('action_call', { mode: 'boolean' }),
+	triggerAction: text('trigger_action'),
+	countryHeader: text('country_header'),
+	countryIp: text('country_ip'),
+	creditos: integer('creditos'),
+	estaHora: integer('esta_hora'),
+	explicitCounter: integer('explicit_counter'),
+	fechaRegistro: text('fecha_registro'),
+	gaClient: text('ga_client'),
+	openUse: integer('open_use', { mode: 'boolean' }),
+	ritmo: real('ritmo'),
+	streak: integer('streak'),
+	ultimaGeneracionHora: text('ultima_generacion_hora'),
+	ultimoUso: text('ultimo_uso'),
+	usos: integer('usos'),
+	createdAt: creado(),
+	updatedAt: integer('updated_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+// Embudo de compra: click_buy, cancel_buy.
+export const funelCompra = sqliteTable(
+	'funel_compra',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		uid: text('uid').notNull(),
+		usuario: text('usuario').notNull(),
+		mail: text('mail'),
+		accion: text('accion').notNull(),
+		createdAt: creado()
+	},
+	(t) => [index('funel_uid').on(t.uid), index('funel_accion').on(t.accion)]
+);

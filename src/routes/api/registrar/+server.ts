@@ -1,0 +1,32 @@
+import { json } from '@sveltejs/kit';
+import { db } from '$lib/server/db';
+import { creacion } from '$lib/server/db/schema';
+import { entero, numero, texto } from '$lib/server/campos';
+import { leerJson } from '$lib/server/rutas';
+import { exigirUsuario } from '$lib/server/sesion';
+
+// Registra una generación (o un error de generación). Responde { data: { id } }: la página usa
+// ese id para guardar después la calificación.
+export async function POST({ request }) {
+	const { uid, email } = await exigirUsuario(request);
+	const d = await leerJson(request);
+	const [fila] = await db
+		.insert(creacion)
+		.values({
+			uid,
+			correo: email,
+			displayName: texto(d.display_name, 255),
+			pais: texto(d.pais, 100),
+			usos: entero(d.usos),
+			ritmo: numero(d.ritmo),
+			prompt: texto(d.prompt, 4000),
+			promptType: texto(d.prompt_type, 255),
+			promptEval: texto(d.prompt_eval, 500),
+			estilo: texto(d.estilo, 500),
+			estiloAgregado: texto(d.estilo_agregado, 255),
+			proveedor: texto(d.proveedor, 40),
+			seed: entero(d.seed)
+		})
+		.returning({ id: creacion.id });
+	return json({ success: true, data: { id: fila.id } });
+}
