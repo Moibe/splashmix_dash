@@ -109,7 +109,7 @@
   const isDev = import.meta.env.DEV
 
   // El logo lleva al sitio principal del dominio desde el que se sirve la app
-  // (imagen.vibradual.com → vibradual.com, imagen.splashmix.ink → splashmix.ink), sin fijar ninguno.
+  // (imagen.splashmix.ink → splashmix.ink), sin fijarlo en el código.
   const siteDomain = window.location.hostname.match(/^[a-z0-9-]+\.([a-z0-9-]+\.[a-z]{2,})$/i)?.[1] || 'splashmix.ink'
 
   // ⚙️ Configuración: Bandera para mostrar toast de clasificación en producción

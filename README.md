@@ -1,6 +1,6 @@
 # splashmix-dash
 
-App de generación de imágenes de `imagen.vibradual.com` (y `imagen.splashmix.ink`). SvelteKit 2 + Svelte 5, adapter-node, pm2 en el droplet, puerto **5100**.
+App de generación de imágenes de `imagen.splashmix.ink`. SvelteKit 2 + Svelte 5, adapter-node, pm2 en el droplet, puerto **5100**.
 
 ## Desarrollo
 
@@ -29,6 +29,6 @@ npm run check          # svelte-check
 
 ## Deploy
 
-Push a `main` → GitHub Actions entra al droplet, construye y reinicia pm2 (`splashmix-dash`). El deploy se niega a arrancar si encuentra algo con forma de clave en el JS del navegador. nginx (repo `nx-routes`) manda los dos dominios a `127.0.0.1:5100`.
+Push a `main` → GitHub Actions entra al droplet, construye y reinicia pm2 (`splashmix-dash`). El deploy se niega a arrancar si encuentra algo con forma de clave en el JS del navegador. nginx (repo `nx-routes`) manda el dominio a `127.0.0.1:5100`.
 
 `scripts/` tiene migraciones sueltas de Firestore a MariaDB (`npm run migrate`).

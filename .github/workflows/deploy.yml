@@ -11,8 +11,8 @@ jobs:
         name: pull · build · pm2
         runs-on: ubuntu-latest
 
-        # Al droplet se entra por IP y no por dominio: el sitio se sirve en más de un dominio
-        # (imagen.vibradual.com, imagen.splashmix.ink) y el deploy no debe depender de ninguno.
+        # Al droplet se entra por IP y no por dominio: el deploy no debe depender de que el dominio
+        # del sitio (imagen.splashmix.ink) resuelva.
         env:
             DROPLET: 165.22.53.200
 
@@ -34,7 +34,7 @@ jobs:
             #   navegador) y las claves del servidor (OPENAI_API_KEY, HF_TOKEN_*), que solo lee
             #   src/lib/server. Antes de arrancar se revisa que ninguna clave se haya colado al JS
             #   del navegador.
-            # - PROTOCOL_HEADER/HOST_HEADER: nginx pasa el dominio real (vibradual o splashmix); sin eso
+            # - PROTOCOL_HEADER/HOST_HEADER: nginx pasa el dominio real (imagen.splashmix.ink); sin eso
             #   SvelteKit rechaza el POST multipart de FaceID como "cross-site".
             # - BODY_SIZE_LIMIT: FaceID sube dos fotos de hasta 10 MB; el default de adapter-node es 512 KB.
             - name: deploy on droplet
