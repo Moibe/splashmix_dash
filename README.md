@@ -18,15 +18,15 @@ npm run check          # svelte-check
 
   | Ruta | Qué hace |
   |---|---|
-  | `GET /api/health` | Dice si hay clave de OpenAI y cuántos tokens de HF hay, sin mostrarlos. |
+  | `GET /api/health` | Dice si hay clave de OpenAI y de qué cuentas hay token de HF, sin mostrarlos. |
+  | `GET /api/proveedores` | Las cuentas de [src/lib/proveedores.js](src/lib/proveedores.js) que tienen `HF_TOKEN_<NOMBRE>`, en ese orden, y si hay `costo`. La página solo rota entre esas. |
   | `POST /api/clasificar` | `{prompt}` → etiquetas del prompt (OpenAI). |
   | `POST /api/estilos` | `{prompt}` → estilos artísticos (OpenAI). |
   | `POST /api/generar` | `{prompt, seed, randomize_seed, proveedor}` → `{url, seed}` con FLUX.2 y el token del proveedor. Sin cuota: 429 `motivo: "cuota_gpu"`. |
   | `POST /api/faceid` | multipart `cara`, `pose`, `prompt`, `proveedor` → `{url}` (data URL) con InstantID. |
-
   | `POST /api/registrar`, `/api/guardar-calificacion`, `/api/action`, `/api/funel-compra` | Bitácoras: generaciones y errores, estrellas, foto del usuario al rebasar un umbral y embudo de compra. |
 
-  Todas (salvo health) exigen `Authorization: Bearer <token de Firebase>` y tienen un límite por usuario.
+  Todas (salvo health y proveedores) exigen `Authorization: Bearer <token de Firebase>` y tienen un límite por usuario.
 - Nunca pongas una clave en una variable `VITE_`: se copia al JS público. Las claves van en el `.env` del servidor (`OPENAI_API_KEY`, `HF_TOKEN_<PROVEEDOR>`), ver [.env.example](.env.example).
 
 ## Base de datos

@@ -14,6 +14,12 @@ export function validarPrompt(prompt: unknown): string {
 export function tokenDe(proveedor: unknown): string {
 	const nombre = typeof proveedor === 'string' ? proveedor.trim().toLowerCase() : '';
 	const token = nombre && nombre.length <= 40 ? tokensHf()[nombre] : undefined;
+	if (!token && nombre === 'costo') {
+		// La página pide "costo" cuando ya no le queda cuota a ninguna cuenta. Sin HF_TOKEN_COSTO no hay
+		// respaldo: para quien usa la app eso es "sin GPU por ahora", no un error de configuración.
+		console.warn('[api] todas las cuentas sin cuota y no hay HF_TOKEN_COSTO');
+		error(429, { message: 'No hay GPU disponible en este momento. Intenta de nuevo más tarde.', motivo: 'cuota_gpu' });
+	}
 	if (!token) {
 		error(400, { message: `Proveedor sin token configurado: ${String(proveedor).slice(0, 40)}`, motivo: 'proveedor' });
 	}

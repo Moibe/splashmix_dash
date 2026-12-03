@@ -112,14 +112,40 @@ async function updateQuotaForProvider(proveedor, segundosRestantes) {
   }
 }
 
+// Cuentas que tienen token en el servidor (GET /api/proveedores), en el orden de proveedores.js.
+// Así nunca se elige una cuenta sin token, y al agregar su HF_TOKEN_<NOMBRE> al .env entra sola.
+// Si la consulta falla se usan todas y se vuelve a preguntar en la siguiente generación.
+let proveedoresActivosPromesa = null
+function proveedoresActivos() {
+  if (!proveedoresActivosPromesa) {
+    proveedoresActivosPromesa = fetch('/api/proveedores')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json()
+      })
+      .then((datos) => {
+        if (!Array.isArray(datos?.proveedores)) throw new Error('respuesta sin lista de proveedores')
+        console.log(`🔑 Proveedores con token: ${datos.proveedores.join(', ') || 'ninguno'}${datos.costo ? ' (+ costo)' : ''}`)
+        return proveedores.filter((p) => datos.proveedores.includes(p))
+      })
+      .catch((err) => {
+        console.warn('⚠️ No se pudo saber qué proveedores tienen token; se usan todos:', err)
+        proveedoresActivosPromesa = null
+        return proveedores
+      })
+  }
+  return proveedoresActivosPromesa
+}
+
 // Función revisor de cuotas (similar a Python)
 export async function revisorCuotas() {
   console.log('🔍 Revisando cuotas de proveedores...')
-  
-  const totalElementos = proveedores.length
-  
-  for (let indice = 0; indice < proveedores.length; indice++) {
-    const proveedor = proveedores[indice]
+
+  const activos = await proveedoresActivos()
+  const totalElementos = activos.length
+
+  for (let indice = 0; indice < activos.length; indice++) {
+    const proveedor = activos[indice]
     console.log(`📊 Revisando: ${proveedor}`)
     
     const quotaDisponible = await getQuotaForProvider(proveedor)
