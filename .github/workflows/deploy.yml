@@ -9,6 +9,11 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
 
+    # Al droplet se entra por IP y no por dominio: el sitio se sirve en más de un dominio
+    # (imagen.vibradual.com, imagen.splashmix.ink) y el deploy no debe depender de ninguno.
+    env:
+      DROPLET: 165.22.53.200
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -26,31 +31,31 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H imagen.splashmix.ink >> ~/.ssh/known_hosts
+          ssh-keyscan -H "$DROPLET" >> ~/.ssh/known_hosts
 
       - name: Download sensitive files from server
         run: |
-          scp root@imagen.splashmix.ink:/root/code/splashmix_dash/src/lib/bridges.js src/lib/
-          scp root@imagen.splashmix.ink:/root/code/splashmix_dash/.env .env
+          scp "root@$DROPLET:/root/code/splashmix_dash/src/lib/bridges.js" src/lib/
+          scp "root@$DROPLET:/root/code/splashmix_dash/.env" .env
 
       - name: Build project
         run: npm run build
 
       - name: Pull latest code on server
         run: |
-          ssh root@imagen.splashmix.ink "cd /root/code/splashmix_dash && git fetch origin main && git reset --keep FETCH_HEAD"
+          ssh "root@$DROPLET" "cd /root/code/splashmix_dash && git fetch origin main && git reset --keep FETCH_HEAD"
 
       - name: Deploy to server
         run: |
-          rsync -av --delete dist/ root@imagen.splashmix.ink:/root/code/splashmix_dash/dist/
+          rsync -av --delete dist/ "root@$DROPLET:/root/code/splashmix_dash/dist/"
 
       - name: Verify deployment
         run: |
-          ssh root@imagen.splashmix.ink "ls -la /root/code/splashmix_dash/dist/ | head -10"
+          ssh "root@$DROPLET" "ls -la /root/code/splashmix_dash/dist/ | head -10"
 
       - name: Deployment summary
         if: success()
-        run: echo "🚀 Deploy a imagen.splashmix.ink completado exitosamente"
+        run: echo "🚀 Deploy al droplet ($DROPLET) completado exitosamente"
 
       - name: Notify deployment failure
         if: failure()
