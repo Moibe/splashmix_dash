@@ -1190,7 +1190,8 @@
   }
 
   textarea::placeholder {
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(255, 255, 255, 0.95);
+    opacity: 1;
   }
   
   textarea:disabled {
