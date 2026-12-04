@@ -102,6 +102,17 @@ async function getQuotaForProvider(proveedor) {
   }
 }
 
+// Para /admin: el contador de cuota de una cuenta (segundos); null si no existe o no se pudo leer.
+export async function leerContadorCuota(proveedor) {
+  try {
+    const docSnap = await getDoc(doc(dbQuota, 'power', proveedor))
+    return docSnap.exists() ? (docSnap.data().segundos ?? 0) : null
+  } catch (error) {
+    console.error(`Error al leer el contador de ${proveedor}:`, error)
+    return null
+  }
+}
+
 // Función para actualizar la cuota de un proveedor (en flux-ia-182)
 async function updateQuotaForProvider(proveedor, segundosRestantes) {
   try {

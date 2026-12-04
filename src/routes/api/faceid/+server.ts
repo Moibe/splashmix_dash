@@ -1,14 +1,15 @@
 import { error, json } from '@sveltejs/kit';
 import { MAX_IMAGEN_BYTES } from '$lib/server/config';
-import { faceid } from '$lib/server/imagenes';
+import { CuotaAgotada, faceid } from '$lib/server/imagenes';
 import { errorDeSpace, tokenDe, validarPrompt } from '$lib/server/rutas';
 import { exigirSesion } from '$lib/server/sesion';
+import { registrarUso } from '$lib/server/uso';
 
 // multipart cara, pose, prompt, proveedor → { url } (data URL) con InstantID.
 // Ojo: adapter-node acepta cuerpos de hasta 512 KB salvo que BODY_SIZE_LIMIT diga otra cosa
 // (el deploy lo sube a 25M; nginx también tiene su client_max_body_size).
 export async function POST({ request }) {
-	await exigirSesion(request);
+	const uid = await exigirSesion(request);
 	let form: FormData;
 	try {
 		form = await request.formData();
@@ -27,9 +28,13 @@ export async function POST({ request }) {
 	const proveedor = form.get('proveedor');
 	const token = tokenDe(proveedor);
 
+	const inicio = Date.now();
 	try {
-		return json(await faceid(cara, pose, prompt, Math.floor(Math.random() * 2147483647), token));
+		const resultado = await faceid(cara, pose, prompt, Math.floor(Math.random() * 2147483647), token);
+		registrarUso(proveedor, 'faceid', 'ok', uid, (Date.now() - inicio) / 1000);
+		return json(resultado);
 	} catch (e) {
+		registrarUso(proveedor, 'faceid', e instanceof CuotaAgotada ? 'cuota' : 'error', uid, (Date.now() - inicio) / 1000);
 		errorDeSpace(e, 'faceid', proveedor);
 	}
 }

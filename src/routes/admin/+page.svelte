@@ -5,6 +5,8 @@
   import LoginButton from '$lib/LoginButton.svelte'
   import { user, loading } from '$lib/authStore'
   import { getJSON } from '$lib/api'
+  import { leerContadorCuota } from '$lib/firebase'
+  import { process_cost } from '$lib/proveedores'
 
   const TABLAS = [
     {
@@ -61,6 +63,9 @@
   let texto = $state('')
   let busqueda = $state('')
   let datos = $state(null)
+  let resumen = $state(null)
+  // Pestaña "Tokens de HF": una fila por cuenta, con su contador de cuota leído de Firestore.
+  let tokens = $state(null)
   let cargando = $state(false)
   let estado = $state('espera') // espera | ok | sin-acceso | error
   let mensajeError = $state('')
@@ -69,7 +74,38 @@
   const tabla = $derived(TABLAS.find((t) => t.id === tablaId))
   const paginas = $derived(datos ? Math.max(1, Math.ceil(datos.total / datos.porPagina)) : 1)
 
+  const totalTokens = $derived.by(() => {
+    const suma = { ok24h: 0, ok7d: 0, okTotal: 0, sinCuota24h: 0, errores24h: 0 }
+    for (const c of tokens?.cuentas ?? []) {
+      for (const campo of Object.keys(suma)) suma[campo] += c.uso[campo]
+    }
+    return suma
+  })
+
+  async function cargarTokens() {
+    const turno = ++pedido
+    cargando = true
+    try {
+      const respuesta = await getJSON('/admin/tokens')
+      // "costo" no lleva contador: se usa cuando a las demás ya no les queda.
+      const contadores = await Promise.all(
+        respuesta.cuentas.map((c) => (c.respaldo ? null : leerContadorCuota(c.nombre)))
+      )
+      if (turno !== pedido) return
+      tokens = { ...respuesta, cuentas: respuesta.cuentas.map((c, i) => ({ ...c, contador: contadores[i] })) }
+      estado = 'ok'
+    } catch (err) {
+      if (turno !== pedido) return
+      tokens = null
+      estado = err?.status === 403 ? 'sin-acceso' : 'error'
+      mensajeError = err?.message || 'No se pudo cargar'
+    } finally {
+      if (turno === pedido) cargando = false
+    }
+  }
+
   async function cargar() {
+    if (tablaId === 'tokens') return cargarTokens()
     const turno = ++pedido
     cargando = true
     try {
@@ -77,6 +113,7 @@
       const respuesta = await getJSON(`/admin/datos?${params}`)
       if (turno !== pedido) return
       datos = respuesta
+      resumen = respuesta.resumen
       estado = 'ok'
     } catch (err) {
       if (turno !== pedido) return
@@ -97,6 +134,8 @@
       } else {
         pedido++
         datos = null
+        resumen = null
+        tokens = null
         estado = 'espera'
       }
     })
@@ -184,14 +223,14 @@
         <button class="boton" onclick={cargar}>Reintentar</button>
       </div>
     {:else}
-      {#if datos?.resumen}
+      {#if resumen}
         <div class="resumen">
-          <div class="dato"><span class="numero">{datos.resumen.generaciones}</span><span class="etiqueta">Imágenes generadas</span></div>
-          <div class="dato"><span class="numero">{datos.resumen.ultimas24h}</span><span class="etiqueta">Registros en 24 h</span></div>
-          <div class="dato"><span class="numero">{datos.resumen.usuarios}</span><span class="etiqueta">Usuarios distintos</span></div>
-          <div class="dato"><span class="numero">{datos.resumen.calificacion ? datos.resumen.calificacion.toFixed(1) : '—'}</span><span class="etiqueta">Calificación promedio</span></div>
-          <div class="dato"><span class="numero">{datos.resumen.errores}</span><span class="etiqueta">Errores de generación</span></div>
-          <div class="dato"><span class="numero">{datos.resumen.clicsComprar}</span><span class="etiqueta">Clics en comprar</span></div>
+          <div class="dato"><span class="numero">{resumen.generaciones}</span><span class="etiqueta">Imágenes generadas</span></div>
+          <div class="dato"><span class="numero">{resumen.ultimas24h}</span><span class="etiqueta">Registros en 24 h</span></div>
+          <div class="dato"><span class="numero">{resumen.usuarios}</span><span class="etiqueta">Usuarios distintos</span></div>
+          <div class="dato"><span class="numero">{resumen.calificacion ? resumen.calificacion.toFixed(1) : '—'}</span><span class="etiqueta">Calificación promedio</span></div>
+          <div class="dato"><span class="numero">{resumen.errores}</span><span class="etiqueta">Errores de generación</span></div>
+          <div class="dato"><span class="numero">{resumen.clicsComprar}</span><span class="etiqueta">Clics en comprar</span></div>
         </div>
       {/if}
 
@@ -201,17 +240,113 @@
             {#each TABLAS as t (t.id)}
               <button class="pestana" class:activa={t.id === tablaId} onclick={() => cambiarTabla(t.id)}>{t.nombre}</button>
             {/each}
+            <button class="pestana" class:activa={tablaId === 'tokens'} onclick={() => cambiarTabla('tokens')}>Tokens de HF</button>
           </div>
-          <form class="buscador" onsubmit={buscar}>
-            <input type="search" bind:value={texto} placeholder={`Buscar por ${tabla.buscar}`} aria-label="Buscar" />
-            <button type="submit" class="boton">Buscar</button>
-            {#if busqueda}
-              <button type="button" class="boton secundario" onclick={limpiar}>Quitar filtro</button>
-            {/if}
-          </form>
+          {#if tablaId === 'tokens'}
+            <button class="boton secundario" disabled={cargando} onclick={cargarTokens}>Actualizar</button>
+          {:else}
+            <form class="buscador" onsubmit={buscar}>
+              <input type="search" bind:value={texto} placeholder={`Buscar por ${tabla.buscar}`} aria-label="Buscar" />
+              <button type="submit" class="boton">Buscar</button>
+              {#if busqueda}
+                <button type="button" class="boton secundario" onclick={limpiar}>Quitar filtro</button>
+              {/if}
+            </form>
+          {/if}
         </div>
 
-        {#if !datos}
+        {#if tablaId === 'tokens'}
+          {#if !tokens}
+            <div class="vacio">Cargando…</div>
+          {:else}
+            <div class="tabla-scroll" class:atenuada={cargando}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cuenta</th>
+                    <th>Token</th>
+                    <th>Contador de cuota</th>
+                    <th class="num">Usos en 24 h</th>
+                    <th class="num">7 días</th>
+                    <th class="num">Total</th>
+                    <th class="num">Sin cuota (24 h)</th>
+                    <th class="num">Errores (24 h)</th>
+                    <th class="num">Duración media</th>
+                    <th>Último uso</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each tokens.cuentas as c (c.nombre)}
+                    <tr class:apagada={!c.tieneToken}>
+                      <td>
+                        <strong>{c.nombre}</strong>
+                        <span class="sub">
+                          {#if c.respaldo}respaldo{:else if c.turno}{c.turno}.º en la rotación{:else}no rota{/if}
+                        </span>
+                        {#if c.hf?.usuario}
+                          <span class="sub">HF: {c.hf.usuario}{c.hf.pro ? ' · PRO' : ''}</span>
+                        {/if}
+                      </td>
+                      <td>
+                        {#if !c.tieneToken}
+                          <span class="marca gris">sin token</span>
+                        {:else}
+                          <code>…{c.sufijo}</code>
+                          {#if c.hf?.valido === true}
+                            <span class="marca verde">vivo</span>
+                          {:else if c.hf?.valido === false}
+                            <span class="marca rojo">rechazado por HF</span>
+                          {:else}
+                            <span class="marca gris">sin comprobar</span>
+                          {/if}
+                          {#if c.hf?.nombreToken || c.hf?.permiso}
+                            <span class="sub">{[c.hf.nombreToken, c.hf.permiso].filter(Boolean).join(' · ')}</span>
+                          {/if}
+                        {/if}
+                      </td>
+                      <td>
+                        {#if c.respaldo}
+                          <span class="sub">sin contador</span>
+                        {:else if c.contador === null}
+                          —
+                        {:else}
+                          {c.contador} s
+                          <span class="sub">≈ {Math.max(0, Math.floor(c.contador / process_cost))} imágenes</span>
+                        {/if}
+                      </td>
+                      <td class="num">{c.uso.ok24h}</td>
+                      <td class="num">{c.uso.ok7d}</td>
+                      <td class="num">
+                        {c.uso.okTotal}
+                        {#if c.uso.faceidTotal}<span class="sub">{c.uso.faceidTotal} de FaceID</span>{/if}
+                      </td>
+                      <td class="num" class:alerta={c.uso.sinCuota24h > 0}>{c.uso.sinCuota24h}</td>
+                      <td class="num" class:alerta={c.uso.errores24h > 0}>{c.uso.errores24h}</td>
+                      <td class="num">{c.uso.duracionMedia ? `${c.uso.duracionMedia.toFixed(1)} s` : '—'}</td>
+                      <td>{celda(c.uso.ultimoUso, 'fecha')}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="3">Todas las cuentas</td>
+                    <td class="num">{totalTokens.ok24h}</td>
+                    <td class="num">{totalTokens.ok7d}</td>
+                    <td class="num">{totalTokens.okTotal}</td>
+                    <td class="num">{totalTokens.sinCuota24h}</td>
+                    <td class="num">{totalTokens.errores24h}</td>
+                    <td colspan="2"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="notas">
+              <p><strong>Usos</strong>: imágenes y FaceID que salieron bien con el token de esa cuenta{tokens.desde ? `, anotados desde el ${celda(tokens.desde, 'fecha')}` : ''}. <strong>Sin cuota</strong>: veces que Hugging Face respondió que a la cuenta ya no le quedaba GPU.</p>
+              <p><strong>Contador de cuota</strong>: el estimado que lleva la app ({process_cost} s por imagen) y que se recarga una vez al día. No es la cuota real de Hugging Face, que no se puede consultar.</p>
+              <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
+            </div>
+          {/if}
+        {:else if !datos}
           <div class="vacio">Cargando…</div>
         {:else if datos.filas.length === 0}
           <div class="vacio">{busqueda ? `Nada coincide con "${busqueda}".` : 'Todavía no hay registros.'}</div>
@@ -521,6 +656,78 @@
 
   td.id {
     color: #94a3b8;
+  }
+
+  th.num,
+  td.num {
+    text-align: right;
+  }
+
+  td.alerta {
+    color: #b91c1c;
+    font-weight: 600;
+  }
+
+  .sub {
+    display: block;
+    color: #64748b;
+    font-size: 0.78rem;
+    margin-top: 0.15rem;
+  }
+
+  td code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #334155;
+  }
+
+  .marca {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 0.1rem 0.55rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  code + .marca {
+    margin-left: 0.3rem;
+  }
+
+  .marca.verde {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  .marca.rojo {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  .marca.gris {
+    background: #f1f5f9;
+    color: #64748b;
+  }
+
+  tr.apagada td {
+    color: #94a3b8;
+  }
+
+  tfoot td {
+    background: #f8fafc;
+    font-weight: 600;
+    border-top: 2px solid #e5e7eb;
+    border-bottom: none;
+  }
+
+  .notas {
+    padding: 0.8rem 1rem 1rem;
+    color: #64748b;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    border-top: 1px solid #e5e7eb;
+  }
+
+  .notas p {
+    margin: 0.25rem 0;
   }
 
   td.estrellas {

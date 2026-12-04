@@ -3,7 +3,7 @@
 import { count, desc, gte, like, or, sql, type SQL } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './db/schema';
-import { actionCall, creacion, funelCompra } from './db/schema';
+import { actionCall, creacion, funelCompra, usoToken } from './db/schema';
 
 type Base = BetterSQLite3Database<typeof schema>;
 
@@ -86,5 +86,36 @@ export function resumen(db: Base) {
 		clicsComprar: de('click_buy'),
 		clicsCancelar: de('cancel_buy'),
 		ofertasMostradas: db.select({ n: count() }).from(actionCall).get()?.n ?? 0
+	};
+}
+
+// Uso de cada token de Hugging Face, por cuenta (tabla uso_token). Las fechas van en ISO.
+export function usoPorCuenta(db: Base) {
+	const ahora = Math.floor(Date.now() / 1000); // created_at se guarda en segundos
+	const hace24h = ahora - 24 * 60 * 60;
+	const hace7d = ahora - 7 * 24 * 60 * 60;
+	const ok = sql`${usoToken.resultado} = 'ok'`;
+	const cuantos = (condicion: SQL) => sql<number>`coalesce(sum(case when ${condicion} then 1 else 0 end), 0)`;
+	const iso = (segundos: number | null) => (segundos ? new Date(segundos * 1000).toISOString() : null);
+
+	const filas = db
+		.select({
+			proveedor: usoToken.proveedor,
+			ok24h: cuantos(sql`${ok} and ${usoToken.createdAt} >= ${hace24h}`),
+			ok7d: cuantos(sql`${ok} and ${usoToken.createdAt} >= ${hace7d}`),
+			okTotal: cuantos(ok),
+			faceidTotal: cuantos(sql`${ok} and ${usoToken.tarea} = 'faceid'`),
+			sinCuota24h: cuantos(sql`${usoToken.resultado} = 'cuota' and ${usoToken.createdAt} >= ${hace24h}`),
+			errores24h: cuantos(sql`${usoToken.resultado} = 'error' and ${usoToken.createdAt} >= ${hace24h}`),
+			duracionMedia: sql<number | null>`avg(case when ${ok} and ${usoToken.createdAt} >= ${hace7d} then ${usoToken.segundos} end)`,
+			ultimoUso: sql<number | null>`max(case when ${ok} then ${usoToken.createdAt} end)`
+		})
+		.from(usoToken)
+		.groupBy(usoToken.proveedor)
+		.all();
+	const desde = db.select({ t: sql<number | null>`min(${usoToken.createdAt})` }).from(usoToken).get()?.t ?? null;
+	return {
+		desde: iso(desde),
+		cuentas: filas.map((f) => ({ ...f, ultimoUso: iso(f.ultimoUso) }))
 	};
 }

@@ -75,3 +75,20 @@ export const funelCompra = sqliteTable(
 	},
 	(t) => [index('funel_uid').on(t.uid), index('funel_accion').on(t.accion)]
 );
+
+// Una fila por cada llamada a un Space hecha con el token de una cuenta de Hugging Face (la anota el
+// servidor en /api/generar y /api/faceid, no la página). resultado: ok | cuota | error.
+// `segundos` es lo que tardó la llamada completa, cola incluida; no es el tiempo de GPU que cobra HF.
+export const usoToken = sqliteTable(
+	'uso_token',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		proveedor: text('proveedor').notNull(),
+		tarea: text('tarea').notNull(),
+		resultado: text('resultado').notNull(),
+		uid: text('uid'),
+		segundos: real('segundos'),
+		createdAt: creado()
+	},
+	(t) => [index('uso_token_proveedor').on(t.proveedor), index('uso_token_created_at').on(t.createdAt)]
+);

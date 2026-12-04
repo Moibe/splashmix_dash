@@ -8,6 +8,13 @@
       "when": 1796321413970,
       "tag": "0000_premium_scarecrow",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796351333999,
+      "tag": "0001_abnormal_slayback",
+      "breakpoints": true
     }
   ]
 }

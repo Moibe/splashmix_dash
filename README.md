@@ -26,7 +26,7 @@ npm run check          # svelte-check
   | `POST /api/faceid` | multipart `cara`, `pose`, `prompt`, `proveedor` → `{url}` (data URL) con InstantID. |
   | `POST /api/registrar`, `/api/guardar-calificacion`, `/api/action`, `/api/funel-compra` | Bitácoras: generaciones y errores, estrellas, foto del usuario al rebasar un umbral y embudo de compra. |
 
-  | `GET /api/admin/yo`, `/api/admin/datos` | Visor de las bitácoras en [/admin](src/routes/admin/+page.svelte): solo para los correos de `ADMIN_EMAILS`. |
+  | `GET /api/admin/yo`, `/api/admin/datos`, `/api/admin/tokens` | Visor en [/admin](src/routes/admin/+page.svelte), solo para los correos de `ADMIN_EMAILS`: las bitácoras y el uso de cada token de HF (tabla `uso_token`, que llenan `/api/generar` y `/api/faceid`). |
 
   Todas (salvo health y proveedores) exigen `Authorization: Bearer <token de Firebase>` y tienen un límite por usuario.
 - Nunca pongas una clave en una variable `VITE_`: se copia al JS público. Las claves van en el `.env` del servidor (`OPENAI_API_KEY`, `HF_TOKEN_<PROVEEDOR>`), ver [.env.example](.env.example).
