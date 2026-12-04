@@ -6,6 +6,7 @@
   import FondoCristal from '$lib/FondoCristal.svelte'
   import Vortice from '$lib/Vortice.svelte'
   import { autoAltura } from '$lib/autoAltura'
+  import { escucharAvisos, AVISOS_POR_OMISION } from '$lib/banderas'
   import { user } from '$lib/authStore'
   import { auth } from '$lib/firebase'
   import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
@@ -35,6 +36,18 @@
       }
     })
   })
+
+  // Avisos (los toasts informativos): cada uno se prende o se apaga desde /admin → Banderas y el
+  // cambio llega al momento. Mientras no se sepa nada de Firestore valen los de siempre.
+  let avisos = $state({ ...AVISOS_POR_OMISION })
+  let avisosRecibidos
+  const avisosListos = new Promise((cumplir) => (avisosRecibidos = cumplir))
+  onMount(() =>
+    escucharAvisos((nuevos) => {
+      avisos = nuevos
+      avisosRecibidos()
+    })
+  )
   
   let name = 'Svelte Moibe'
   let textContent = $state('')
@@ -125,9 +138,6 @@
   // (imagen.splashmix.ink → splashmix.ink), sin fijarlo en el código.
   const siteDomain = window.location.hostname.match(/^[a-z0-9-]+\.([a-z0-9-]+\.[a-z]{2,})$/i)?.[1] || 'splashmix.ink'
 
-  // ⚙️ Configuración: Bandera para mostrar toast de clasificación en producción
-  const showClassificationToastInProd = false // Cambiar a true para ver el toast en producción
-  
   // Wrapper para console.log que respeta las banderas de Firestore (VERBOSE_PROD/VERBOSE_DEV)
   const originalConsoleLog = console.log
   const originalConsoleWarn = console.warn
@@ -154,11 +164,8 @@
             locale.set(detectedLanguage)
             localStorage.setItem('locale', detectedLanguage)
             
-            // Mostrar toast
             const langName = detectedLanguage === 'es' ? 'Español' : 'English'
-            languageToastMessage = `🌍 Idioma: ${langName} (${country})`
-            showLanguageToast = true
-            setTimeout(() => { showLanguageToast = false }, 3000)
+            avisarIdioma(`🌍 Idioma: ${langName} (${country})`)
             
             console.log(`🌍 Idioma detectado: ${detectedLanguage} (País: ${country})`)
           }
@@ -169,6 +176,16 @@
       console.warn('⚠️ Error detectando idioma:', error)
       userLanguageSet = true
     }
+  }
+
+  // El aviso del idioma sale solo si está encendido; si los avisos aún no llegan de Firestore se
+  // espera un momento a saberlo, para no mostrarlo justo cuando está apagado.
+  async function avisarIdioma(mensaje) {
+    await Promise.race([avisosListos, new Promise((listo) => setTimeout(listo, 2000))])
+    if (!avisos.idioma) return
+    languageToastMessage = mensaje
+    showLanguageToast = true
+    setTimeout(() => { showLanguageToast = false }, 3000)
   }
 
   // Close fullscreen modal via keyboard for accessibility
@@ -542,7 +559,7 @@
     // Cerrar rating y consejos cuando se inicia una nueva generación
     showRating = false
     showAdvice = false
-    showToast = true
+    showToast = avisos.analizando
     // La clasificación y los estilos los consulta el servidor intermedio; si falla, la generación sigue igual.
     const hasOpenAI = true
     if (hasOpenAI) {
@@ -586,8 +603,8 @@
               toastClassification = $t('evaluation.classifierError')
               console.warn('Clasificación fallida:', cls.error || 'sin detalle')
             }
-            // Mostrar toast en dev o si está habilitado en prod
-            if (isDev || showClassificationToastInProd) {
+            // Mostrar toast en dev o si está encendido en /admin → Banderas
+            if (isDev || avisos.clasificacion) {
               showToastClassification = true
               setTimeout(() => { showToastClassification = false }, 4000)
             }
@@ -595,8 +612,8 @@
           } catch (e) {
             toastClassification = $t('evaluation.classifierError')
             console.warn('Clasificación error:', e?.message)
-            // Mostrar toast en dev o si está habilitado en prod
-            if (isDev || showClassificationToastInProd) {
+            // Mostrar toast en dev o si está encendido en /admin → Banderas
+            if (isDev || avisos.clasificacion) {
               showToastClassification = true
               setTimeout(() => { showToastClassification = false }, 4000)
             }
@@ -634,7 +651,7 @@
                   toastCaravaggio = $t('evaluation.noAutoStyle')
                   console.log('ℹ️ Sin estilo Caravaggio agregado (probabilidad no cumplida)')
                 }
-                showToastCaravaggio = true
+                showToastCaravaggio = avisos.caravaggio
                 setTimeout(() => { showToastCaravaggio = false }, 4000)
               }
               console.log('📤 Toast estilos:', toastEstilos)
@@ -642,13 +659,13 @@
               console.warn('⚠️ Error en detección de estilos')
               toastEstilos = $t('evaluation.styleDetectionError')
             }
-            showToastEstilos = true
+            showToastEstilos = avisos.estilos
             showToast = false // Ocultar el toast inicial "Analizando prompt"
             setTimeout(() => { showToastEstilos = false }, 4000)
           } catch (e) {
             console.warn('⚠️ Error en detección de estilos:', e?.message)
             toastEstilos = '⚠️ Error detectando estilos'
-            showToastEstilos = true
+            showToastEstilos = avisos.estilos
             showToast = false // Ocultar el toast inicial "Analizando prompt"
             setTimeout(() => { showToastEstilos = false }, 4000)
           }

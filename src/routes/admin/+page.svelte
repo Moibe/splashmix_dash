@@ -5,6 +5,8 @@
   import LoginButton from '$lib/LoginButton.svelte'
   import MedidoresCuota from '$lib/MedidoresCuota.svelte'
   import EditorCuotas from '$lib/EditorCuotas.svelte'
+  import PanelBanderas from '$lib/PanelBanderas.svelte'
+  import { leerBanderas, guardarBandera } from '$lib/banderas'
   import { user, loading } from '$lib/authStore'
   import { getJSON } from '$lib/api'
   import { leerCuotaHf, guardarCuotaHf } from '$lib/firebase'
@@ -76,6 +78,10 @@
   // Pestaña "Tokens de HF": una fila por cuenta, con su contador y su recarga diaria leídos de Firestore.
   let tokens = $state(null)
   let editandoCuotas = $state(false)
+  // Pestaña "Banderas": el panel lee y guarda en Firestore por su cuenta. Aquí solo se confirma que
+  // quien entra es administrador (lo decide el servidor) y, para actualizar, se vuelve a montar.
+  let vueltaBanderas = $state(0)
+  let banderasOcupadas = $state(false)
   let cargando = $state(false)
   let estado = $state('espera') // espera | ok | sin-acceso | error
   let mensajeError = $state('')
@@ -125,8 +131,30 @@
     }
   }
 
+  async function cargarBanderas() {
+    const turno = ++pedido
+    cargando = true
+    try {
+      const { admin } = await getJSON('/admin/yo')
+      if (turno !== pedido) return
+      if (admin !== true) {
+        estado = 'sin-acceso'
+        return
+      }
+      vueltaBanderas++
+      estado = 'ok'
+    } catch (err) {
+      if (turno !== pedido) return
+      estado = err?.status === 403 ? 'sin-acceso' : 'error'
+      mensajeError = err?.message || 'No se pudo cargar'
+    } finally {
+      if (turno === pedido) cargando = false
+    }
+  }
+
   async function cargar() {
     if (tablaId === 'tokens') return cargarTokens()
+    if (tablaId === 'banderas') return cargarBanderas()
     const turno = ++pedido
     cargando = true
     try {
@@ -158,6 +186,8 @@
         resumen = null
         tokens = null
         editandoCuotas = false
+        vueltaBanderas = 0
+        banderasOcupadas = false
         estado = 'espera'
       }
     })
@@ -171,6 +201,7 @@
   function cambiarTabla(id) {
     if (id === tablaId) return
     tablaId = id
+    vueltaBanderas = 0
     pagina = 1
     texto = ''
     busqueda = ''
@@ -268,11 +299,16 @@
               <button class="pestana" class:activa={t.id === tablaId} onclick={() => cambiarTabla(t.id)}>{t.nombre}</button>
             {/each}
             <button class="pestana" class:activa={tablaId === 'tokens'} onclick={() => cambiarTabla('tokens')}>Tokens de HF</button>
+            <button class="pestana" class:activa={tablaId === 'banderas'} onclick={() => cambiarTabla('banderas')}>Banderas</button>
           </div>
           {#if tablaId === 'tokens'}
             <div class="acciones">
               <button class="boton" disabled={!tokens || cargando} onclick={() => (editandoCuotas = true)}>Editar cuotas</button>
               <button class="boton secundario" disabled={cargando} onclick={cargarTokens}>Actualizar</button>
+            </div>
+          {:else if tablaId === 'banderas'}
+            <div class="acciones">
+              <button class="boton secundario" disabled={cargando || banderasOcupadas} onclick={cargarBanderas}>Actualizar</button>
             </div>
           {:else}
             <form class="buscador" onsubmit={buscar}>
@@ -400,6 +436,18 @@
               <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
             </div>
           {/if}
+        {:else if tablaId === 'banderas'}
+          {#if vueltaBanderas === 0}
+            <div class="vacio">Cargando…</div>
+          {:else}
+            {#key vueltaBanderas}
+              <PanelBanderas leer={leerBanderas} guardar={guardarBandera} bind:ocupado={banderasOcupadas} />
+            {/key}
+          {/if}
+          <div class="notas">
+            <p>Las banderas viven en Firestore, en la colección <code>configuraciones</code> (documentos <code>stripe</code>, <code>avisos</code> y <code>verbose</code>). Cada cambio se guarda en cuanto lo haces.</p>
+            <p><strong>Por omisión</strong>: nadie la ha fijado todavía, así que vale lo que usa la app cuando no encuentra nada. Queda guardada la primera vez que la cambias.</p>
+          </div>
         {:else if !datos}
           <div class="vacio">Cargando…</div>
         {:else if datos.filas.length === 0}
