@@ -1033,13 +1033,44 @@
     --sombra-texto: 0 1px 3px rgba(0, 10, 38, 0.9), 0 0 10px rgba(0, 10, 38, 0.55);
   }
   
+  /* Cabecera de vidrio oscuro, como los campos: deja ver el caleidoscopio difuminado detrás. */
   .header-top {
-    background: white;
-    border-bottom: 3px solid #2563eb;
+    position: relative;
+    z-index: 20;
+    background: rgba(3, 14, 44, 0.55);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+    border-bottom: 1px solid rgba(140, 190, 255, 0.16);
+    box-shadow: 0 10px 30px rgba(0, 6, 24, 0.35);
     padding: 0.3rem 2rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    /* Colores del botón de sesión (LoginButton), que en /admin va sobre una cabecera blanca. */
+    --login-tinta-2: rgba(255, 255, 255, 0.78);
+    --login-hover: rgba(255, 255, 255, 0.1);
+    --login-anillo: rgba(255, 255, 255, 0.35);
+    --login-menu-fondo: rgba(6, 20, 56, 0.96);
+    --login-menu-borde: rgba(140, 190, 255, 0.22);
+    --login-menu-sombra: 0 12px 32px rgba(0, 6, 24, 0.55);
+    --login-menu-tinta: rgba(255, 255, 255, 0.92);
+    --login-menu-tinta-2: rgba(255, 255, 255, 0.6);
+    --login-menu-linea: rgba(255, 255, 255, 0.08);
+    --login-menu-hover: rgba(255, 255, 255, 0.08);
+    --login-menu-enlace: #9cc8ff;
+    --login-menu-peligro: #ff9b9b;
+  }
+
+  /* Filo de cristal: una línea de luz a lo largo del borde de abajo. */
+  .header-top::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(110, 180, 255, 0.75) 30%, rgba(170, 140, 255, 0.6) 70%, transparent);
+    pointer-events: none;
   }
 
   .header-left {
@@ -1050,7 +1081,8 @@
 
   .logo {
     font-weight: bold;
-    color: #333;
+    color: white;
+    text-shadow: 0 0 14px rgba(120, 180, 255, 0.45);
     font-size: 1.1rem;
     display: flex;
     align-items: center;
@@ -1060,7 +1092,7 @@
   }
 
   .logo:hover {
-    color: #2563eb;
+    color: #a9d0ff;
   }
 
   .nav-links {

@@ -36,15 +36,16 @@
     align-items: center;
   }
 
+  /* Botones de vidrio, para la cabecera oscura de la página. */
   .lang-btn {
-    background: none;
-    border: 2px solid #ccc;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 8px;
     font-size: 14px;
     cursor: pointer;
     padding: 6px 10px;
     transition: all 0.3s ease;
-    color: #333;
+    color: rgba(255, 255, 255, 0.8);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -57,15 +58,23 @@
   }
 
   .lang-btn:hover {
-    border-color: #0052cc;
-    background: rgba(0, 82, 204, 0.1);
-    transform: scale(1.1);
+    border-color: rgba(140, 190, 255, 0.7);
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+    transform: scale(1.06);
+  }
+
+  .lang-btn:focus-visible {
+    outline: 2px solid #9cc8ff;
+    outline-offset: 2px;
   }
 
   .lang-btn.active {
-    border-color: #0052cc;
-    background: rgba(0, 82, 204, 0.2);
+    border-color: rgba(140, 190, 255, 0.85);
+    background: rgba(74, 144, 226, 0.35);
+    color: white;
     font-weight: bold;
+    box-shadow: 0 0 12px rgba(74, 144, 226, 0.35);
   }
 
   /* Teléfono: solo ES / EN, para que la cabecera quepa en un renglón. */

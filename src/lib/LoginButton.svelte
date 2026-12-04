@@ -83,6 +83,7 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--login-anillo, transparent);
     object-fit: cover;
     background: #4A90E2;
     display: flex;
@@ -118,7 +119,7 @@
 
   .user-email {
     font-size: 0.8rem;
-    color: #666666;
+    color: var(--login-tinta-2, #666666);
   }
 
   button {
@@ -181,15 +182,22 @@
     gap: 0.8rem;
     background: none;
     border: none;
+    border-radius: 999px;
     cursor: pointer;
-    padding: 0;
+    padding: 3px 12px 3px 3px;
     position: relative;
+  }
+
+  .user-profile-button:hover {
+    background: var(--login-hover, #f1f5f9);
+    transform: none;
+    box-shadow: none;
   }
 
   .dropdown-arrow {
     font-size: 0.8rem;
     transition: transform 0.3s ease;
-    color: #666;
+    color: var(--login-tinta-2, #666);
   }
 
   .user-profile-button.open .dropdown-arrow {
@@ -200,18 +208,19 @@
     position: absolute;
     top: calc(100% + 0.5rem);
     right: 0;
-    background: white;
-    border: 1px solid #e0e0e0;
+    background: var(--login-menu-fondo, white);
+    border: 1px solid var(--login-menu-borde, #e0e0e0);
     border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--login-menu-sombra, 0 4px 12px rgba(0, 0, 0, 0.15));
     min-width: 200px;
+    overflow: hidden;
     z-index: 1000;
   }
 
   .logout-button-menu {
     width: 100%;
     background: none;
-    color: #333;
+    color: var(--login-menu-tinta, #333);
     border: none;
     padding: 0.8rem 1.2rem;
     cursor: pointer;
@@ -222,22 +231,22 @@
 
   .menu-link {
     display: block;
-    color: #333;
+    color: var(--login-menu-tinta, #333);
     text-decoration: none;
     padding: 0.8rem 1.2rem;
     font-size: 0.95rem;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--login-menu-linea, #f0f0f0);
     transition: all 0.2s ease;
   }
 
   .menu-link:hover {
-    background: #f5f5f5;
-    color: #2563eb;
+    background: var(--login-menu-hover, #f5f5f5);
+    color: var(--login-menu-enlace, #2563eb);
   }
 
   .logout-button-menu:hover {
-    background: #f5f5f5;
-    color: #d32f2f;
+    background: var(--login-menu-hover, #f5f5f5);
+    color: var(--login-menu-peligro, #d32f2f);
     transform: none;
     box-shadow: none;
   }
@@ -280,8 +289,8 @@
       display: block;
       padding: 0.7rem 1.2rem;
       font-size: 0.8rem;
-      color: #666666;
-      border-bottom: 1px solid #f0f0f0;
+      color: var(--login-menu-tinta-2, #666666);
+      border-bottom: 1px solid var(--login-menu-linea, #f0f0f0);
       overflow-wrap: anywhere;
     }
   }
