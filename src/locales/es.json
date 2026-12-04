@@ -70,6 +70,17 @@
     "facePhotoHint": "tu foto de cara",
     "poseImageHint": "imagen con pose"
   },
+  "purchase": {
+    "badge": "Pago único",
+    "title": "Acceso ilimitado por siempre",
+    "benefit1": "Imágenes sin límite, para siempre",
+    "benefit2": "Un solo pago: sin suscripción ni cargos recurrentes",
+    "buy": "Comprar ahora",
+    "redirecting": "Abriendo Stripe…",
+    "secure": "Pago seguro con",
+    "redirectNote": "Te llevamos a Stripe para completar el pago.",
+    "close": "Cerrar"
+  },
   "welcome": {
     "title": "Hola 👋🏻 bienvenido a Splashmix 🐙",
     "description": "una nueva forma más rápida 🚀, mas precisa 🔍, más brillante ☀️ de generación de imágenes con IA 🤖",

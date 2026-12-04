@@ -200,8 +200,22 @@
         showFullImage = false
       } else if (showFullFaceIDImage) {
         showFullFaceIDImage = false
+      } else if (showActionCallModal && !loadingPayment) {
+        cerrarCompra()
       }
     }
+  }
+
+  // Modal de compra: cerrarlo cuenta como cancelar (se anota en segundo plano).
+  function cerrarCompra() {
+    showActionCallModal = false
+    marcarCancelBuy($user.uid)
+  }
+
+  const formatoMonto = (monto) => new Intl.NumberFormat($locale || 'es').format(monto)
+
+  function enfocar(nodo) {
+    nodo.focus()
   }
 
   if (!isDev) {
@@ -1635,74 +1649,6 @@
     margin-bottom: 20px;
   }
 
-  .modal-header-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 20px;
-    margin-top: 30px;
-    gap: 16px;
-  }
-
-  .modal-header-left {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex: 1;
-  }
-
-  .modal-radio {
-    width: 20px;
-    height: 20px;
-    cursor: pointer;
-    flex-shrink: 0;
-    accent-color: #004999 !important;
-    -webkit-appearance: none;
-    appearance: none;
-    background: white;
-    border: 2px solid #004999;
-    border-radius: 50%;
-    outline: none;
-    position: relative;
-  }
-
-  .modal-radio:checked {
-    background: #004999;
-    border-color: #004999;
-  }
-
-  .modal-radio:checked::after {
-    content: '';
-    position: absolute;
-    width: 6px;
-    height: 6px;
-    background: white;
-    border-radius: 50%;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-
-  .modal-title-small {
-    font-size: 16px;
-    font-weight: 600;
-    color: #333;
-    white-space: nowrap;
-  }
-
-  .modal-header-right {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-
-  .modal-price-inline {
-    font-size: 18px;
-    font-weight: 600;
-    color: #0052cc;
-  }
-
   .modal-price {
     margin: 0 !important;
     margin-bottom: 20px !important;
@@ -1713,38 +1659,6 @@
     -webkit-background-clip: unset !important;
     -webkit-text-fill-color: unset !important;
     background-clip: unset !important;
-  }
-
-  .modal-buy-btn {
-    background: linear-gradient(135deg, #0052cc 0%, #004999 100%);
-    border: none;
-    color: white;
-    padding: 10px 24px;
-    font-size: 14px;
-    font-weight: 600;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 15px rgba(0, 82, 204, 0.3);
-    white-space: nowrap;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 80px;
-  }
-
-  .modal-buy-btn:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 25px rgba(0, 82, 204, 0.5);
-  }
-
-  .modal-buy-btn:active:not(:disabled) {
-    transform: translateY(0);
-  }
-
-  .modal-buy-btn:disabled {
-    opacity: 0.7;
-    cursor: wait;
   }
 
   .spinner {
@@ -1762,45 +1676,182 @@
     }
   }
 
-  .stripe-security {
-    margin-top: 15px;
-    margin-bottom: 0;
-    font-size: 11px !important;
-    color: #888 !important;
-    text-align: center;
-    font-weight: 400 !important;
-    letter-spacing: 0.5px;
-    background: none !important;
-    -webkit-background-clip: unset !important;
-    -webkit-text-fill-color: unset !important;
-    background-clip: unset !important;
+  /* Modal de compra, con el lenguaje visual de Stripe: tarjeta blanca, tinta azul marino,
+     botón morado a todo lo ancho con candado. */
+  .compra {
+    position: relative;
+    box-sizing: border-box;
+    width: 90%;
+    max-width: 400px;
+    padding: 32px 28px 22px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 50px 100px -20px rgba(50, 50, 93, 0.35), 0 30px 60px -30px rgba(0, 0, 0, 0.45);
+    color: #0a2540;
+    text-align: left;
+    overflow: hidden;
+    outline: none;
   }
 
-  .close-btn {
+  .compra::before {
+    content: '';
     position: absolute;
-    top: 12px;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #635bff 0%, #00d4ff 100%);
+  }
+
+  .compra-cerrar {
+    position: absolute;
+    top: 14px;
     right: 12px;
-    background: rgba(0, 82, 204, 0.1);
-    border: none;
-    font-size: 16px;
-    cursor: pointer;
-    color: #0052cc;
-    padding: 3px;
+    width: 30px;
+    height: 30px;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    transition: all 0.2s ease;
-    border: 1px solid rgba(0, 82, 204, 0.2);
+    background: none;
+    border: none;
+    border-radius: 6px;
+    color: #8792a2;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
   }
 
-  .close-btn:hover {
-    background: rgba(0, 82, 204, 0.2);
-    color: #0052cc;
-    transform: scale(1.1);
-    box-shadow: 0 0 15px rgba(0, 82, 204, 0.3);
+  .compra-cerrar:hover {
+    background: #f6f9fc;
+    color: #0a2540;
+  }
+
+  .compra-sello {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(99, 91, 255, 0.1);
+    color: #5046e5;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .compra h2 {
+    margin: 12px 0 0;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: #0a2540;
+  }
+
+  .compra-precio {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-height: 50px;
+    margin-top: 14px;
+  }
+
+  .compra-monto {
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .compra-moneda {
+    font-size: 15px;
+    font-weight: 600;
+    color: #697386;
+  }
+
+  .compra-ventajas {
+    list-style: none;
+    margin: 16px 0 0;
+    padding: 16px 0 0;
+    border-top: 1px solid #e6ebf1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .compra-ventajas li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #425466;
+  }
+
+  .compra-ventajas svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .compra-boton {
+    width: 100%;
+    height: 46px;
+    margin-top: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    background: #635bff;
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 6px rgba(50, 50, 93, 0.11), 0 1px 3px rgba(0, 0, 0, 0.08);
+    transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  }
+
+  .compra-boton:hover:not(:disabled) {
+    background: #5046e5;
+    box-shadow: 0 7px 14px rgba(50, 50, 93, 0.16), 0 3px 6px rgba(0, 0, 0, 0.1);
+    transform: translateY(-1px);
+  }
+
+  .compra-boton:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .compra-boton:disabled {
+    opacity: 0.8;
+    cursor: wait;
+  }
+
+  .compra-boton:focus-visible,
+  .compra-cerrar:focus-visible {
+    outline: 2px solid #635bff;
+    outline-offset: 2px;
+  }
+
+  .compra-seguro {
+    margin: 16px 0 0;
+    text-align: center;
+    font-size: 12.5px;
+    color: #697386;
+  }
+
+  .compra-seguro strong {
+    color: #635bff;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  .compra-nota {
+    margin: 3px 0 0;
+    text-align: center;
+    font-size: 11.5px;
+    color: #8792a2;
   }
 
   .welcome-modal {
@@ -2267,31 +2318,37 @@
 
   {#if showActionCallModal}
     <div class="modal-overlay">
-      <div class="modal-box">
-        <div class="modal-header-row">
-          <div class="modal-header-left">
-            <input type="radio" checked disabled class="modal-radio" />
-            <span class="modal-title-small">Acceso Ilimitado por Siempre</span>
-          </div>
-          <div class="modal-header-right">
-            {#if modalPrice}
-              <span class="modal-price-inline">{modalPrice.amount} {modalPrice.currency}</span>
-            {/if}
-            <button class="modal-buy-btn" onclick={irAComprar} disabled={loadingPayment}>
-              {#if loadingPayment}
-                <span class="spinner"></span>
-              {:else}
-                Comprar
-              {/if}
-            </button>
-          </div>
+      <div class="compra" role="dialog" aria-modal="true" aria-labelledby="compra-titulo" tabindex="-1" use:enfocar>
+        <button class="compra-cerrar" onclick={cerrarCompra} aria-label={$t('purchase.close')}>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+        </button>
+        <span class="compra-sello">{$t('purchase.badge')}</span>
+        <h2 id="compra-titulo">{$t('purchase.title')}</h2>
+        <div class="compra-precio">
+          {#if modalPrice}
+            <span class="compra-monto">{formatoMonto(modalPrice.amount)}</span>
+            <span class="compra-moneda">{modalPrice.currency}</span>
+          {/if}
         </div>
-        <p class="stripe-security">Pago Seguro con Stripe ®</p>
-        <button class="close-btn" onclick={() => {
-          showActionCallModal = false
-          // Ejecutar en background sin esperar
-          marcarCancelBuy($user.uid)
-        }}>✕</button>
+        <ul class="compra-ventajas">
+          {#each [$t('purchase.benefit1'), $t('purchase.benefit2')] as ventaja (ventaja)}
+            <li>
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#635bff" opacity="0.12" /><path d="M4.6 8.3l2.2 2.2 4.6-4.9" fill="none" stroke="#635bff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <span>{ventaja}</span>
+            </li>
+          {/each}
+        </ul>
+        <button class="compra-boton" onclick={irAComprar} disabled={loadingPayment}>
+          {#if loadingPayment}
+            <span class="spinner"></span>
+            <span>{$t('purchase.redirecting')}</span>
+          {:else}
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5A1.5 1.5 0 0 1 13.5 8.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7zm1.6 0h3.8V5a1.9 1.9 0 0 0-3.8 0z" fill="currentColor" /></svg>
+            <span>{$t('purchase.buy')}</span>
+          {/if}
+        </button>
+        <p class="compra-seguro">{$t('purchase.secure')} <strong>stripe</strong></p>
+        <p class="compra-nota">{$t('purchase.redirectNote')}</p>
       </div>
     </div>
   {/if}
