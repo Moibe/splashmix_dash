@@ -39,6 +39,10 @@
   let textareaElement = $state(null) // Referencia al textarea del DOM
   let generatedImage = $state(null)
   let isLoading = $state(false)
+  // El fondo animado hace de indicador de carga (remolino de cristales y destello al llegar la
+  // imagen); si no se está animando, se usa la barra de progreso.
+  let fondo = $state()
+  let fondoAnimado = $state(false)
   let error = $state(null)
   let progress = $state(0)
   let progressInterval = null
@@ -470,6 +474,7 @@
 
       // Mostrar imagen generada
       faceIDGeneratedImage = imageUrl
+      fondo?.zaz()
       console.log('✅ Imagen Face ID generada:', imageUrl)
 
       toastMessage = $t('toasts.faceIdGenerated')
@@ -709,6 +714,7 @@
       }
 
       generatedImage = imageUrl
+      fondo?.zaz()
       showFullImage = false
       showRating = true // Mostrar componente de calificación
       showAdvice = true // Mostrar recuadro de consejos
@@ -1329,6 +1335,20 @@
   .image-wrapper {
     position: relative;
     width: 100%;
+    /* La imagen llega de golpe, junto con el destello del fondo. */
+    animation: llega-imagen 0.75s cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
+  }
+
+  @keyframes llega-imagen {
+    0% { opacity: 0; transform: scale(0.55) rotate(-4deg); filter: brightness(3) blur(14px); }
+    45% { opacity: 1; filter: brightness(1.7) blur(2px); }
+    100% { opacity: 1; transform: none; filter: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .image-wrapper {
+      animation: none;
+    }
   }
 
   .image-actions {
@@ -1974,7 +1994,7 @@
 {/if}
 
 <main>
-  <FondoCristal />
+  <FondoCristal bind:this={fondo} bind:activo={fondoAnimado} cargando={isLoading} />
   <div class="header-top">
     <div class="header-left">
       <a href="https://{siteDomain}" class="logo">
@@ -2059,7 +2079,7 @@
     </button>
   </div>
   
-  {#if isLoading}
+  {#if isLoading && !fondoAnimado}
     <div class="progress-bar">
       <div class="progress-fill" style="width: {progress}%"></div>
     </div>
@@ -2167,6 +2187,7 @@
   {#if generatedImage}
   <div class="image-container">
     <div class="image-display">
+      {#key generatedImage}
       <div class="image-wrapper">
         <img src={generatedImage} alt="Imagen generada" ondblclick={() => showFullImage = true} />
         <div class="image-actions">
@@ -2178,6 +2199,7 @@
           </button>
         </div>
       </div>
+      {/key}
     </div>
   </div>
   {/if}
@@ -2273,7 +2295,7 @@
       </button>
     </div>
 
-    {#if isLoading}
+    {#if isLoading && !fondoAnimado}
       <div class="progress-bar">
         <div class="progress-fill" style="width: {progress}%"></div>
       </div>

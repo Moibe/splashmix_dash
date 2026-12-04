@@ -8,7 +8,19 @@
   import { onMount } from 'svelte'
 
   // tiempoFijo (segundos): dibuja un solo cuadro en ese instante, sin animar.
-  let { tiempoFijo = null } = $props()
+  // cargando: mientras es true (se está generando una imagen) los cristales brincan y forman un
+  //   remolino hacia el centro, cada vez más tupido.
+  // activo: avisa hacia afuera si el fondo se está animando; si no (sin WebGL o con "reducir
+  //   movimiento"), la página enseña su barra de progreso de siempre.
+  let { tiempoFijo = null, cargando = false, activo = $bindable(false) } = $props()
+
+  // Cuándo llegó la última imagen: dispara el destello ("zaz").
+  let zazEn = -Infinity
+
+  /** Destello: una onda de luz que sale del centro. La página lo llama cuando llega la imagen. */
+  export function zaz() {
+    zazEn = performance.now()
+  }
 
   let lienzo = $state()
   let listo = $state(false)
@@ -29,6 +41,11 @@
 
     uniform vec2 uRes;
     uniform float uT;
+    uniform float uRot;     // giro acumulado de todo el caleidoscopio
+    uniform float uFlujo;   // avance acumulado de los fragmentos (hacia afuera; al cargar, hacia adentro)
+    uniform float uCarga;   // 0..1: qué tanto está en modo "generando"
+    uniform float uDenso;   // 0..1: crece mientras dura la carga
+    uniform float uZaz;     // 0..1: avance del destello; 1 o más = no hay
 
     const float PI = 3.14159265;
     const float LADOS = 6.0;   // 6 sectores con espejo: 12 gajos iguales
@@ -97,12 +114,14 @@
 
       // Caleidoscopio: el ángulo se dobla en gajos y cada gajo es el espejo del vecino.
       float gajo = 2.0 * PI / LADOS;
-      float ang = atan(p.y, p.x) + uT * 0.012;
+      float ang = atan(p.y, p.x) + uRot;
+      // Remolino: al cargar, el centro gira más que la orilla y el dibujo se tuerce en espiral.
+      ang += uCarga * (1.6 + 1.6 * uDenso) * exp(-r * 1.3);
       ang = abs(mod(ang, gajo) - 0.5 * gajo);
 
       // Espacio "logarítmico": avanzar en x es alejarse del centro, así que restarle el tiempo
       // hace que los fragmentos nazcan en el centro y salgan creciendo, sin fin.
-      vec2 q = vec2(K * log(r) - uT * 0.22, ang * K);
+      vec2 q = vec2(K * log(r) - uFlujo, ang * K);
       q.y += 0.18 * sin(q.x * 0.9 + uT * 0.07);
 
       vec2 id;
@@ -122,6 +141,12 @@
       // Cerca del centro el cristal está casi entero (grietas finas); hacia afuera los fragmentos
       // se separan...
       float hueco = mix(0.012, 0.17, smoothstep(0.10, 1.55, r)) * (0.55 + 0.9 * h.x);
+      // Al cargar, algunos fragmentos brincan (crecen y se encienden un instante), cada vez más,
+      // y los huecos se van cerrando: cada vez hay más cristal.
+      float brinca = step(1.0 - (0.18 + 0.55 * uDenso), fract(h.x * 7.31 + h.y * 3.17));
+      float salto = uCarga * brinca * pow(max(0.0, sin(uT * 5.5 + h.y * 60.0)), 3.0);
+      float tupido = uCarga * uDenso;
+      hueco *= mix(1.0, 0.4, tupido) * (1.0 - 0.75 * salto);
       float pedazo = smoothstep(hueco - px, hueco + px, borde);
 
       // ...y cada uno, a su tiempo, se rompe en pedacitos: primero una grieta fina, luego se abre.
@@ -156,13 +181,14 @@
       float halo = max(1.0 - smoothstep(0.0, 0.16, orilla), nace * (1.0 - smoothstep(0.0, 0.07, orilla2)));
       cristal += tinteCanto * linea * (0.30 + 0.35 * guino);
       cristal += vec3(0.30, 0.60, 1.0) * halo * 0.14;
+      cristal += tinteCanto * salto * 0.55;
 
       // Lo que se ve entre los pedazos: azul profundo, con un resplandor en el centro.
       vec3 fondo = mix(vec3(0.0, 0.07, 0.24), vec3(0.0, 0.19, 0.48), smoothstep(1.7, 0.0, r));
       fondo += vec3(0.08, 0.28, 0.72) * exp(-r * 3.2) * 0.55;
 
       // Lejos del centro los pedazos se desvanecen.
-      float lejos = smoothstep(2.4, 0.85, r);
+      float lejos = smoothstep(2.4 + tupido, 0.85 + 0.9 * tupido, r);
       vec3 color = mix(fondo, cristal, pedazo * lejos);
 
       // En el mero centro los fragmentos son más chicos que un pixel: ahí va un núcleo de luz.
@@ -170,8 +196,17 @@
       color = mix(nucleo, color, smoothstep(0.03, 0.17, r));
 
       // Es un fondo: va encima texto blanco, así que se le baja la luz y se topan los brillos.
-      color *= 0.80;
-      color = min(color, vec3(0.50, 0.74, 0.96));
+      // Mientras carga se le permite brillar más.
+      color *= 0.80 + 0.20 * uCarga;
+      color = min(color, vec3(0.50, 0.74, 0.96) + 0.22 * uCarga);
+      color += vec3(0.20, 0.50, 1.0) * tupido * 0.22 * exp(-pow((r - 0.8) * 2.0, 2.0));
+
+      // Zaz: un fogonazo en el centro y una onda de luz que barre hacia afuera.
+      if (uZaz < 1.0) {
+        float queda = 1.0 - uZaz;
+        float onda = exp(-pow((r - uZaz * 3.0) * 4.0, 2.0));
+        color += vec3(0.75, 0.90, 1.0) * (onda * queda * 0.9 + queda * queda * queda * 0.6 * exp(-r * 1.2));
+      }
 
       // Un poco más oscuro en las orillas, y un grano mínimo para que el degradado no haga bandas.
       color *= mix(0.72, 1.0, smoothstep(2.0, 0.5, r));
@@ -191,12 +226,28 @@
   const MIN_ENTRE_CUADROS_MS = 12
   // Un cuadro que tarda más que esto cuenta como lento (menos de ~38 por segundo).
   const CUADRO_LENTO_MS = 26
+  // En calma: qué tan rápido gira todo (radianes/s) y qué tan rápido salen los fragmentos.
+  const GIRO_CALMA = 0.012
+  const FLUJO_CALMA = 0.22
+  // Cuánto dura el destello de cuando llega la imagen.
+  const ZAZ_MS = 1100
 
   onMount(() => {
     let gl = null
     let programa = null
     let uRes = null
     let uT = null
+    let uRot = null
+    let uFlujo = null
+    let uCarga = null
+    let uDenso = null
+    let uZaz = null
+    // Estado del remolino: se va acumulando cuadro a cuadro para que acelerar y frenar sea suave.
+    let carga = 0
+    let tCarga = 0
+    let denso = 0
+    let rot = 30 * GIRO_CALMA
+    let flujo = 30 * FLUJO_CALMA
     let cuadro = 0
     let escala = Math.min(window.devicePixelRatio || 1, 1.5)
     const inicio = performance.now()
@@ -246,6 +297,11 @@
       gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0)
       uRes = gl.getUniformLocation(programa, 'uRes')
       uT = gl.getUniformLocation(programa, 'uT')
+      uRot = gl.getUniformLocation(programa, 'uRot')
+      uFlujo = gl.getUniformLocation(programa, 'uFlujo')
+      uCarga = gl.getUniformLocation(programa, 'uCarga')
+      uDenso = gl.getUniformLocation(programa, 'uDenso')
+      uZaz = gl.getUniformLocation(programa, 'uZaz')
       return true
     }
 
@@ -267,6 +323,11 @@
       ajustarTamano()
       gl.uniform2f(uRes, lienzo.width, lienzo.height)
       gl.uniform1f(uT, segundos % VUELTA_S)
+      gl.uniform1f(uRot, rot)
+      gl.uniform1f(uFlujo, flujo)
+      gl.uniform1f(uCarga, carga)
+      gl.uniform1f(uDenso, denso)
+      gl.uniform1f(uZaz, Math.min(2, (performance.now() - zazEn) / ZAZ_MS))
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       listo = true
     }
@@ -300,8 +361,31 @@
       if (anterior && ahora - anterior < MIN_ENTRE_CUADROS_MS) return
       // Los primeros cuadros (la página apenas carga) no cuentan.
       if (adaptar && anterior && ahora > medirDesde) medir(ahora - anterior)
+      avanzar(anterior ? Math.min(0.1, (ahora - anterior) / 1000) : 0)
       anterior = ahora
       dibujar((ahora - inicio) / 1000 + 30)
+    }
+
+    // Mueve el remolino dt segundos. En calma los fragmentos salen despacio; al cargar, la carga
+    // sube poco a poco, el giro se acelera y el flujo se invierte: los cristales caen al centro.
+    function avanzar(dt) {
+      carga += ((cargando ? 1 : 0) - carga) * (1 - Math.exp(-dt * (cargando ? 1.6 : 2.5)))
+      if (cargando) tCarga += dt
+      else if (carga < 0.01) tCarga = 0
+      denso = 1 - Math.exp(-tCarga / 7)
+      rot = (rot + dt * (GIRO_CALMA + carga * (0.45 + 0.9 * denso))) % (2 * Math.PI)
+      flujo += dt * (FLUJO_CALMA - carga * (0.9 + 0.8 * denso))
+      if (Math.abs(flujo) > 3000) flujo = 0
+    }
+
+    // Un cuadro quieto (para "reducir movimiento" o para capturas).
+    function dibujarFijo() {
+      const t = tiempoFijo ?? 42
+      rot = t * GIRO_CALMA
+      flujo = t * FLUJO_CALMA
+      carga = tiempoFijo !== null && cargando ? 1 : 0
+      denso = carga * 0.7
+      dibujar(t)
     }
 
     const fijo = () => tiempoFijo !== null || quieto.matches
@@ -314,10 +398,12 @@
       lentos = 0
       sumaMs = 0
       medirDesde = performance.now() + 2500
+      activo = false
       if (!gl || gl.isContextLost()) return
       if (fijo()) {
-        dibujar(tiempoFijo ?? 42)
+        dibujarFijo()
       } else if (!document.hidden) {
+        activo = true
         cuadro = requestAnimationFrame(animar)
       }
     }
@@ -333,7 +419,7 @@
     }
 
     function alCambiarTamano() {
-      if (gl && !gl.isContextLost() && fijo()) dibujar(tiempoFijo ?? 42)
+      if (gl && !gl.isContextLost() && fijo()) dibujarFijo()
     }
 
     function alPerderContexto(evento) {
