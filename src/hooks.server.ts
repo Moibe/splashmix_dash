@@ -8,5 +8,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (pathname !== '/' && pathname !== '/admin' && !pathname.startsWith('/api/')) {
 		redirect(308, `/${search}`);
 	}
-	return resolve(event);
+	const respuesta = await resolve(event);
+	// /admin y /api no deben salir en buscadores. La etiqueta noindex de /admin se pone ya en el
+	// navegador (la página no se arma en el servidor), así que aquí va también como cabecera.
+	if (pathname !== '/') respuesta.headers.set('X-Robots-Tag', 'noindex, nofollow');
+	return respuesta;
 };
