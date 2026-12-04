@@ -552,6 +552,9 @@
     }, 100)
     
     isLoading = true
+    // La imagen anterior se va: queda solo el prompt, al centro, sobre el remolino.
+    generatedImage = null
+    showFullImage = false
     
     try {
       console.log('🎨 Generando imagen con prompt:', textContent)
