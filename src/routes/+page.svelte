@@ -1103,6 +1103,40 @@
     background: #1e53a0;
     transform: translateY(-2px);
   }
+
+  /* Teléfono: todo en un renglón, sin que nada se salga de la pantalla. */
+  @media (max-width: 600px) {
+    .header-top {
+      padding: 0.4rem 0.75rem;
+      gap: 0.5rem;
+    }
+
+    .logo {
+      font-size: 1rem;
+      gap: 0.3rem;
+      white-space: nowrap;
+    }
+
+    .header-right {
+      gap: 8px;
+    }
+  }
+
+  /* Teléfonos muy angostos (320 px): un poco más apretado todavía. */
+  @media (max-width: 359px) {
+    .header-top {
+      padding: 0.4rem 0.5rem;
+      gap: 0.35rem;
+    }
+
+    .logo {
+      font-size: 0.92rem;
+    }
+
+    .header-right {
+      gap: 6px;
+    }
+  }
   
   .content {
     /* El 100 % de ancho ya incluye el relleno: si no, todo quedaba 2rem corrido a la derecha. */

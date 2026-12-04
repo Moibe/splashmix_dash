@@ -241,6 +241,50 @@
     transform: none;
     box-shadow: none;
   }
+
+  .texto-corto,
+  .menu-correo {
+    display: none;
+  }
+
+  /* Teléfono: el botón dice solo "Entrar" y, con sesión, se ve el avatar; el correo pasa al
+     menú que abre el avatar. Así la cabecera cabe en un renglón. */
+  @media (max-width: 600px) {
+    .google-button {
+      padding: 0.4rem 0.75rem;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      gap: 0.35rem;
+    }
+
+    .texto-largo,
+    .user-details {
+      display: none;
+    }
+
+    .texto-corto {
+      display: inline;
+    }
+
+    .user-profile-button {
+      gap: 0.4rem;
+    }
+
+    .user-avatar,
+    .avatar-fallback {
+      width: 34px;
+      height: 34px;
+    }
+
+    .menu-correo {
+      display: block;
+      padding: 0.7rem 1.2rem;
+      font-size: 0.8rem;
+      color: #666666;
+      border-bottom: 1px solid #f0f0f0;
+      overflow-wrap: anywhere;
+    }
+  }
 </style>
 
 <div class="auth-container">
@@ -267,6 +311,7 @@
       
       {#if dropdownOpen}
         <div class="dropdown-menu">
+          <div class="menu-correo">{$user.email}</div>
           {#if esAdmin}
             <a class="menu-link" href="/admin" onclick={() => (dropdownOpen = false)}>🗂️ Administración</a>
           {/if}
@@ -275,8 +320,8 @@
       {/if}
     </div>
   {:else}
-    <button class="google-button" onclick={handleGoogleLogin}>
-      🔐 Conecta con Google
+    <button class="google-button" onclick={handleGoogleLogin} aria-label="Conecta con Google">
+      🔐 <span class="texto-largo">Conecta con Google</span><span class="texto-corto">Entrar</span>
     </button>
   {/if}
 

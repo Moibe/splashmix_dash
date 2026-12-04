@@ -67,4 +67,30 @@
     background: rgba(0, 82, 204, 0.2);
     font-weight: bold;
   }
+
+  /* Teléfono: solo ES / EN, para que la cabecera quepa en un renglón. */
+  @media (max-width: 600px) {
+    .language-switcher {
+      gap: 6px;
+    }
+
+    .lang-btn {
+      padding: 4px 8px;
+      font-size: 13px;
+    }
+
+    .lang-btn i {
+      display: none;
+    }
+  }
+
+  @media (max-width: 359px) {
+    .language-switcher {
+      gap: 4px;
+    }
+
+    .lang-btn {
+      padding: 4px 6px;
+    }
+  }
 </style>
