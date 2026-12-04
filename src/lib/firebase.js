@@ -1344,6 +1344,9 @@ export async function crearSesionPago(userUid) {
     // Verificar si la respuesta está vacía o es "null"
     if (!responseText || responseText.trim() === '' || responseText.trim() === 'null') {
       console.error('❌ Respuesta inválida del servidor')
+      // El kraken dice en esta cabecera en qué paso falló y con qué código de error de Stripe.
+      const motivoKraken = stripeResponse.headers.get('x-kraken-motivo')
+      if (motivoKraken) console.error('🧾 Motivo según Stripe Kraken: ' + motivoKraken)
       console.error('⚠️ Tu API está retornando: ' + responseText)
       console.error('⚠️ Esperaba una URL o un JSON con el link')
       return null
