@@ -4,13 +4,15 @@
   import Medidor from './Medidor.svelte'
   import { cuotaDiariaDe, imagenesPosibles } from './proveedores'
 
-  // cuentas: las de GET /api/admin/tokens, cada una con su `contador` (segundos, o null si no se leyó).
+  // cuentas: las de GET /api/admin/tokens, cada una con su `contador` (segundos, o null si no se leyó)
+  // y su `recarga` diaria (null si nadie la ha fijado: se usa la que le toca por omisión).
   let { cuentas = [], atenuada = false } = $props()
 
   // Solo las cuentas que rotan gastan su contador; "costo" (el respaldo) no lleva uno.
   const enRotacion = $derived(cuentas.filter((c) => c.turno))
 
   const hayContador = (c) => c.contador !== null && c.contador !== undefined
+  const recargaDe = (c) => c.recarga ?? cuotaDiariaDe(c.nombre, c.hf?.pro)
 
   const total = $derived.by(() => {
     const suma = { restante: 0, limite: 0, imagenes: 0, usos24h: 0, conContador: 0 }
@@ -21,7 +23,7 @@
       suma.conContador++
       suma.restante += queda
       // Mismo criterio que cada medidor: si el contador trae más que la recarga conocida, él manda.
-      suma.limite += Math.max(cuotaDiariaDe(c.nombre, c.hf?.pro), queda)
+      suma.limite += Math.max(recargaDe(c), queda)
       suma.imagenes += imagenesPosibles(c.contador)
     }
     return suma
@@ -51,7 +53,7 @@
           titulo={c.nombre}
           subtitulo="{c.turno}.º en la rotación{c.hf?.pro ? ' · PRO' : ''}"
           restante={hayContador(c) ? c.contador : null}
-          limite={cuotaDiariaDe(c.nombre, c.hf?.pro)}
+          limite={recargaDe(c)}
           imagenes={hayContador(c) ? imagenesPosibles(c.contador) : 0}
           usos24h={c.uso.ok24h}
         />

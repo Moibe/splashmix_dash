@@ -102,15 +102,25 @@ async function getQuotaForProvider(proveedor) {
   }
 }
 
-// Para /admin: el contador de cuota de una cuenta (segundos); null si no existe o no se pudo leer.
-export async function leerContadorCuota(proveedor) {
-  try {
-    const docSnap = await getDoc(doc(dbQuota, 'power', proveedor))
-    return docSnap.exists() ? (docSnap.data().segundos ?? 0) : null
-  } catch (error) {
-    console.error(`Error al leer el contador de ${proveedor}:`, error)
-    return null
-  }
+// Para /admin: la cuota de una cuenta tal como está en Firestore (flux-ia-182, power/<cuenta>).
+// `segundos` es el contador de hoy y `recarga` (campo recarga_diaria) el valor al que lo regresa
+// cada día el cron de sulku_cuota; cualquiera de los dos es null si el documento no lo trae.
+// Lanza si la lectura falla, para no confundir "no se pudo leer" con "no existe".
+export async function leerCuotaHf(proveedor) {
+  const docSnap = await getDoc(doc(dbQuota, 'power', proveedor))
+  const datos = docSnap.exists() ? docSnap.data() : {}
+  const numero = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
+  return { existe: docSnap.exists(), segundos: numero(datos.segundos), recarga: numero(datos.recarga_diaria) }
+}
+
+// Para /admin: fija el contador y/o la recarga diaria de una cuenta. Solo toca los campos que
+// recibe (y crea el documento si la cuenta todavía no tiene). Lanza si Firestore lo rechaza.
+export async function guardarCuotaHf(proveedor, { segundos, recarga } = {}) {
+  const cambios = {}
+  if (segundos !== undefined) cambios.segundos = segundos
+  if (recarga !== undefined) cambios.recarga_diaria = recarga
+  if (Object.keys(cambios).length === 0) return
+  await setDoc(doc(dbQuota, 'power', proveedor), cambios, { merge: true })
 }
 
 // Función para actualizar la cuota de un proveedor (en flux-ia-182)

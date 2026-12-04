@@ -20,7 +20,9 @@
   // A partir de aquí el medidor avisa que la cuota se está acabando.
   const UMBRAL_BAJA = 0.8
 
-  const hayDatos = $derived(restante !== null && limite !== null && limite > 0)
+  // Con la recarga y el contador en 0 no hay proporción que dibujar: la cuenta no tiene cuota.
+  const sinCuota = $derived(restante !== null && limite !== null && Math.max(limite, restante) <= 0)
+  const hayDatos = $derived(restante !== null && limite !== null && !sinCuota)
   // Si el contador trae más que el límite conocido (cambió la recarga), el contador manda.
   const tope = $derived(hayDatos ? Math.max(limite, restante) : 0)
   const queda = $derived(hayDatos ? Math.max(0, restante) : 0)
@@ -75,7 +77,9 @@
   const descripcion = $derived(
     hayDatos
       ? `${titulo}: ${porcentaje} % usado. Quedan ${n(queda)} de ${n(tope)} segundos, unas ${n(imagenes)} imágenes. Estado: ${ESTADOS[estado].etiqueta}.`
-      : `${titulo}: sin contador de cuota.`
+      : sinCuota
+        ? `${titulo}: sin cuota asignada.`
+        : `${titulo}: sin contador de cuota.`
   )
 </script>
 
@@ -94,7 +98,7 @@
         <text class="extremo" x="15" y="115">0</text>
         <text class="extremo" x="185" y="115">{n(tope)} s</text>
       {:else}
-        <text class="rotulo" x="100" y="88">Sin contador</text>
+        <text class="rotulo" x="100" y="88">{sinCuota ? 'Sin cuota' : 'Sin contador'}</text>
       {/if}
     </svg>
 

@@ -4,14 +4,17 @@
   import { untrack } from 'svelte'
   import LoginButton from '$lib/LoginButton.svelte'
   import MedidoresCuota from '$lib/MedidoresCuota.svelte'
+  import EditorCuotas from '$lib/EditorCuotas.svelte'
   import { user, loading } from '$lib/authStore'
   import { getJSON } from '$lib/api'
-  import { leerContadorCuota } from '$lib/firebase'
-  import { process_cost, cuota_diaria, imagenesPosibles } from '$lib/proveedores'
+  import { leerCuotaHf, guardarCuotaHf } from '$lib/firebase'
+  import { process_cost, cuota_diaria, cuotaDiariaDe, imagenesPosibles } from '$lib/proveedores'
 
-  // Las dos recargas diarias que existen (PRO y gratis), para explicarlas en las notas.
+  // Las recargas diarias por omisión (PRO y gratis), para explicarlas en las notas.
   const recargas = [...new Set(Object.values(cuota_diaria))].sort((a, b) => b - a)
   const miles = (v) => v.toLocaleString('es-MX')
+  // La recarga diaria de una cuenta: la fijada en «Editar cuotas» o, si no hay, la que le toca por omisión.
+  const recargaDe = (c) => c.recarga ?? cuotaDiariaDe(c.nombre, c.hf?.pro)
 
   const TABLAS = [
     {
@@ -69,8 +72,9 @@
   let busqueda = $state('')
   let datos = $state(null)
   let resumen = $state(null)
-  // Pestaña "Tokens de HF": una fila por cuenta, con su contador de cuota leído de Firestore.
+  // Pestaña "Tokens de HF": una fila por cuenta, con su contador y su recarga diaria leídos de Firestore.
   let tokens = $state(null)
+  let editandoCuotas = $state(false)
   let cargando = $state(false)
   let estado = $state('espera') // espera | ok | sin-acceso | error
   let mensajeError = $state('')
@@ -93,11 +97,20 @@
     try {
       const respuesta = await getJSON('/admin/tokens')
       // "costo" no lleva contador: se usa cuando a las demás ya no les queda.
-      const contadores = await Promise.all(
-        respuesta.cuentas.map((c) => (c.respaldo ? null : leerContadorCuota(c.nombre)))
+      // Si la cuota de una cuenta no se puede leer, esa fila sale sin contador en vez de tumbar la pestaña.
+      const cuotas = await Promise.all(
+        respuesta.cuentas.map((c) => (c.respaldo ? null : leerCuotaHf(c.nombre).catch(() => null)))
       )
       if (turno !== pedido) return
-      tokens = { ...respuesta, cuentas: respuesta.cuentas.map((c, i) => ({ ...c, contador: contadores[i] })) }
+      tokens = {
+        ...respuesta,
+        cuentas: respuesta.cuentas.map((c, i) => ({
+          ...c,
+          contador: cuotas[i]?.existe ? (cuotas[i].segundos ?? 0) : null,
+          // null = nadie la ha fijado; se usa la que le toca por omisión (ver recargaDe).
+          recarga: cuotas[i]?.recarga ?? null
+        }))
+      }
       estado = 'ok'
     } catch (err) {
       if (turno !== pedido) return
@@ -141,10 +154,16 @@
         datos = null
         resumen = null
         tokens = null
+        editandoCuotas = false
         estado = 'espera'
       }
     })
   })
+
+  function cerrarEditorCuotas(huboCambios) {
+    editandoCuotas = false
+    if (huboCambios) cargarTokens()
+  }
 
   function cambiarTabla(id) {
     if (id === tablaId) return
@@ -248,7 +267,10 @@
             <button class="pestana" class:activa={tablaId === 'tokens'} onclick={() => cambiarTabla('tokens')}>Tokens de HF</button>
           </div>
           {#if tablaId === 'tokens'}
-            <button class="boton secundario" disabled={cargando} onclick={cargarTokens}>Actualizar</button>
+            <div class="acciones">
+              <button class="boton" disabled={!tokens || cargando} onclick={() => (editandoCuotas = true)}>Editar cuotas</button>
+              <button class="boton secundario" disabled={cargando} onclick={cargarTokens}>Actualizar</button>
+            </div>
           {:else}
             <form class="buscador" onsubmit={buscar}>
               <input type="search" bind:value={texto} placeholder={`Buscar por ${tabla.buscar}`} aria-label="Buscar" />
@@ -272,6 +294,7 @@
                     <th>Cuenta</th>
                     <th>Token</th>
                     <th>Contador de cuota</th>
+                    <th>Recarga diaria</th>
                     <th class="num">Usos en 24 h</th>
                     <th class="num">7 días</th>
                     <th class="num">Total</th>
@@ -320,6 +343,14 @@
                           <span class="sub">≈ {imagenesPosibles(c.contador)} {imagenesPosibles(c.contador) === 1 ? 'imagen' : 'imágenes'}</span>
                         {/if}
                       </td>
+                      <td>
+                        {#if c.respaldo}
+                          —
+                        {:else}
+                          {miles(recargaDe(c))} s
+                          {#if c.recarga === null}<span class="sub">por omisión</span>{/if}
+                        {/if}
+                      </td>
                       <td class="num">{c.uso.ok24h}</td>
                       <td class="num">{c.uso.ok7d}</td>
                       <td class="num">
@@ -335,7 +366,7 @@
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colspan="3">Todas las cuentas</td>
+                    <td colspan="4">Todas las cuentas</td>
                     <td class="num">{totalTokens.ok24h}</td>
                     <td class="num">{totalTokens.ok7d}</td>
                     <td class="num">{totalTokens.okTotal}</td>
@@ -348,8 +379,9 @@
             </div>
             <div class="notas">
               <p><strong>Usos</strong>: imágenes y FaceID que salieron bien con el token de esa cuenta{tokens.desde ? `, anotados desde el ${celda(tokens.desde, 'fecha')}` : ''}. <strong>Sin cuota</strong>: veces que Hugging Face respondió que a la cuenta ya no le quedaba GPU.</p>
-              <p><strong>Contador de cuota</strong>: el estimado que lleva la app ({process_cost} s por imagen) y que se recarga una vez al día. No es la cuota real de Hugging Face, que no se puede consultar.</p>
-              <p><strong>Medidores</strong>: lo que le falta a ese contador para llegar a su recarga diaria ({recargas.map((r) => `${miles(r)} s`).join(' o ')} según la cuenta). Avisan «Por agotarse» al pasar del 80 % y «Agotada» cuando ya no alcanza para otra imagen. Solo los llevan las cuentas en rotación; «costo» es el respaldo y no tiene contador.</p>
+              <p><strong>Contador de cuota</strong>: el estimado que lleva la app ({process_cost} s por imagen). No es la cuota real de Hugging Face, que no se puede consultar.</p>
+              <p><strong>Recarga diaria</strong>: el valor al que el contador vuelve una vez al día (lo pone el cron de <code>sulku_cuota</code> en el servidor). Las dos cifras se fijan con «Editar cuotas»; una cuenta «por omisión» recibe {recargas.map((r) => `${miles(r)} s`).join(' o ')} según la lista de ese cron.</p>
+              <p><strong>Medidores</strong>: lo que le falta al contador para llegar a su recarga diaria. Avisan «Por agotarse» al pasar del 80 % y «Agotada» cuando ya no alcanza para otra imagen. Solo los llevan las cuentas en rotación; «costo» es el respaldo y no tiene contador.</p>
               <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
             </div>
           {/if}
@@ -393,6 +425,15 @@
       </div>
     {/if}
   </div>
+
+  {#if editandoCuotas && tokens}
+    <EditorCuotas
+      cuentas={tokens.cuentas.filter((c) => !c.respaldo)}
+      leer={leerCuotaHf}
+      guardar={guardarCuotaHf}
+      cerrar={cerrarEditorCuotas}
+    />
+  {/if}
 </main>
 
 <style>
@@ -563,7 +604,8 @@
     color: white;
   }
 
-  .buscador {
+  .buscador,
+  .acciones {
     display: flex;
     gap: 0.5rem;
     align-items: center;
@@ -682,7 +724,8 @@
     margin-top: 0.15rem;
   }
 
-  td code {
+  td code,
+  .notas code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     color: #334155;
   }
