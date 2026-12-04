@@ -86,6 +86,8 @@ async function consultar(instrucciones: string, prompt: string): Promise<[Json |
 			headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${clave}` },
 			body: JSON.stringify({
 				model: OPENAI_MODEL(),
+				// Que OpenAI no guarde la llamada en los Logs de la cuenta: los prompts ya quedan en /admin.
+				store: false,
 				instructions: instrucciones,
 				input: [{ role: 'user', content: [{ type: 'input_text', text: `Prompt: ${prompt}\nRespond in json.` }] }],
 				text: { format: { type: 'json_object' } }
