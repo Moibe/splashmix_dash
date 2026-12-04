@@ -1095,6 +1095,13 @@
     align-items: center;
     width: 100%;
   }
+
+  /* Pestaña de generar: el prompt y su botón van al centro de la pantalla (que es también el
+     centro del caleidoscopio); el relleno de abajo compensa lo que ocupa la cabecera arriba. */
+  .content.centrado {
+    justify-content: center;
+    padding-bottom: calc(2rem + 70px);
+  }
   
   .header {
     display: none;
@@ -2001,7 +2008,7 @@
   {/if}
 
   {#if activeTab === 'generate'}
-  <div class="content">
+  <div class="content centrado">
     <div class="text-area-container">
       <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown}></textarea>
     </div>
@@ -2155,25 +2162,24 @@
     </div>
   {/if}
   
+  <!-- El recuadro de la imagen sale hasta que hay imagen; mientras, el prompt queda al centro. -->
+  {#if generatedImage}
   <div class="image-container">
     <div class="image-display">
-      {#if generatedImage}
-        <div class="image-wrapper">
-          <img src={generatedImage} alt="Imagen generada" ondblclick={() => showFullImage = true} />
-          <div class="image-actions">
-            <button class="action-btn" onclick={() => showFullImage = true} title="Ver en grande" aria-label="Ver imagen en grande">
-              ⤢
-            </button>
-            <button class="action-btn" onclick={downloadImage} title="Descargar imagen" aria-label="Descargar imagen">
-              ⬇️
-            </button>
-          </div>
+      <div class="image-wrapper">
+        <img src={generatedImage} alt="Imagen generada" ondblclick={() => showFullImage = true} />
+        <div class="image-actions">
+          <button class="action-btn" onclick={() => showFullImage = true} title="Ver en grande" aria-label="Ver imagen en grande">
+            ⤢
+          </button>
+          <button class="action-btn" onclick={downloadImage} title="Descargar imagen" aria-label="Descargar imagen">
+            ⬇️
+          </button>
         </div>
-      {:else}
-        <p>{$t('messages.imageAppears')}</p>
-      {/if}
+      </div>
     </div>
   </div>
+  {/if}
   </div>
   {/if}
   
