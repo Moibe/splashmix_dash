@@ -1158,7 +1158,7 @@
   textarea {
     width: 100%;
     max-width: 600px;
-    min-height: 300px;
+    min-height: 120px;
     padding: 1rem;
     border: 2px solid rgba(255, 255, 255, 0.3);
     border-radius: 8px;
