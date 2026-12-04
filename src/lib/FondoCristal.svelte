@@ -373,7 +373,7 @@
       if (cargando) tCarga += dt
       else if (carga < 0.01) tCarga = 0
       denso = 1 - Math.exp(-tCarga / 7)
-      rot = (rot + dt * (GIRO_CALMA + carga * (0.45 + 0.9 * denso))) % (2 * Math.PI)
+      rot = (rot + dt * (GIRO_CALMA + carga * (0.18 + 0.32 * denso))) % (2 * Math.PI)
       flujo += dt * (FLUJO_CALMA - carga * (0.9 + 0.8 * denso))
       if (Math.abs(flujo) > 3000) flujo = 0
     }
