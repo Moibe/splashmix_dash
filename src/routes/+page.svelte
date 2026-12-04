@@ -76,9 +76,14 @@
   let showToastClassification = $state(false)
   let toastClassification = $state('')
   
+  // Enter en el prompt hace lo mismo que el botón de crear (el prompt no lleva saltos de línea).
+  // No cuenta el Enter que confirma una composición de teclado (acentos, IME) ni mientras se genera.
   function handleTextareaKeydown(event) {
     if (event.key === 'Enter') {
       event.preventDefault()
+      if (event.isComposing || event.repeat || isLoading) return
+      if (activeTab === 'generate') generateImage()
+      else handleFaceIDGeneration()
     }
   }
   let showToastEstilos = $state(false)
