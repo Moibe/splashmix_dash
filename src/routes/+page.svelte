@@ -4,6 +4,7 @@
   import LoginButton from '$lib/LoginButton.svelte'
   import LanguageSwitcher from '$lib/LanguageSwitcher.svelte'
   import FondoCristal from '$lib/FondoCristal.svelte'
+  import Vortice from '$lib/Vortice.svelte'
   import { user } from '$lib/authStore'
   import { auth } from '$lib/firebase'
   import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
@@ -43,6 +44,8 @@
   // imagen); si no se está animando, se usa la barra de progreso.
   let fondo = $state()
   let fondoAnimado = $state(false)
+  // Mientras se genera, en lugar del botón gira un vórtice de partículas sobre este elemento.
+  let anclaVortice = $state()
   let error = $state(null)
   let progress = $state(0)
   let progressInterval = null
@@ -1227,6 +1230,12 @@
     width: 100%;
   }
   
+  /* Ocupa el lugar del botón mientras gira el vórtice, para que nada brinque de sitio. */
+  .vortice-ancla {
+    width: 200px;
+    height: 3rem;
+  }
+
   .create-button {
     background: #4A90E2;
     color: white;
@@ -2077,9 +2086,14 @@
     {/if}
     
     <div class="button-container">
-      <button class="create-button" disabled={isLoading} onclick={generateImage}>
-        {isLoading ? '⏳ ' + $t('buttons.generating') : $t('buttons.create')}
-    </button>
+      {#if isLoading && fondoAnimado}
+        <div class="vortice-ancla" bind:this={anclaVortice} role="status" aria-label={$t('buttons.generating')}></div>
+        <Vortice ancla={anclaVortice} progreso={progress} />
+      {:else}
+        <button class="create-button" disabled={isLoading} onclick={generateImage}>
+          {isLoading ? '⏳ ' + $t('buttons.generating') : $t('buttons.create')}
+        </button>
+      {/if}
   </div>
   
   {#if isLoading && !fondoAnimado}
@@ -2293,9 +2307,14 @@
     </div>
 
     <div class="button-container">
-      <button class="create-button" onclick={handleFaceIDGeneration} disabled={isLoading}>
-        {isLoading ? '⏳ ' + $t('buttons.generating') : '🎨 ' + $t('buttons.create')}
-      </button>
+      {#if isLoading && fondoAnimado}
+        <div class="vortice-ancla" bind:this={anclaVortice} role="status" aria-label={$t('buttons.generating')}></div>
+        <Vortice ancla={anclaVortice} />
+      {:else}
+        <button class="create-button" onclick={handleFaceIDGeneration} disabled={isLoading}>
+          {isLoading ? '⏳ ' + $t('buttons.generating') : '🎨 ' + $t('buttons.create')}
+        </button>
+      {/if}
     </div>
 
     {#if isLoading && !fondoAnimado}
