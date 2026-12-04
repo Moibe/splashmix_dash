@@ -9,7 +9,11 @@
     limite = null, // segundos del límite
     imagenes = 0, // imágenes que todavía alcanza a dar lo que queda
     usos24h = null,
-    nombreLimite = 'de recarga diaria'
+    nombreLimite = 'de recarga diaria',
+    // Última recarga automática, ya en texto ("hoy 5:00 p.m."); null = el cron no ha anotado
+    // ninguna; sin definir = no se muestra (el medidor del total).
+    ultimaRecarga = undefined,
+    recargaAtrasada = false
   } = $props()
 
   const ESTADOS = {
@@ -74,12 +78,22 @@
   // Un uso mínimo se dibuja como una astilla visible (1 %) para que no parezca intacto.
   const relleno = $derived(usado > 0 ? banda(Math.min(1, Math.max(fraccion, 0.01))) : null)
 
+  const textoRecarga = $derived(
+    ultimaRecarga === undefined
+      ? ''
+      : ultimaRecarga === null
+        ? ' Sin recargas anotadas.'
+        : recargaAtrasada
+          ? ` Sin recargar desde ${ultimaRecarga}.`
+          : ` Recargada ${ultimaRecarga}.`
+  )
+
   const descripcion = $derived(
-    hayDatos
+    (hayDatos
       ? `${titulo}: ${porcentaje} % usado. Quedan ${n(queda)} de ${n(tope)} segundos, unas ${n(imagenes)} imágenes. Estado: ${ESTADOS[estado].etiqueta}.`
       : sinCuota
         ? `${titulo}: sin cuota asignada.`
-        : `${titulo}: sin contador de cuota.`
+        : `${titulo}: sin contador de cuota.`) + textoRecarga
   )
 </script>
 
@@ -120,6 +134,14 @@
   {/if}
   {#if usos24h !== null}
     <div class="linea"><strong>{n(usos24h)}</strong> {usos24h === 1 ? 'uso' : 'usos'} en 24 h</div>
+  {/if}
+  {#if ultimaRecarga === null}
+    <div class="linea">Sin recargas anotadas</div>
+  {:else if ultimaRecarga !== undefined && recargaAtrasada}
+    <!-- El aviso va con icono y palabras, no solo con color. -->
+    <div class="linea atrasada"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Sin recargar desde <strong>{ultimaRecarga}</strong></div>
+  {:else if ultimaRecarga !== undefined}
+    <div class="linea">Recargada <strong>{ultimaRecarga}</strong></div>
   {/if}
 </div>
 
@@ -288,9 +310,16 @@
     white-space: nowrap;
   }
 
+  /* Una cifra o una fecha no se parte en dos renglones. */
   .linea strong {
     color: var(--tinta);
     font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .linea.atrasada i {
+    color: #fbb315;
+    margin-right: 0.15rem;
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -29,7 +29,7 @@ npm run check          # svelte-check
   | `GET /api/admin/yo`, `/api/admin/datos`, `/api/admin/tokens` | Visor en [/admin](src/routes/admin/+page.svelte), solo para los correos de `ADMIN_EMAILS`: las bitácoras y el uso de cada token de HF (tabla `uso_token`, que llenan `/api/generar` y `/api/faceid`). |
 
   Todas (salvo health y proveedores) exigen `Authorization: Bearer <token de Firebase>` y tienen un límite por usuario.
-- Cuotas de GPU: cada cuenta de HF tiene en Firestore (proyecto `flux-ia-182`, `power/<cuenta>`) un contador `segundos` y una `recarga_diaria`. La página usa la primera cuenta con más de 12 s y le resta 12 s por imagen; el cron del repo `sulku_cuota` regresa el contador a su recarga una vez al día. Las dos cifras se fijan a mano en `/admin` → «Tokens de HF» → «Editar cuotas»; una cuenta sin `recarga_diaria` recibe la de las listas de `sulku_cuota` (1500 s o 210 s).
+- Cuotas de GPU: cada cuenta de HF tiene en Firestore (proyecto `flux-ia-182`, `power/<cuenta>`) un contador `segundos` y una `recarga_diaria`. La página usa la primera cuenta con más de 12 s y le resta 12 s por imagen; el cron del repo `sulku_cuota` regresa el contador a su recarga una vez al día. Las dos cifras se fijan a mano en `/admin` → «Tokens de HF» → «Editar cuotas»; una cuenta sin `recarga_diaria` recibe la de las listas de `sulku_cuota` (1500 s o 210 s). El cron anota la hora de cada recarga en `ultima_recarga`, y el admin la muestra y marca como «atrasada» la cuenta que lleva más de 25 horas sin recargarse.
 - Nunca pongas una clave en una variable `VITE_`: se copia al JS público. Las claves van en el `.env` del servidor (`OPENAI_API_KEY`, `HF_TOKEN_<PROVEEDOR>`), ver [.env.example](.env.example).
 
 ## Base de datos

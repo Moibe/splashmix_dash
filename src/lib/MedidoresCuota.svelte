@@ -3,9 +3,11 @@
   // Lo "usado" es lo que le falta al contador de la cuenta para llegar a su recarga diaria.
   import Medidor from './Medidor.svelte'
   import { cuotaDiariaDe, imagenesPosibles } from './proveedores'
+  import { cuandoFue, recargaAtrasada } from './recarga'
 
-  // cuentas: las de GET /api/admin/tokens, cada una con su `contador` (segundos, o null si no se leyó)
-  // y su `recarga` diaria (null si nadie la ha fijado: se usa la que le toca por omisión).
+  // cuentas: las de GET /api/admin/tokens, cada una con su `contador` (segundos, o null si no se leyó),
+  // su `recarga` diaria (null si nadie la ha fijado: se usa la que le toca por omisión) y su
+  // `ultimaRecarga` (milisegundos, o null si el cron todavía no anota ninguna).
   let { cuentas = [], atenuada = false } = $props()
 
   // Solo las cuentas que rotan gastan su contador; "costo" (el respaldo) no lleva uno.
@@ -56,6 +58,8 @@
           limite={recargaDe(c)}
           imagenes={hayContador(c) ? imagenesPosibles(c.contador) : 0}
           usos24h={c.uso.ok24h}
+          ultimaRecarga={c.ultimaRecarga == null ? null : cuandoFue(c.ultimaRecarga)}
+          recargaAtrasada={c.ultimaRecarga != null && recargaAtrasada(c.ultimaRecarga)}
         />
       {/each}
     </div>

@@ -9,6 +9,7 @@
   import { getJSON } from '$lib/api'
   import { leerCuotaHf, guardarCuotaHf } from '$lib/firebase'
   import { process_cost, cuota_diaria, cuotaDiariaDe, imagenesPosibles } from '$lib/proveedores'
+  import { recargaAtrasada } from '$lib/recarga'
 
   // Las recargas diarias por omisión (PRO y gratis), para explicarlas en las notas.
   const recargas = [...new Set(Object.values(cuota_diaria))].sort((a, b) => b - a)
@@ -108,7 +109,9 @@
           ...c,
           contador: cuotas[i]?.existe ? (cuotas[i].segundos ?? 0) : null,
           // null = nadie la ha fijado; se usa la que le toca por omisión (ver recargaDe).
-          recarga: cuotas[i]?.recarga ?? null
+          recarga: cuotas[i]?.recarga ?? null,
+          // Cuándo la recargó el cron por última vez (ms); null si todavía no anota ninguna.
+          ultimaRecarga: cuotas[i]?.ultimaRecarga ?? null
         }))
       }
       estado = 'ok'
@@ -295,6 +298,7 @@
                     <th>Token</th>
                     <th>Contador de cuota</th>
                     <th>Recarga diaria</th>
+                    <th>Última recarga</th>
                     <th class="num">Usos en 24 h</th>
                     <th class="num">7 días</th>
                     <th class="num">Total</th>
@@ -351,6 +355,16 @@
                           {#if c.recarga === null}<span class="sub">por omisión</span>{/if}
                         {/if}
                       </td>
+                      <td>
+                        {#if c.respaldo}
+                          —
+                        {:else if c.ultimaRecarga === null}
+                          <span class="sub">sin anotar</span>
+                        {:else}
+                          {celda(c.ultimaRecarga, 'fecha')}
+                          {#if recargaAtrasada(c.ultimaRecarga)}<span class="sub"><span class="marca ambar">atrasada</span></span>{/if}
+                        {/if}
+                      </td>
                       <td class="num">{c.uso.ok24h}</td>
                       <td class="num">{c.uso.ok7d}</td>
                       <td class="num">
@@ -366,7 +380,7 @@
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colspan="4">Todas las cuentas</td>
+                    <td colspan="5">Todas las cuentas</td>
                     <td class="num">{totalTokens.ok24h}</td>
                     <td class="num">{totalTokens.ok7d}</td>
                     <td class="num">{totalTokens.okTotal}</td>
@@ -381,6 +395,7 @@
               <p><strong>Usos</strong>: imágenes y FaceID que salieron bien con el token de esa cuenta{tokens.desde ? `, anotados desde el ${celda(tokens.desde, 'fecha')}` : ''}. <strong>Sin cuota</strong>: veces que Hugging Face respondió que a la cuenta ya no le quedaba GPU.</p>
               <p><strong>Contador de cuota</strong>: el estimado que lleva la app ({process_cost} s por imagen). No es la cuota real de Hugging Face, que no se puede consultar.</p>
               <p><strong>Recarga diaria</strong>: el valor al que el contador vuelve una vez al día (lo pone el cron de <code>sulku_cuota</code> en el servidor). Las dos cifras se fijan con «Editar cuotas»; una cuenta «por omisión» recibe {recargas.map((r) => `${miles(r)} s`).join(' o ')} según la lista de ese cron.</p>
+              <p><strong>Última recarga</strong>: cuándo recargó el cron a la cuenta por última vez; llenarla a mano no cuenta. «Atrasada» quiere decir que pasó más de un día sin recargarla, y «sin anotar», que el cron todavía no ha pasado por ella.</p>
               <p><strong>Medidores</strong>: lo que le falta al contador para llegar a su recarga diaria. Avisan «Por agotarse» al pasar del 80 % y «Agotada» cuando ya no alcanza para otra imagen. Solo los llevan las cuentas en rotación; «costo» es el respaldo y no tiene contador.</p>
               <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
             </div>
@@ -755,6 +770,11 @@
   .marca.gris {
     background: #f1f5f9;
     color: #64748b;
+  }
+
+  .marca.ambar {
+    background: #fef3c7;
+    color: #92400e;
   }
 
   tr.apagada td {
