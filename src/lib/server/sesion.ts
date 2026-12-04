@@ -2,7 +2,7 @@
 // 'Authorization: Bearer <token de Firebase>' y aquí se verifica con las llaves públicas de Google.
 import { error } from '@sveltejs/kit';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
-import { FIREBASE_PROJECT_ID, LIMITE_POR_MINUTO } from './config';
+import { ADMIN_EMAILS, FIREBASE_PROJECT_ID, LIMITE_POR_MINUTO } from './config';
 
 const LLAVES = createRemoteJWKSet(
 	new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
@@ -34,7 +34,9 @@ function limitar(uid: string) {
 
 // Para el inicio de cada ruta /api: exige sesión válida y aplica el límite por usuario.
 // Devuelve el uid y el correo que vienen firmados en el token (no los que diga el cuerpo de la petición).
-export async function exigirUsuario(request: Request): Promise<{ uid: string; email: string | null }> {
+export async function exigirUsuario(
+	request: Request
+): Promise<{ uid: string; email: string | null; emailVerificado: boolean }> {
 	const cabecera = request.headers.get('authorization') || '';
 	if (!cabecera.startsWith('Bearer ')) {
 		error(401, { message: 'Falta el token de sesión', motivo: 'sesion' });
@@ -46,7 +48,25 @@ export async function exigirUsuario(request: Request): Promise<{ uid: string; em
 		error(401, { message: 'Sesión inválida o vencida', motivo: 'sesion' });
 	}
 	limitar(datos.sub);
-	return { uid: datos.sub, email: typeof datos.email === 'string' ? datos.email : null };
+	return {
+		uid: datos.sub,
+		email: typeof datos.email === 'string' ? datos.email : null,
+		emailVerificado: datos.email_verified === true
+	};
+}
+
+// Administrador = su correo, verificado por Google, está en ADMIN_EMAILS del .env del servidor.
+export function esAdmin(usuario: { email: string | null; emailVerificado: boolean }): boolean {
+	return Boolean(usuario.email && usuario.emailVerificado && ADMIN_EMAILS().includes(usuario.email.toLowerCase()));
+}
+
+// Para las rutas /api/admin: sesión válida y además ser administrador.
+export async function exigirAdmin(request: Request) {
+	const usuario = await exigirUsuario(request);
+	if (!esAdmin(usuario)) {
+		error(403, { message: 'Esta sección es solo para administradores', motivo: 'admin' });
+	}
+	return usuario;
 }
 
 export async function exigirSesion(request: Request): Promise<string> {

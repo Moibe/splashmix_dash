@@ -1,0 +1,573 @@
+<script>
+  // Visor de las bitácoras (SQLite del servidor). Solo entra quien esté en ADMIN_EMAILS:
+  // lo decide el servidor en /api/admin/datos, aquí solo se muestra lo que responda.
+  import { untrack } from 'svelte'
+  import LoginButton from '$lib/LoginButton.svelte'
+  import { user, loading } from '$lib/authStore'
+  import { getJSON } from '$lib/api'
+
+  const TABLAS = [
+    {
+      id: 'creacion',
+      nombre: 'Generaciones',
+      buscar: 'correo, prompt o proveedor',
+      columnas: [
+        ['createdAt', 'Fecha', 'fecha'],
+        ['correo', 'Correo'],
+        ['pais', 'País'],
+        ['prompt', 'Prompt', 'largo'],
+        ['promptType', 'Tipo'],
+        ['estilo', 'Estilos', 'largo'],
+        ['estiloAgregado', 'Estilo agregado'],
+        ['proveedor', 'Proveedor'],
+        ['seed', 'Seed'],
+        ['calificacion', '★', 'estrellas'],
+        ['usos', 'Usos']
+      ]
+    },
+    {
+      id: 'action_call',
+      nombre: 'Ofertas de compra',
+      buscar: 'correo o nombre',
+      columnas: [
+        ['updatedAt', 'Actualizado', 'fecha'],
+        ['email', 'Correo'],
+        ['displayName', 'Nombre'],
+        ['triggerAction', 'Disparador'],
+        ['countryIp', 'País'],
+        ['creditos', 'Créditos'],
+        ['usos', 'Usos'],
+        ['ritmo', 'Ritmo', 'decimal'],
+        ['streak', 'Racha'],
+        ['explicitCounter', 'Explícitos'],
+        ['ultimoUso', 'Último uso']
+      ]
+    },
+    {
+      id: 'funel_compra',
+      nombre: 'Embudo de compra',
+      buscar: 'correo o acción',
+      columnas: [
+        ['createdAt', 'Fecha', 'fecha'],
+        ['mail', 'Correo'],
+        ['usuario', 'Usuario'],
+        ['accion', 'Acción']
+      ]
+    }
+  ]
+
+  let tablaId = $state('creacion')
+  let pagina = $state(1)
+  let texto = $state('')
+  let busqueda = $state('')
+  let datos = $state(null)
+  let cargando = $state(false)
+  let estado = $state('espera') // espera | ok | sin-acceso | error
+  let mensajeError = $state('')
+  let pedido = 0
+
+  const tabla = $derived(TABLAS.find((t) => t.id === tablaId))
+  const paginas = $derived(datos ? Math.max(1, Math.ceil(datos.total / datos.porPagina)) : 1)
+
+  async function cargar() {
+    const turno = ++pedido
+    cargando = true
+    try {
+      const params = new URLSearchParams({ tabla: tablaId, pagina: String(pagina), q: busqueda })
+      const respuesta = await getJSON(`/admin/datos?${params}`)
+      if (turno !== pedido) return
+      datos = respuesta
+      estado = 'ok'
+    } catch (err) {
+      if (turno !== pedido) return
+      datos = null
+      estado = err?.status === 403 ? 'sin-acceso' : 'error'
+      mensajeError = err?.message || 'No se pudo cargar'
+    } finally {
+      if (turno === pedido) cargando = false
+    }
+  }
+
+  // Al iniciar o cerrar sesión se vuelve a pedir (o se limpia).
+  $effect(() => {
+    const hayUsuario = Boolean($user)
+    untrack(() => {
+      if (hayUsuario) {
+        cargar()
+      } else {
+        pedido++
+        datos = null
+        estado = 'espera'
+      }
+    })
+  })
+
+  function cambiarTabla(id) {
+    if (id === tablaId) return
+    tablaId = id
+    pagina = 1
+    texto = ''
+    busqueda = ''
+    datos = null
+    cargar()
+  }
+
+  function buscar(e) {
+    e.preventDefault()
+    busqueda = texto.trim()
+    pagina = 1
+    cargar()
+  }
+
+  function limpiar() {
+    texto = ''
+    busqueda = ''
+    pagina = 1
+    cargar()
+  }
+
+  function irA(n) {
+    pagina = Math.min(paginas, Math.max(1, n))
+    cargar()
+  }
+
+  const formatoFecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short' })
+
+  function celda(valor, tipo) {
+    if (valor === null || valor === undefined || valor === '') return '—'
+    if (tipo === 'fecha') return formatoFecha.format(new Date(valor))
+    if (tipo === 'estrellas') return valor > 0 ? '★'.repeat(valor) : '—'
+    if (tipo === 'decimal') return Number(valor).toFixed(2)
+    if (typeof valor === 'boolean') return valor ? 'sí' : 'no'
+    return String(valor)
+  }
+</script>
+
+<svelte:head>
+  <title>Administración · Splashmix</title>
+  <meta name="robots" content="noindex" />
+</svelte:head>
+
+<main>
+  <div class="header-top">
+    <div class="header-left">
+      <a href="/" class="logo">
+        <span>splashmix.ink</span>
+        <span>🐙</span>
+      </a>
+      <span class="seccion">Administración</span>
+    </div>
+    <div class="header-right">
+      <a href="/" class="volver">← Volver a la app</a>
+      <LoginButton />
+    </div>
+  </div>
+
+  <div class="contenido">
+    {#if $loading}
+      <div class="aviso">Cargando…</div>
+    {:else if !$user}
+      <div class="aviso">
+        <h2>Sección de administración</h2>
+        <p>Inicia sesión con tu cuenta de Google para continuar.</p>
+      </div>
+    {:else if estado === 'sin-acceso'}
+      <div class="aviso">
+        <h2>Sin acceso</h2>
+        <p>La cuenta <strong>{$user.email}</strong> no es administradora de este sitio.</p>
+        <a href="/" class="boton">Volver a la app</a>
+      </div>
+    {:else if estado === 'error'}
+      <div class="aviso">
+        <h2>No se pudo cargar</h2>
+        <p>{mensajeError}</p>
+        <button class="boton" onclick={cargar}>Reintentar</button>
+      </div>
+    {:else}
+      {#if datos?.resumen}
+        <div class="resumen">
+          <div class="dato"><span class="numero">{datos.resumen.generaciones}</span><span class="etiqueta">Imágenes generadas</span></div>
+          <div class="dato"><span class="numero">{datos.resumen.ultimas24h}</span><span class="etiqueta">Registros en 24 h</span></div>
+          <div class="dato"><span class="numero">{datos.resumen.usuarios}</span><span class="etiqueta">Usuarios distintos</span></div>
+          <div class="dato"><span class="numero">{datos.resumen.calificacion ? datos.resumen.calificacion.toFixed(1) : '—'}</span><span class="etiqueta">Calificación promedio</span></div>
+          <div class="dato"><span class="numero">{datos.resumen.errores}</span><span class="etiqueta">Errores de generación</span></div>
+          <div class="dato"><span class="numero">{datos.resumen.clicsComprar}</span><span class="etiqueta">Clics en comprar</span></div>
+        </div>
+      {/if}
+
+      <div class="tarjeta">
+        <div class="barra">
+          <div class="pestanas">
+            {#each TABLAS as t (t.id)}
+              <button class="pestana" class:activa={t.id === tablaId} onclick={() => cambiarTabla(t.id)}>{t.nombre}</button>
+            {/each}
+          </div>
+          <form class="buscador" onsubmit={buscar}>
+            <input type="search" bind:value={texto} placeholder={`Buscar por ${tabla.buscar}`} aria-label="Buscar" />
+            <button type="submit" class="boton">Buscar</button>
+            {#if busqueda}
+              <button type="button" class="boton secundario" onclick={limpiar}>Quitar filtro</button>
+            {/if}
+          </form>
+        </div>
+
+        {#if !datos}
+          <div class="vacio">Cargando…</div>
+        {:else if datos.filas.length === 0}
+          <div class="vacio">{busqueda ? `Nada coincide con "${busqueda}".` : 'Todavía no hay registros.'}</div>
+        {:else}
+          <div class="tabla-scroll" class:atenuada={cargando}>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  {#each tabla.columnas as [, titulo] (titulo)}
+                    <th>{titulo}</th>
+                  {/each}
+                </tr>
+              </thead>
+              <tbody>
+                {#each datos.filas as fila (fila.id)}
+                  <tr class:error-fila={tablaId === 'creacion' && fila.prompt?.startsWith('error:')}>
+                    <td class="id">{fila.id}</td>
+                    {#each tabla.columnas as [campo, titulo, tipo] (titulo)}
+                      <td class:largo={tipo === 'largo'} class:estrellas={tipo === 'estrellas'} title={tipo === 'largo' ? fila[campo] ?? '' : undefined}>{celda(fila[campo], tipo)}</td>
+                    {/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pie">
+            <span>{datos.total} {datos.total === 1 ? 'registro' : 'registros'}{busqueda ? ` con "${busqueda}"` : ''}</span>
+            <div class="paginas">
+              <button class="boton secundario" disabled={pagina <= 1 || cargando} onclick={() => irA(pagina - 1)}>← Anterior</button>
+              <span>Página {pagina} de {paginas}</span>
+              <button class="boton secundario" disabled={pagina >= paginas || cargando} onclick={() => irA(pagina + 1)}>Siguiente →</button>
+            </div>
+          </div>
+        {/if}
+      </div>
+    {/if}
+  </div>
+</main>
+
+<style>
+  :global(html),
+  :global(body) {
+    margin: 0;
+    padding: 0;
+  }
+
+  main {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    background: linear-gradient(135deg, #0052cc 0%, #004999 50%, #003366 100%);
+    min-height: 100vh;
+    color: #333;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .header-top {
+    background: white;
+    border-bottom: 3px solid #2563eb;
+    padding: 0.3rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .header-left,
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+  }
+
+  .logo {
+    font-weight: bold;
+    color: #333;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-decoration: none;
+    transition: color 0.3s ease;
+  }
+
+  .logo:hover {
+    color: #2563eb;
+  }
+
+  .seccion {
+    color: #2563eb;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border-left: 2px solid #e0e0e0;
+    padding-left: 1.2rem;
+  }
+
+  .volver {
+    color: #666;
+    text-decoration: none;
+    font-size: 0.9rem;
+  }
+
+  .volver:hover {
+    color: #2563eb;
+  }
+
+  .contenido {
+    width: 100%;
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 1.5rem 2rem 3rem;
+    box-sizing: border-box;
+  }
+
+  .aviso {
+    background: #f8fafc;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+    max-width: 460px;
+    margin: 4rem auto;
+    padding: 2rem 2.5rem;
+    text-align: center;
+  }
+
+  .aviso h2 {
+    color: #0052cc;
+    margin: 0 0 0.8rem;
+  }
+
+  .aviso p {
+    color: #555;
+    margin: 0 0 1.2rem;
+    line-height: 1.5;
+  }
+
+  .resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .dato {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .numero {
+    font-size: 1.7rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .etiqueta {
+    font-size: 0.8rem;
+    opacity: 0.85;
+  }
+
+  .tarjeta {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+  }
+
+  .barra {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.8rem 1rem;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .pestanas {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .pestana {
+    background: #f1f5f9;
+    color: #475569;
+    border: none;
+    border-radius: 6px;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .pestana:hover {
+    background: #e2e8f0;
+  }
+
+  .pestana.activa {
+    background: linear-gradient(135deg, #0052cc 0%, #004999 100%);
+    color: white;
+  }
+
+  .buscador {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .buscador input {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.9rem;
+    width: 260px;
+    max-width: 100%;
+    color: #333;
+    background: white;
+  }
+
+  .buscador input:focus {
+    outline: 2px solid #4a90e2;
+    outline-offset: 0;
+    border-color: #4a90e2;
+  }
+
+  .boton {
+    background: #4a90e2;
+    color: white;
+    border: 2px solid #4a90e2;
+    padding: 0.4rem 0.9rem;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    text-decoration: none;
+    display: inline-block;
+    transition: all 0.2s ease;
+  }
+
+  .boton:hover:not(:disabled) {
+    background: #357abd;
+    border-color: #357abd;
+  }
+
+  .boton.secundario {
+    background: white;
+    color: #2563eb;
+    border-color: #cbd5e1;
+  }
+
+  .boton.secundario:hover:not(:disabled) {
+    background: #eff6ff;
+    border-color: #4a90e2;
+  }
+
+  .boton:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .tabla-scroll {
+    overflow-x: auto;
+    transition: opacity 0.15s ease;
+  }
+
+  .tabla-scroll.atenuada {
+    opacity: 0.5;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.85rem;
+  }
+
+  th {
+    text-align: left;
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 600;
+    padding: 0.6rem 0.7rem;
+    border-bottom: 2px solid #e5e7eb;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 0.5rem 0.7rem;
+    border-bottom: 1px solid #f1f5f9;
+    white-space: nowrap;
+    vertical-align: top;
+    color: #333;
+  }
+
+  td.largo {
+    white-space: normal;
+    min-width: 220px;
+    max-width: 420px;
+    overflow-wrap: anywhere;
+  }
+
+  td.id {
+    color: #94a3b8;
+  }
+
+  td.estrellas {
+    color: #f59e0b;
+  }
+
+  tbody tr:hover {
+    background: #f8fafc;
+  }
+
+  tr.error-fila td.largo {
+    color: #b91c1c;
+  }
+
+  .vacio {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: #64748b;
+  }
+
+  .pie {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.8rem 1rem;
+    color: #64748b;
+    font-size: 0.88rem;
+  }
+
+  .paginas {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  @media (max-width: 700px) {
+    .header-top {
+      padding: 0.3rem 1rem;
+    }
+    .contenido {
+      padding: 1rem;
+    }
+    .seccion,
+    .volver {
+      display: none;
+    }
+  }
+</style>

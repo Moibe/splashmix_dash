@@ -37,6 +37,10 @@ export async function postJSON(ruta, cuerpo) {
   })
 }
 
+export async function getJSON(ruta) {
+  return enviar(ruta, { headers: await cabeceraAuth() })
+}
+
 export async function postForm(ruta, formData) {
   return enviar(ruta, { method: 'POST', headers: await cabeceraAuth(), body: formData })
 }

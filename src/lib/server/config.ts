@@ -17,6 +17,14 @@ export const FACEID_SPACE = () => env.FACEID_SPACE || 'moibe/instantid2';
 // más los reintentos por cuota.
 export const LIMITE_POR_MINUTO = () => Number(env.LIMITE_POR_MINUTO) || 60;
 
+// Correos (de la cuenta de Google con la que se entra a la app) que pueden ver /admin, separados
+// por comas. Sin esta variable nadie es administrador.
+export const ADMIN_EMAILS = () =>
+	(env.ADMIN_EMAILS || '')
+		.split(',')
+		.map((c) => c.trim().toLowerCase())
+		.filter(Boolean);
+
 export const MAX_PROMPT = 2000;
 export const MAX_IMAGEN_BYTES = 10 * 1024 * 1024;
 

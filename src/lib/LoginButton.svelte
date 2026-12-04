@@ -4,10 +4,22 @@
   import { auth } from './firebase'
   import { user } from './authStore'
   import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth'
+  import { getJSON } from './api'
 
   let error = $state(null)
   let dropdownOpen = $state(false)
   let avatarFallo = $state(false)
+  let esAdmin = $state(false)
+
+  // El enlace a /admin solo se muestra a quien el servidor reconoce como administrador.
+  $effect(() => {
+    const uid = $user?.uid
+    esAdmin = false
+    if (!uid) return
+    getJSON('/admin/yo')
+      .then((r) => { if ($user?.uid === uid) esAdmin = r?.admin === true })
+      .catch(() => {})
+  });
   
   $effect.pre(() => {
     if ($user) {
@@ -208,6 +220,21 @@
     transition: all 0.2s ease;
   }
 
+  .menu-link {
+    display: block;
+    color: #333;
+    text-decoration: none;
+    padding: 0.8rem 1.2rem;
+    font-size: 0.95rem;
+    border-bottom: 1px solid #f0f0f0;
+    transition: all 0.2s ease;
+  }
+
+  .menu-link:hover {
+    background: #f5f5f5;
+    color: #2563eb;
+  }
+
   .logout-button-menu:hover {
     background: #f5f5f5;
     color: #d32f2f;
@@ -240,6 +267,9 @@
       
       {#if dropdownOpen}
         <div class="dropdown-menu">
+          {#if esAdmin}
+            <a class="menu-link" href="/admin" onclick={() => (dropdownOpen = false)}>🗂️ Administración</a>
+          {/if}
           <button class="logout-button-menu" onclick={handleLogout}>🚪 Cerrar sesión</button>
         </div>
       {/if}
