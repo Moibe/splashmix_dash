@@ -7,3 +7,28 @@ export const proveedores = ['moibe', 'irina', 'sosa', 'buzzword', 'sun', 'servid
 export const process_cost = 12
 export const process_margin = 60
 export const api_cost = 300
+
+// Segundos con que se recarga cada día el contador de cada cuenta: 1500 las PRO, 210 las demás.
+// Quien lo decide es el repo sulku_cuota (dailyRenew.py); aquí se repite solo para dibujar los
+// medidores de /admin. Si allá cambia, hay que cambiarlo aquí.
+export const cuota_diaria = {
+  moibe: 1500,
+  servidoria: 1500,
+  sun: 1500,
+  sosa: 1500,
+  irina: 210,
+  desarrolloia: 210,
+  buzzword: 210
+}
+
+// Recarga diaria de una cuenta. Si todavía no está en la lista de arriba, la que le toca por su
+// plan en Hugging Face (ZeroGPU da 25 minutos al día a las PRO y 3.5 a las demás).
+export function cuotaDiariaDe(nombre, esPro = false) {
+  return cuota_diaria[nombre] ?? (esPro ? 1500 : 210)
+}
+
+// Imágenes que todavía alcanza a dar un contador: la app solo usa una cuenta si le quedan MÁS
+// segundos de los que cuesta una imagen (ver revisorCuotas en firebase.js).
+export function imagenesPosibles(segundos) {
+  return segundos > process_cost ? Math.ceil((segundos - process_cost) / process_cost) : 0
+}

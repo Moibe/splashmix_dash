@@ -3,10 +3,15 @@
   // lo decide el servidor en /api/admin/datos, aquí solo se muestra lo que responda.
   import { untrack } from 'svelte'
   import LoginButton from '$lib/LoginButton.svelte'
+  import MedidoresCuota from '$lib/MedidoresCuota.svelte'
   import { user, loading } from '$lib/authStore'
   import { getJSON } from '$lib/api'
   import { leerContadorCuota } from '$lib/firebase'
-  import { process_cost } from '$lib/proveedores'
+  import { process_cost, cuota_diaria, imagenesPosibles } from '$lib/proveedores'
+
+  // Las dos recargas diarias que existen (PRO y gratis), para explicarlas en las notas.
+  const recargas = [...new Set(Object.values(cuota_diaria))].sort((a, b) => b - a)
+  const miles = (v) => v.toLocaleString('es-MX')
 
   const TABLAS = [
     {
@@ -259,6 +264,7 @@
           {#if !tokens}
             <div class="vacio">Cargando…</div>
           {:else}
+            <MedidoresCuota cuentas={tokens.cuentas} atenuada={cargando} />
             <div class="tabla-scroll" class:atenuada={cargando}>
               <table>
                 <thead>
@@ -310,8 +316,8 @@
                         {:else if c.contador === null}
                           —
                         {:else}
-                          {c.contador} s
-                          <span class="sub">≈ {Math.max(0, Math.floor(c.contador / process_cost))} imágenes</span>
+                          {miles(c.contador)} s
+                          <span class="sub">≈ {imagenesPosibles(c.contador)} {imagenesPosibles(c.contador) === 1 ? 'imagen' : 'imágenes'}</span>
                         {/if}
                       </td>
                       <td class="num">{c.uso.ok24h}</td>
@@ -343,6 +349,7 @@
             <div class="notas">
               <p><strong>Usos</strong>: imágenes y FaceID que salieron bien con el token de esa cuenta{tokens.desde ? `, anotados desde el ${celda(tokens.desde, 'fecha')}` : ''}. <strong>Sin cuota</strong>: veces que Hugging Face respondió que a la cuenta ya no le quedaba GPU.</p>
               <p><strong>Contador de cuota</strong>: el estimado que lleva la app ({process_cost} s por imagen) y que se recarga una vez al día. No es la cuota real de Hugging Face, que no se puede consultar.</p>
+              <p><strong>Medidores</strong>: lo que le falta a ese contador para llegar a su recarga diaria ({recargas.map((r) => `${miles(r)} s`).join(' o ')} según la cuenta). Avisan «Por agotarse» al pasar del 80 % y «Agotada» cuando ya no alcanza para otra imagen. Solo los llevan las cuentas en rotación; «costo» es el respaldo y no tiene contador.</p>
               <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
             </div>
           {/if}
