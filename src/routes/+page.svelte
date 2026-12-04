@@ -1105,6 +1105,8 @@
   }
   
   .content {
+    /* El 100 % de ancho ya incluye el relleno: si no, todo quedaba 2rem corrido a la derecha. */
+    box-sizing: border-box;
     padding: 2rem;
     flex: 1;
     display: flex;
@@ -1118,6 +1120,15 @@
   .content.centrado {
     justify-content: center;
     padding-bottom: calc(2rem + 70px);
+  }
+
+  /* El prompt y el botón van juntos, como una sola pieza. */
+  .content.centrado .text-area-container {
+    margin-bottom: 0.5rem;
+  }
+
+  .content.centrado .button-container {
+    margin-top: 0.5rem;
   }
   
   .header {
@@ -1192,6 +1203,8 @@
   }
   
   textarea {
+    /* El ancho incluye relleno y borde: si no, en teléfono se salía por la derecha. */
+    box-sizing: border-box;
     width: 100%;
     max-width: 600px;
     /* El alto lo pone autoAltura: lo justo para el texto (o el placeholder), hasta este tope. */
@@ -1203,6 +1216,7 @@
     font-size: 1rem;
     resize: none;
     overflow-y: auto;
+    text-align: center;
     background-color: var(--vidrio);
     color: white;
     transition: height 0.15s ease;
