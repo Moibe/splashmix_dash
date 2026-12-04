@@ -45,6 +45,7 @@
     uniform float uFlujo;   // avance acumulado de los fragmentos (hacia afuera; al cargar, hacia adentro)
     uniform float uCarga;   // 0..1: qué tanto está en modo "generando"
     uniform float uDenso;   // 0..1: crece mientras dura la carga
+    uniform float uTorsion; // cuánto se tuerce el dibujo en espiral (radianes, en el centro)
     uniform float uZaz;     // 0..1: avance del destello; 1 o más = no hay
 
     const float PI = 3.14159265;
@@ -115,8 +116,8 @@
       // Caleidoscopio: el ángulo se dobla en gajos y cada gajo es el espejo del vecino.
       float gajo = 2.0 * PI / LADOS;
       float ang = atan(p.y, p.x) + uRot;
-      // Remolino: al cargar, el centro gira más que la orilla y el dibujo se tuerce en espiral.
-      ang += uCarga * (1.6 + 1.6 * uDenso) * exp(-r * 1.3);
+      // Remolino: al cargar, el dibujo se tuerce en espiral (más en el centro que en la orilla).
+      ang += uTorsion * exp(-r * 1.3);
       ang = abs(mod(ang, gajo) - 0.5 * gajo);
 
       // Espacio "logarítmico": avanzar en x es alejarse del centro, así que restarle el tiempo
@@ -229,6 +230,16 @@
   // En calma: qué tan rápido gira todo (radianes/s) y qué tan rápido salen los fragmentos.
   const GIRO_CALMA = 0.012
   const FLUJO_CALMA = 0.22
+  // Al generar, todo gira un poco más: este extra (radianes/s) al empezar, más el segundo conforme
+  // se alarga la espera. Va lento a propósito: un giro rápido marea.
+  const GIRO_CARGA = 0.05
+  const GIRO_CARGA_EXTRA = 0.07
+  // Torsión de la espiral al generar (radianes en el centro) y qué tan aprisa se tuerce y se
+  // destuerce (por segundo). Torcerla de golpe también se ve como un giro brusco.
+  const TORSION_BASE = 0.8
+  const TORSION_EXTRA = 0.5
+  const TORSION_SUBE = 0.3
+  const TORSION_BAJA = 0.2
   // Cuánto dura el destello de cuando llega la imagen.
   const ZAZ_MS = 1100
 
@@ -241,11 +252,13 @@
     let uFlujo = null
     let uCarga = null
     let uDenso = null
+    let uTorsion = null
     let uZaz = null
     // Estado del remolino: se va acumulando cuadro a cuadro para que acelerar y frenar sea suave.
     let carga = 0
     let tCarga = 0
     let denso = 0
+    let torsion = 0
     let rot = 30 * GIRO_CALMA
     let flujo = 30 * FLUJO_CALMA
     let cuadro = 0
@@ -301,6 +314,7 @@
       uFlujo = gl.getUniformLocation(programa, 'uFlujo')
       uCarga = gl.getUniformLocation(programa, 'uCarga')
       uDenso = gl.getUniformLocation(programa, 'uDenso')
+      uTorsion = gl.getUniformLocation(programa, 'uTorsion')
       uZaz = gl.getUniformLocation(programa, 'uZaz')
       return true
     }
@@ -327,6 +341,7 @@
       gl.uniform1f(uFlujo, flujo)
       gl.uniform1f(uCarga, carga)
       gl.uniform1f(uDenso, denso)
+      gl.uniform1f(uTorsion, torsion)
       gl.uniform1f(uZaz, Math.min(2, (performance.now() - zazEn) / ZAZ_MS))
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       listo = true
@@ -373,7 +388,9 @@
       if (cargando) tCarga += dt
       else if (carga < 0.01) tCarga = 0
       denso = 1 - Math.exp(-tCarga / 7)
-      rot = (rot + dt * (GIRO_CALMA + carga * (0.18 + 0.32 * denso))) % (2 * Math.PI)
+      const metaTorsion = cargando ? TORSION_BASE + TORSION_EXTRA * denso : 0
+      torsion += (metaTorsion - torsion) * (1 - Math.exp(-dt * (cargando ? TORSION_SUBE : TORSION_BAJA)))
+      rot = (rot + dt * (GIRO_CALMA + carga * (GIRO_CARGA + GIRO_CARGA_EXTRA * denso))) % (2 * Math.PI)
       flujo += dt * (FLUJO_CALMA - carga * (0.40 + 0.22 * denso))
       if (Math.abs(flujo) > 3000) flujo = 0
     }
@@ -385,6 +402,7 @@
       flujo = t * FLUJO_CALMA
       carga = tiempoFijo !== null && cargando ? 1 : 0
       denso = carga * 0.7
+      torsion = carga * (TORSION_BASE + TORSION_EXTRA * denso)
       dibujar(t)
     }
 

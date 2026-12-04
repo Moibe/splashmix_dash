@@ -76,8 +76,10 @@
   let lastEstilos = [] // Almacenar estilos detectados para usar en registro
   let originalPrompt = '' // Almacenar prompt original sin modificaciones
   let showRating = $state(false) // Mostrar componente de calificación
-  // Calificación con estrellas apagada por ahora (2026-12-04). Para volver a pedirla: true.
+  // Apagados por ahora (2026-12-04), quizá vuelvan: la calificación con estrellas y el recuadro
+  // del consejo que salían al terminar una imagen. Para regresar cualquiera: true.
   const PEDIR_CALIFICACION = false
+  const MOSTRAR_CONSEJO = false
   let showAdvice = $state(false) // Mostrar recuadro de consejos
   let userRating = $state(0) // Calificación del usuario (1-5)
   let hoveredRating = $state(0) // Estrella que está siendo hoveada
@@ -725,7 +727,7 @@
       fondo?.zaz()
       showFullImage = false
       showRating = PEDIR_CALIFICACION // Mostrar componente de calificación (si está prendido)
-      showAdvice = true // Mostrar recuadro de consejos
+      showAdvice = MOSTRAR_CONSEJO // Mostrar recuadro de consejos (si está prendido)
       userRating = 0 // Resetear calificación
       currentAdvice = getRandomAdvice() // Obtener consejo aleatorio
       // El ID se asignará cuando la API retorne el id del registro
