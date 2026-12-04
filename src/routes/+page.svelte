@@ -3,6 +3,7 @@
 
   import LoginButton from '$lib/LoginButton.svelte'
   import LanguageSwitcher from '$lib/LanguageSwitcher.svelte'
+  import FondoCristal from '$lib/FondoCristal.svelte'
   import { user } from '$lib/authStore'
   import { auth } from '$lib/firebase'
   import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
@@ -1005,6 +1006,14 @@
     display: flex;
     flex-direction: column;
     overflow-x: hidden;
+    /* El fondo animado (FondoCristal) va con z-index -1: asi queda encima de este degradado y
+       debajo de todo lo demas. */
+    isolation: isolate;
+    /* Sobre ese fondo los campos van de vidrio oscuro y los textos sueltos llevan sombra, para
+       que se lean aunque pase un fragmento claro por detras. */
+    --vidrio: rgba(3, 18, 56, 0.62);
+    --vidrio-claro: rgba(6, 28, 78, 0.62);
+    --sombra-texto: 0 1px 3px rgba(0, 10, 38, 0.9), 0 0 10px rgba(0, 10, 38, 0.55);
   }
   
   .header-top {
@@ -1118,6 +1127,7 @@
   .seed-label {
     font-size: 0.9rem;
     color: rgba(255, 255, 255, 0.8);
+    text-shadow: var(--sombra-texto);
     margin-bottom: 0.4rem;
   }
 
@@ -1125,7 +1135,7 @@
     padding: 0.7rem 0.9rem;
     border-radius: 8px;
     border: 2px solid rgba(255, 255, 255, 0.3);
-    background-color: rgba(255, 255, 255, 0.1);
+    background-color: var(--vidrio);
     color: white;
     font-size: 1rem;
   }
@@ -1141,6 +1151,7 @@
     align-items: center;
     gap: 0.5rem;
     color: rgba(255, 255, 255, 0.85);
+    text-shadow: var(--sombra-texto);
     cursor: pointer;
     font-size: 0.95rem;
   }
@@ -1153,6 +1164,7 @@
   .seed-last {
     font-size: 0.9rem;
     color: rgba(255, 255, 255, 0.75);
+    text-shadow: var(--sombra-texto);
   }
   
   textarea {
@@ -1166,7 +1178,7 @@
     font-size: 1rem;
     resize: vertical;
     overflow-y: auto;
-    background-color: rgba(255, 255, 255, 0.1);
+    background-color: var(--vidrio);
     color: white;
   }
 
@@ -1175,7 +1187,7 @@
   }
   
   textarea:disabled {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: rgba(3, 18, 56, 0.45);
     color: rgba(255, 255, 255, 0.5);
     cursor: not-allowed;
     border-color: rgba(255, 255, 255, 0.2);
@@ -1294,7 +1306,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--vidrio);
     color: rgba(255, 255, 255, 0.6);
     text-align: center;
   }
@@ -1725,6 +1737,7 @@
     background: transparent;
     border: none;
     color: rgba(255, 255, 255, 0.6);
+    text-shadow: var(--sombra-texto);
     padding: 8px 20px;
     font-size: 14px;
     font-weight: 500;
@@ -1752,6 +1765,7 @@
 
   .empty-text {
     color: rgba(255, 255, 255, 0.5);
+    text-shadow: var(--sombra-texto);
     font-size: 16px;
     font-weight: 400;
   }
@@ -1794,13 +1808,13 @@
     align-items: center;
     justify-content: center;
     transition: all 0.3s ease;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--vidrio);
     box-sizing: border-box;
   }
 
   .upload-box:hover {
     border-color: rgba(255, 255, 255, 0.5);
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--vidrio-claro);
   }
 
   .uploaded-preview {
@@ -1860,6 +1874,7 @@
     font-size: 16px;
     font-weight: 600;
     color: rgba(255, 255, 255, 0.9);
+    text-shadow: var(--sombra-texto);
   }
 
   .three-column-layout .upload-column, .three-column-layout .preview-column {
@@ -1951,6 +1966,7 @@
 {/if}
 
 <main>
+  <FondoCristal />
   <div class="header-top">
     <div class="header-left">
       <a href="https://{siteDomain}" class="logo">
