@@ -5,6 +5,7 @@
   import LanguageSwitcher from '$lib/LanguageSwitcher.svelte'
   import FondoCristal from '$lib/FondoCristal.svelte'
   import Vortice from '$lib/Vortice.svelte'
+  import { autoAltura } from '$lib/autoAltura'
   import { user } from '$lib/authStore'
   import { auth } from '$lib/firebase'
   import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
@@ -1193,16 +1194,24 @@
   textarea {
     width: 100%;
     max-width: 600px;
-    min-height: 120px;
+    /* El alto lo pone autoAltura: lo justo para el texto (o el placeholder), hasta este tope. */
+    max-height: 45vh;
     padding: 1rem;
     border: 2px solid rgba(255, 255, 255, 0.3);
     border-radius: 8px;
     font-family: system-ui, -apple-system, 'Segoe UI', Roboto;
     font-size: 1rem;
-    resize: vertical;
+    resize: none;
     overflow-y: auto;
     background-color: var(--vidrio);
     color: white;
+    transition: height 0.15s ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    textarea {
+      transition: none;
+    }
   }
 
   textarea::placeholder {
@@ -2047,7 +2056,7 @@
   {#if activeTab === 'generate'}
   <div class="content centrado">
     <div class="text-area-container">
-      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown}></textarea>
+      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} use:autoAltura={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown}></textarea>
     </div>
 
     {#if isDev}
@@ -2230,7 +2239,7 @@
   {#if activeTab === 'newTab'}
   <div class="content new-tab-content">
     <div class="text-area-container">
-      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown}></textarea>
+      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} use:autoAltura={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown}></textarea>
     </div>
     
     <div class="three-column-layout">
