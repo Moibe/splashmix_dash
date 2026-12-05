@@ -15,6 +15,8 @@
     actividad, // async (uids) => { desde, porUid }: la bitácora del servidor
     detalle, // async (uid) => la ficha que arma el servidor
     umbrales, // async () => los umbrales de la oferta de compra, para la ficha
+    uidPropio = null, // el uid de quien tiene la sesión: solo su ficha lleva el interruptor de exención
+    fijarExencion, // async (usuario, exento) => los campos que cambió en su documento
     ocupado = $bindable(false) // true mientras lee, para no recargarlo a medias
   } = $props()
 
@@ -120,6 +122,20 @@
     abierto = usuario
   }
 
+  // Cambia la exención en Firestore y refleja el cambio en la fila y en la ficha abierta.
+  async function cambiarExencion(exento) {
+    const actual = abierto
+    const cambios = await fijarExencion(actual, exento)
+    const nuevo = {
+      ...actual,
+      exento,
+      ofertaCompra: exento ? false : actual.ofertaCompra,
+      campos: { ...actual.campos, ...cambios }
+    }
+    usuarios = usuarios.map((u) => (u.id === nuevo.id ? nuevo : u))
+    if (abierto?.id === nuevo.id) abierto = nuevo
+  }
+
   function cerrarDetalle() {
     abierto = null
     origen?.focus()
@@ -192,6 +208,7 @@
               <td class="num">{deBitacora(u.uid, 'clicsComprar')}</td>
               <td class="marcas">
                 {#if u.ofertaCompra}<span class="marca ambar">Oferta de compra</span>{/if}
+                {#if u.exento}<span class="marca azul">Exento de oferta</span>{/if}
                 {#if u.lifetime}<span class="marca verde">Lifetime</span>{/if}
                 {#if u.faceid}<span class="marca azul">FaceID</span>{/if}
               </td>
@@ -246,7 +263,13 @@
 </div>
 
 {#if abierto}
-  <DetalleUsuario usuario={abierto} {detalle} {umbrales} cerrar={cerrarDetalle} />
+  <DetalleUsuario
+    usuario={abierto}
+    {detalle}
+    {umbrales}
+    cambiarExencion={fijarExencion && abierto.uid === uidPropio ? cambiarExencion : null}
+    cerrar={cerrarDetalle}
+  />
 {/if}
 
 <style>

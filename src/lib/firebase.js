@@ -1142,6 +1142,11 @@ export async function evaluarActionCall(userUid) {
     }
     
     const userData = userDocSnap.data()
+    // Exento: se fija desde /admin → «Usuarios», en la ficha propia, para seguir probando sin la oferta.
+    if (userData.exento_oferta === true) {
+      console.log('🧪 Usuario exento de la oferta de compra: no se evalúan los umbrales')
+      return false
+    }
     console.log('👤 Datos del usuario:', {
       ritmo: userData.ritmo || 0,
       streak: userData.streak || 0,

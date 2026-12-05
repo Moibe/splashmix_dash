@@ -2,13 +2,31 @@
   // Ficha de un usuario en /admin → «Usuarios»: lo que guarda su documento de Firestore (lo trae la
   // lista) y lo que anotó de él la bitácora del servidor (se pide al abrir). Solo lectura.
   import { onMount } from 'svelte'
+  import { motivoFallo } from './banderas'
 
   let {
     usuario, // la fila de la lista (ver aUsuario en usuarios.js)
     detalle, // async (uid) => { desde, actividad, generaciones, compras, oferta }
     umbrales, // async () => { ritmo, streak, explicit, esta_hora }: los umbrales de la oferta de compra
+    cambiarExencion = null, // async (exento): solo viene en la ficha de quien tiene la sesión
     cerrar
   } = $props()
+
+  let guardandoExencion = $state(false)
+  let falloExencion = $state('')
+
+  async function alternarExencion() {
+    guardandoExencion = true
+    falloExencion = ''
+    try {
+      await cambiarExencion(!usuario.exento)
+    } catch (err) {
+      console.error('No se pudo cambiar la exención de la oferta:', err)
+      falloExencion = `No se guardó: ${motivoFallo(err)}.`
+    } finally {
+      guardandoExencion = false
+    }
+  }
 
   let fase = $state('cargando') // cargando | listo | error
   let motivo = $state('')
@@ -133,9 +151,10 @@
             <dt>Estado</dt>
             <dd>
               {#if usuario.ofertaCompra}<span class="marca ambar">Oferta de compra</span>{/if}
+              {#if usuario.exento}<span class="marca azul">Exento de oferta</span>{/if}
               {#if usuario.lifetime}<span class="marca verde">Lifetime</span>{/if}
               {#if usuario.faceid}<span class="marca azul">FaceID</span>{/if}
-              {#if !usuario.ofertaCompra && !usuario.lifetime && !usuario.faceid}—{/if}
+              {#if !usuario.ofertaCompra && !usuario.exento && !usuario.lifetime && !usuario.faceid}—{/if}
             </dd>
           </div>
         </dl>
@@ -162,6 +181,31 @@
             </div>
           {/each}
         </dl>
+        {#if cambiarExencion}
+          <div class="exencion">
+            <div>
+              <strong id="titulo-exencion">Exentarme de la oferta (pruebas)</strong>
+              <p id="nota-exencion">
+                Esta es tu cuenta. Encendido, se te quita la marca de la oferta y la página deja de evaluarte los umbrales, así que puedes seguir generando.
+                Apagado, vuelven a evaluarse desde tu siguiente imagen. Si tienes la app abierta en otra pestaña, no hace falta recargarla.
+              </p>
+              {#if falloExencion}<p class="falla" role="alert">{falloExencion}</p>{/if}
+            </div>
+            <button
+              type="button"
+              class="interruptor"
+              role="switch"
+              aria-checked={usuario.exento}
+              aria-labelledby="titulo-exencion"
+              aria-describedby="nota-exencion"
+              disabled={guardandoExencion}
+              onclick={alternarExencion}
+            >
+              <span class="riel" aria-hidden="true"><span class="perilla"></span></span>
+              <span class="estado-interruptor">{guardandoExencion ? 'Guardando…' : usuario.exento ? 'Encendido' : 'Apagado'}</span>
+            </button>
+          </div>
+        {/if}
       </section>
 
       <section>
@@ -420,6 +464,103 @@
 
   dd .marca {
     margin-left: 0.3rem;
+  }
+
+  .exencion {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    margin: 0 0 0.9rem;
+  }
+
+  .exencion p {
+    margin: 0.2rem 0 0;
+    color: #64748b;
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .exencion .falla {
+    color: #b91c1c;
+  }
+
+  /* El mismo interruptor de «Banderas». */
+  .interruptor {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    border-radius: 999px;
+    padding: 0.2rem;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.85rem;
+    color: #64748b;
+  }
+
+  .riel {
+    position: relative;
+    flex-shrink: 0;
+    width: 42px;
+    height: 24px;
+    border-radius: 999px;
+    background-color: #cbd5e1;
+    transition: background-color 0.2s ease;
+  }
+
+  .perilla {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 0.2s ease;
+  }
+
+  .interruptor[aria-checked='true'] .riel {
+    background-color: #2563eb;
+    background-image: linear-gradient(135deg, #2563eb 0%, #0052cc 100%);
+  }
+
+  .interruptor[aria-checked='true'] .perilla {
+    transform: translateX(18px);
+  }
+
+  .interruptor[aria-checked='true'] .estado-interruptor {
+    color: #0052cc;
+    font-weight: 600;
+  }
+
+  .estado-interruptor {
+    min-width: 5.6em;
+    text-align: left;
+  }
+
+  .interruptor:focus-visible {
+    outline: 2px solid #4a90e2;
+    outline-offset: 2px;
+  }
+
+  .interruptor:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  @media (max-width: 520px) {
+    .exencion {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 
   .marca.verde {

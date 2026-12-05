@@ -9,6 +9,7 @@ import {
   getDocs,
   limit,
   orderBy,
+  setDoc,
   query,
   startAfter,
   where
@@ -51,10 +52,23 @@ function aUsuario(snap) {
     estaHora: cifra(d.esta_hora),
     // Con action_call en true la página le muestra la oferta de compra y ya no lo deja generar.
     ofertaCompra: d.action_call === true,
+    // Con exento_oferta en true la página no le evalúa los umbrales (para pruebas).
+    exento: d.exento_oferta === true,
     lifetime: d.lifetime === true,
     faceid: d.enabled_faceid === true,
     campos: d
   }
+}
+
+/**
+ * Exenta (o deja de exentar) a un usuario de la oferta de compra. Al exentarlo también se le quita
+ * la marca de la oferta; al dejar de exentarlo no se le pone: la decidirán los umbrales en su
+ * siguiente imagen. Solo toca esos campos de su documento. Lanza si Firestore no lo acepta.
+ */
+export async function fijarExencionOferta(usuario, exento) {
+  const cambios = exento ? { exento_oferta: true, action_call: false, open_use: true } : { exento_oferta: false }
+  await conLimite(setDoc(doc(db, COLECCION, usuario.id), cambios, { merge: true }))
+  return cambios
 }
 
 const masReciente = (a, b) => (b.registro ?? -Infinity) - (a.registro ?? -Infinity)
