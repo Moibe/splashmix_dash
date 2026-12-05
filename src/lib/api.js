@@ -18,13 +18,29 @@ async function cabeceraAuth() {
   return { Authorization: `Bearer ${await user.getIdToken()}` }
 }
 
+// Un error sin cuerpo JSON no lo mandó esta app: lo contestó nginx, que está enfrente, porque la app
+// no respondió (502/503: caída o reiniciándose, por ejemplo durante un deploy) o tardó más de lo que
+// nginx espera (504). El código va en el texto para que la bitácora de errores siga diciendo cuál fue.
+const SIN_LA_APP = {
+  502: ['El servidor no respondió; puede estar reiniciándose. Intenta de nuevo en unos segundos', 'servidor'],
+  503: ['El servidor no está disponible en este momento. Intenta de nuevo en unos segundos', 'servidor'],
+  504: ['La respuesta tardó demasiado y el servidor dejó de esperarla. Intenta de nuevo', 'espera']
+}
+
 async function enviar(ruta, opciones) {
-  const res = await fetch(`/api${ruta}`, opciones)
+  let res
+  try {
+    res = await fetch(`/api${ruta}`, opciones)
+  } catch {
+    throw new ApiError('No hubo conexión con el servidor. Revisa tu internet e intenta de nuevo', 0, 'red')
+  }
   let datos = null
   try { datos = await res.json() } catch {}
   if (!res.ok) {
     // Los errores de SvelteKit llegan como { message, motivo }.
-    throw new ApiError(datos?.message || `HTTP ${res.status}`, res.status, datos?.motivo)
+    if (datos?.message) throw new ApiError(datos.message, res.status, datos.motivo)
+    const [mensaje, motivo] = SIN_LA_APP[res.status] ?? ['El servidor respondió con un error', undefined]
+    throw new ApiError(`${mensaje} (HTTP ${res.status}).`, res.status, motivo)
   }
   return datos
 }
