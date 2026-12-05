@@ -4,7 +4,7 @@
   // antes. Si Firestore no acepta un cambio, el control regresa a como estaba y dice por qué.
   import { onMount } from 'svelte'
   import Confirmacion from './Confirmacion.svelte'
-  import { GRUPOS, motivoFallo } from './banderas'
+  import { GRUPOS, motivoFallo, numeroValido } from './banderas'
 
   let {
     leer, // async () => las banderas, cada una con { valor, fijada, errorLectura? }
@@ -21,6 +21,8 @@
   // Por bandera: { tipo: 'guardando' | 'guardado' | 'error', texto? }
   let estados = $state({})
   let porConfirmar = $state(null) // { bandera, valor }
+  // Lo escrito en cada bandera numérica; se guarda con su botón, no al teclear.
+  let borradores = $state({})
   // El control que abrió la confirmación, para regresarle el foco al cerrarla.
   let origenConfirmacion = null
 
@@ -35,6 +37,7 @@
     fase = 'cargando'
     try {
       banderas = await leer()
+      borradores = Object.fromEntries(banderas.filter((b) => b.tipo === 'numero').map((b) => [clave(b), String(b.valor)]))
       fase = 'listo'
     } catch (err) {
       console.error('No se pudieron leer las banderas:', err)
@@ -91,6 +94,23 @@
     }
   }
 
+  const numeroDe = (b) => Number(String(borradores[clave(b)] ?? '').trim().replace(',', '.'))
+  const cambioNumero = (b) => String(borradores[clave(b)] ?? '').trim() !== '' && numeroDe(b) !== b.valor
+
+  function guardarNumero(evento, bandera) {
+    evento.preventDefault()
+    const n = String(borradores[clave(bandera)] ?? '').trim() === '' ? NaN : numeroDe(bandera)
+    if (!numeroValido(bandera, n)) {
+      estados[clave(bandera)] = {
+        tipo: 'error',
+        texto: bandera.decimales ? 'Escribe un número mayor que cero.' : 'Escribe un número entero mayor que cero.'
+      }
+      return
+    }
+    borradores[clave(bandera)] = String(n)
+    pedir(bandera, n)
+  }
+
   const opcionDe = (bandera, valor) => bandera.opciones?.find((o) => o.valor === valor)
 </script>
 
@@ -131,7 +151,22 @@
                 {/if}
               </div>
               <div class="control">
-                {#if b.tipo === 'opcion'}
+                {#if b.tipo === 'numero'}
+                  <form class="numero" onsubmit={(e) => guardarNumero(e, b)} novalidate>
+                    <input
+                      type="text"
+                      inputmode={b.decimales ? 'decimal' : 'numeric'}
+                      autocomplete="off"
+                      bind:value={borradores[clave(b)]}
+                      oninput={() => estado?.tipo === 'error' && delete estados[clave(b)]}
+                      class:cambiado={cambioNumero(b)}
+                      aria-labelledby="titulo-{clave(b)}"
+                      aria-describedby="descripcion-{clave(b)}"
+                      disabled={Boolean(b.errorLectura) || estado?.tipo === 'guardando'}
+                    />
+                    <button type="submit" class="boton" disabled={Boolean(b.errorLectura) || !cambioNumero(b) || estado?.tipo === 'guardando'}>Guardar</button>
+                  </form>
+                {:else if b.tipo === 'opcion'}
                   <div class="segmentos" role="group" aria-labelledby="titulo-{clave(b)}" aria-describedby="descripcion-{clave(b)}">
                     {#each b.opciones as o (o.valor)}
                       <button
@@ -183,6 +218,54 @@
 {/if}
 
 <style>
+  .numero {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .numero input {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 0.4rem 0.55rem;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    width: 5rem;
+    box-sizing: border-box;
+    color: #333;
+    background: white;
+  }
+
+  .numero input:focus {
+    outline: 2px solid #4a90e2;
+    outline-offset: 0;
+    border-color: #4a90e2;
+  }
+
+  /* Lo escrito y sin guardar se distingue por el borde y el fondo, no solo por el color. */
+  .numero input.cambiado {
+    border-color: #2563eb;
+    border-width: 2px;
+    padding: calc(0.4rem - 1px) calc(0.55rem - 1px);
+    background: #eff6ff;
+    font-weight: 600;
+  }
+
+  .numero input:disabled {
+    opacity: 0.6;
+  }
+
+  .numero .boton:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .numero .boton:disabled:hover {
+    background: white;
+    border-color: #cbd5e1;
+  }
+
   .grupo + .grupo {
     border-top: 1px solid #e5e7eb;
   }

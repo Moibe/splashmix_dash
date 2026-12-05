@@ -1122,9 +1122,10 @@ export async function evaluarActionCall(userUid) {
   try {
     console.log('🔍 Evaluando action_call para usuario:', userUid)
     
-    // Cargar los parámetros desde el JSON
-    const response = await fetch('/call2action.json')
-    const thresholds = await response.json()
+    // Los umbrales viven en Firestore (configuraciones/oferta) y se cambian desde /admin → «Banderas».
+    // Import dinámico: banderas.js importa este archivo.
+    const { leerUmbralesOferta } = await import('./banderas')
+    const thresholds = await leerUmbralesOferta()
     console.log('📋 Umbrales cargados:', thresholds)
     
     // Obtener el documento del usuario

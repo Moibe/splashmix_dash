@@ -473,7 +473,7 @@
             {/key}
           {/if}
           <div class="notas">
-            <p>Las banderas viven en Firestore, en la colección <code>configuraciones</code> (documentos <code>stripe</code>, <code>avisos</code> y <code>verbose</code>). Cada cambio se guarda en cuanto lo haces.</p>
+            <p>Las banderas viven en Firestore, en la colección <code>configuraciones</code> (documentos <code>stripe</code>, <code>oferta</code>, <code>avisos</code> y <code>verbose</code>). Los interruptores se guardan en cuanto los cambias; los números, con su botón «Guardar».</p>
             <p><strong>Por omisión</strong>: nadie la ha fijado todavía, así que vale lo que usa la app cuando no encuentra nada. Queda guardada la primera vez que la cambias.</p>
           </div>
         {:else if !datos}

@@ -15,6 +15,11 @@ export const GRUPOS = [
     nota: 'Se lee al abrir la página: el cambio aplica a quien la abra o la recargue.'
   },
   {
+    id: 'oferta',
+    titulo: 'Oferta de compra',
+    nota: 'Los umbrales que disparan la oferta: después de cada imagen se comparan con los contadores del usuario y, con que alcance uno, queda marcado (action_call) y la página le muestra la oferta en vez de generar. Se leen en cada imagen: el cambio aplica desde la siguiente. Subir un umbral no desmarca a quien ya quedó marcado.'
+  },
+  {
     id: 'avisos',
     titulo: 'Avisos',
     nota: 'Los mensajes que salen arriba de la página mientras se usa. Cambian al momento, también en las páginas que ya están abiertas. Los avisos de error (pago, imagen no válida, prompt vacío…) no son banderas: salen siempre.'
@@ -44,6 +49,43 @@ export const BANDERAS = [
       dev: 'El botón de comprar llevará al Stripe de pruebas: nadie pagará de verdad hasta que la regreses a «Producción». Aplica a quien abra o recargue la página.',
       prod: 'El botón de comprar volverá a cobrar de verdad. Aplica a quien abra o recargue la página.'
     }
+  },
+  {
+    grupo: 'oferta',
+    documento: 'oferta',
+    campo: 'ritmo',
+    tipo: 'numero',
+    decimales: true,
+    porOmision: 10,
+    titulo: 'Ritmo',
+    descripcion: 'Imágenes por día, en promedio desde que se registró. La oferta sale al llegar a este número.'
+  },
+  {
+    grupo: 'oferta',
+    documento: 'oferta',
+    campo: 'streak',
+    tipo: 'numero',
+    porOmision: 5,
+    titulo: 'Racha',
+    descripcion: 'El contador de racha del usuario (streak).'
+  },
+  {
+    grupo: 'oferta',
+    documento: 'oferta',
+    campo: 'explicit',
+    tipo: 'numero',
+    porOmision: 6,
+    titulo: 'Prompts explícitos',
+    descripcion: 'Cuántos prompts explícitos lleva (explicit_counter).'
+  },
+  {
+    grupo: 'oferta',
+    documento: 'oferta',
+    campo: 'esta_hora',
+    tipo: 'numero',
+    porOmision: 10,
+    titulo: 'Imágenes en una hora',
+    descripcion: 'Cuántas imágenes lleva en la última hora (esta_hora).'
   },
   {
     grupo: 'avisos',
@@ -110,10 +152,19 @@ export const BANDERAS = [
   }
 ]
 
+/** Si `n` sirve como valor de una bandera numérica: mayor que cero, y entero salvo que acepte decimales. */
+export function numeroValido(bandera, n) {
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 && (bandera.decimales || Number.isInteger(n))
+}
+
 // Lo que vale una bandera según lo guardado, igual que lo interpreta la app: un sí/no ausente toma
 // su valor por omisión (cualquier otro valor cuenta como sí o no), y una opción que no está en la
-// lista también.
+// lista o un número que no sirve, también.
 function interpretar(bandera, guardado) {
+  if (bandera.tipo === 'numero') {
+    const fijada = numeroValido(bandera, guardado)
+    return { valor: fijada ? guardado : bandera.porOmision, fijada }
+  }
   if (bandera.tipo === 'opcion') {
     const fijada = bandera.opciones.some((o) => o.valor === guardado)
     return { valor: fijada ? guardado : bandera.porOmision, fijada }
@@ -158,6 +209,23 @@ export async function leerBanderas() {
 /** Guarda una bandera (solo su campo; el resto del documento no se toca). Lanza si Firestore no la acepta. */
 export async function guardarBandera(bandera, valor) {
   await conLimite(setDoc(doc(db, COLECCION, bandera.documento), { [bandera.campo]: valor }, { merge: true }))
+}
+
+const UMBRALES = BANDERAS.filter((b) => b.documento === 'oferta')
+
+/**
+ * Los umbrales de la oferta de compra, { ritmo, streak, explicit, esta_hora }. Lo que no esté fijado
+ * (o todo, si Firestore no se puede leer) vale su valor por omisión: la oferta nunca se queda sin umbrales.
+ */
+export async function leerUmbralesOferta() {
+  let datos = {}
+  try {
+    const snap = await conLimite(getDoc(doc(db, COLECCION, 'oferta')))
+    if (snap.exists()) datos = snap.data()
+  } catch (err) {
+    console.warn('No se pudieron leer los umbrales de la oferta; se usan los de omisión:', motivoFallo(err))
+  }
+  return Object.fromEntries(UMBRALES.map((b) => [b.campo, interpretar(b, datos[b.campo]).valor]))
 }
 
 /** Avisa cada vez que cambian los avisos en Firestore, con todos sus valores. Devuelve con qué dejar de escuchar. */
