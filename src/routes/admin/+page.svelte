@@ -71,7 +71,8 @@
     }
   ]
 
-  let tablaId = $state('creacion')
+  // Abre en «Tokens de HF».
+  let tablaId = $state('tokens')
   let pagina = $state(1)
   let texto = $state('')
   let busqueda = $state('')
@@ -111,6 +112,7 @@
         respuesta.cuentas.map((c) => (c.respaldo ? null : leerCuotaHf(c.nombre).catch(() => null)))
       )
       if (turno !== pedido) return
+      resumen = respuesta.resumen ?? resumen
       tokens = {
         ...respuesta,
         cuentas: respuesta.cuentas.map((c, i) => ({

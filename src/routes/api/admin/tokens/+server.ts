@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { proveedores } from '$lib/proveedores';
-import { usoPorCuenta } from '$lib/server/admin';
+import { resumen, usoPorCuenta } from '$lib/server/admin';
 import { tokensHf } from '$lib/server/config';
 import { cuentaDe } from '$lib/server/cuentasHf';
 import { db } from '$lib/server/db';
@@ -19,6 +19,7 @@ const USO_VACIO = {
 
 // Una fila por cuenta de Hugging Face: si tiene token (solo sus últimos 4 caracteres, como los enseña
 // la página de tokens de HF), de qué usuario es, si sigue vivo y cuántas veces se ha usado.
+// Trae también los números de la cabecera del admin, porque esta es la pestaña con la que abre.
 export async function GET({ request }) {
 	await exigirAdmin(request);
 	const tokens = tokensHf();
@@ -44,5 +45,5 @@ export async function GET({ request }) {
 			};
 		})
 	);
-	return json({ desde: uso.desde, cuentas });
+	return json({ desde: uso.desde, cuentas, resumen: resumen(db) });
 }
