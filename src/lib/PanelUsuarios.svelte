@@ -34,6 +34,9 @@
   let desde = $state(null)
   let sinBitacora = $state(false)
   let abierto = $state(null)
+  // Los umbrales de la oferta, para resaltar el contador que ya llegó al suyo. Si no llegan, no se resalta nada.
+  let limites = $state.raw(null)
+  const alcanzo = (valor, campo) => limites?.[campo] != null && (valor ?? 0) >= limites[campo]
   // El botón que abrió la ficha, para regresarle el foco al cerrarla.
   let origen = null
 
@@ -126,6 +129,9 @@
   onMount(() => {
     termino = busqueda.trim()
     cargar()
+    umbrales?.()
+      .then((u) => (limites = u))
+      .catch((err) => console.error('No se pudieron leer los umbrales de la oferta:', err))
   })
 </script>
 
@@ -155,6 +161,10 @@
             <th>País</th>
             <th class="num">Créditos</th>
             <th class="num">Usos</th>
+            <th class="num">Ritmo</th>
+            <th class="num">Racha</th>
+            <th class="num">Explícitos</th>
+            <th class="num">En una hora</th>
             <th class="num">{diaDesde ? `Imágenes desde el ${diaDesde}` : 'Imágenes en la bitácora'}</th>
             <th>Última imagen</th>
             <th class="num">Clics en comprar</th>
@@ -173,6 +183,10 @@
               <td>{u.pais ?? '—'}</td>
               <td class="num">{cifra(u.creditos)}</td>
               <td class="num">{cifra(u.usos)}</td>
+              <td class="num" class:alcanzado={alcanzo(u.ritmo, 'ritmo')}>{cifra(u.ritmo)}</td>
+              <td class="num" class:alcanzado={alcanzo(u.racha, 'streak')}>{cifra(u.racha)}</td>
+              <td class="num" class:alcanzado={alcanzo(u.explicitos, 'explicit')}>{cifra(u.explicitos)}</td>
+              <td class="num" class:alcanzado={alcanzo(u.estaHora, 'esta_hora')}>{cifra(u.estaHora)}</td>
               <td class="num">{deBitacora(u.uid, 'generaciones')}</td>
               <td>{fecha(actividadDe[u.uid]?.ultima)}</td>
               <td class="num">{deBitacora(u.uid, 'clicsComprar')}</td>
@@ -218,6 +232,11 @@
     <p>
       <strong>Créditos</strong> y <strong>usos</strong>: los contadores de su documento en Firestore. <strong>Imágenes</strong>, <strong>última imagen</strong> y
       <strong>clics en comprar</strong>: lo que anotó la bitácora del servidor{diaDesde ? `, que empieza el ${diaDesde}` : ''}.
+    </p>
+    <p>
+      <strong>Ritmo</strong>, <strong>racha</strong>, <strong>explícitos</strong> y <strong>en una hora</strong>: los contadores que disparan la oferta de compra{limites
+        ? ` (umbrales: ${cifra(limites.ritmo)}, ${cifra(limites.streak)}, ${cifra(limites.explicit)} y ${cifra(limites.esta_hora)}; se cambian en «Banderas»)`
+        : ''}. Sale resaltado el que ya llegó a su umbral. «En una hora» es lo que quedó en su última imagen: no baja solo.
     </p>
     <p>
       <strong>Oferta de compra</strong>: rebasó un umbral y, mientras <code>action_call</code> siga en true, la página le muestra la oferta en vez de generar.
@@ -280,6 +299,13 @@
   td.num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* El contador que ya llegó a su umbral: fondo y negrita, no solo color. */
+  td.alcanzado {
+    background: #fef3c7;
+    color: #92400e;
+    font-weight: 700;
   }
 
   tbody tr:hover {
