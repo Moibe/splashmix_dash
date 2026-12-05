@@ -139,8 +139,8 @@
   
   const isDev = import.meta.env.DEV
 
-  // El logo lleva al sitio principal del dominio desde el que se sirve la app
-  // (imagen.splashmix.ink → splashmix.ink), sin fijarlo en el código.
+  // El logo lleva al dominio raíz desde el que se sirve la app (desde el 2026-12-05 la app vive en
+  // splashmix.ink, así que lleva a la misma app; desde un subdominio llevaría al raíz), sin fijarlo en el código.
   const siteDomain = window.location.hostname.match(/^[a-z0-9-]+\.([a-z0-9-]+\.[a-z]{2,})$/i)?.[1] || 'splashmix.ink'
 
   // Wrapper para console.log que respeta las banderas de Firestore (VERBOSE_PROD/VERBOSE_DEV)

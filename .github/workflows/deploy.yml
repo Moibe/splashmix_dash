@@ -12,7 +12,7 @@ jobs:
         runs-on: ubuntu-latest
 
         # Al droplet se entra por IP y no por dominio: el deploy no debe depender de que el dominio
-        # del sitio (imagen.splashmix.ink) resuelva.
+        # del sitio (splashmix.ink) resuelva.
         env:
             DROPLET: 165.22.53.200
 
@@ -36,7 +36,7 @@ jobs:
             #   del navegador.
             # - db:migrate aplica las migraciones de drizzle/ a la SQLite (local.db, o DATABASE_URL del .env).
             #   El archivo está en .gitignore: el deploy no lo toca.
-            # - PROTOCOL_HEADER/HOST_HEADER: nginx pasa el dominio real (imagen.splashmix.ink); sin eso
+            # - PROTOCOL_HEADER/HOST_HEADER: nginx pasa el dominio real (splashmix.ink); sin eso
             #   SvelteKit rechaza el POST multipart de FaceID como "cross-site".
             # - BODY_SIZE_LIMIT: FaceID sube dos fotos de hasta 10 MB; el default de adapter-node es 512 KB.
             - name: deploy on droplet

@@ -1,6 +1,6 @@
 # splashmix-dash
 
-App de generación de imágenes de `imagen.splashmix.ink`. SvelteKit 2 + Svelte 5, adapter-node, pm2 en el droplet, puerto **5100**.
+App de generación de imágenes de `splashmix.ink` (hasta el 2026-12-05 vivía en `imagen.splashmix.ink`, que ahora es el sitio informativo). SvelteKit 2 + Svelte 5, adapter-node, pm2 en el droplet, puerto **5100**.
 
 ## Desarrollo
 
