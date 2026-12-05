@@ -88,5 +88,19 @@
     "finalText": "You can try generating all kinds of images for free. Your feedback 💬 is very important to us.",
     "startButton": "Start",
     "googleButton": "🔐 Connect with Google"
+  },
+  "errores": {
+    "capacidad": "We're at full capacity. Please try again in a few minutes.",
+    "generador": "The image generator had a problem. Please try again; if it keeps failing, try a different prompt.",
+    "actualizando": "We're updating the service. Please try again in a few seconds.",
+    "demora": "Demand is high and the image took too long. Please try again.",
+    "red": "No connection. Check your internet and try again.",
+    "sesion": "Your session expired. Please sign in again.",
+    "limite": "You're going too fast. Wait a moment before creating another image.",
+    "prompt": "Your prompt is empty or too long. Adjust it and try again.",
+    "imagenFalta": "Upload the photo of your face and the pose photo.",
+    "imagenGrande": "One of the photos is too large. The maximum is 10 MB.",
+    "generico": "Something went wrong while creating your image. Please try again.",
+    "reintentar": "Try again"
   }
 }

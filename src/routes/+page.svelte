@@ -11,6 +11,7 @@
   import { auth } from '$lib/firebase'
   import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
   import { generarImagen, postForm } from '$lib/api'
+  import { casoDeError, SE_PUEDE_REINTENTAR } from '$lib/mensajesError'
   import { onMount } from 'svelte'
   import { revisorCuotas, actualizarCuotaDespuesDeGenerar, marcarProveedorSinCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
   import { detectarEstilos } from '$lib/openaiStyleDetector'
@@ -61,6 +62,8 @@
   // Mientras se genera, en lugar del botón gira un vórtice de partículas sobre este elemento.
   let anclaVortice = $state()
   let error = $state(null)
+  // Si el error de la generación se arregla con volver a intentar: entonces sale el botón «Reintentar».
+  let errorReintentable = $state(false)
   let progress = $state(0)
   let progressInterval = null
   let seedInput = $state('182')
@@ -534,7 +537,8 @@
 
     } catch (error) {
       console.error('❌ Error generando Face ID:', error)
-      toastMessage = $t('toasts.generationError') + (error?.message || 'Error desconocido')
+      toastMessage = $t(`errores.${casoDeError(error)}`)
+      if (casoDeError(error) === 'sesion') showLoginPrompt = true
       showToast = true
       setTimeout(() => { showToast = false }, 5000)
     } finally {
@@ -550,6 +554,7 @@
     
     if (!textContent.trim()) {
       error = $t('messages.writeFirst')
+      errorReintentable = false
       return
     }
     
@@ -587,6 +592,7 @@
       toastMessage = $t('toasts.classifierUnavailable')
     }
     error = null
+    errorReintentable = false
     progress = 0
     
     // Inicia animación de barra de progreso
@@ -844,7 +850,11 @@
       
     } catch (err) {
       console.error('❌ Error generando imagen:', err)
-      error = 'Error al generar la imagen: ' + (err.message || 'Intenta de nuevo')
+      // Al usuario, un mensaje que diga qué pasó y qué hacer; el detalle va a la consola y a la bitácora.
+      const caso = casoDeError(err)
+      error = $t(`errores.${caso}`)
+      errorReintentable = SE_PUEDE_REINTENTAR.has(caso)
+      if (caso === 'sesion') showLoginPrompt = true
       generatedImage = null
       const errLower = typeof err?.message === 'string' ? err.message.toLowerCase() : ''
       const quotaExceeded = err?.motivo === 'cuota_gpu' || errLower.includes('pro gpu quota') || errLower.includes('free gpu quota')
@@ -1542,6 +1552,28 @@
     margin-right: auto;
   }
   
+  .reintentar {
+    display: block;
+    margin: 0.7rem auto 0;
+    background: transparent;
+    color: #fecaca;
+    border: 1px solid rgba(254, 202, 202, 0.6);
+    border-radius: 6px;
+    padding: 0.35rem 1rem;
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .reintentar:hover {
+    background: rgba(254, 202, 202, 0.12);
+  }
+
+  .reintentar:focus-visible {
+    outline: 2px solid #fecaca;
+    outline-offset: 2px;
+  }
+
   .progress-bar {
     width: 100%;
     max-width: 600px;
@@ -2269,7 +2301,12 @@
   {/if}
   
   {#if error}
-    <div class="error-message">{error}</div>
+    <div class="error-message">
+      {error}
+      {#if errorReintentable && !isLoading}
+        <button type="button" class="reintentar" onclick={generateImage}>{$t('errores.reintentar')}</button>
+      {/if}
+    </div>
   {/if}
 
   {#if showLoginPrompt}

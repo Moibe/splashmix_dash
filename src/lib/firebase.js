@@ -108,7 +108,26 @@ async function getQuotaForProvider(proveedor) {
 // en milisegundos). Cualquiera de los tres es null si el documento no lo trae.
 // Lanza si la lectura falla, para no confundir "no se pudo leer" con "no existe".
 export async function leerCuotaHf(proveedor) {
-  const docSnap = await getDoc(doc(dbQuota, 'power', proveedor))
+  return interpretarCuota(await getDoc(doc(dbQuota, 'power', proveedor)))
+}
+
+/**
+ * Avisa con la cuota de la cuenta (lo mismo que leerCuotaHf) cada vez que cambia en Firestore, y una
+ * vez al empezar. Devuelve con qué dejar de escuchar. Si Firestore falla, deja de avisar sin más.
+ */
+export function escucharCuotaHf(proveedor, alCambiar) {
+  return onSnapshot(
+    doc(dbQuota, 'power', proveedor),
+    (docSnap) => {
+      // Un primer aviso de la caché sin el documento no quiere decir que no exista: se espera al servidor.
+      if (docSnap.metadata.fromCache && !docSnap.exists()) return
+      alCambiar(interpretarCuota(docSnap))
+    },
+    (err) => console.warn(`Se dejó de escuchar la cuota de ${proveedor}:`, err?.code || err)
+  )
+}
+
+function interpretarCuota(docSnap) {
   const datos = docSnap.exists() ? docSnap.data() : {}
   const numero = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
   const fecha = (v) => (typeof v?.toMillis === 'function' ? v.toMillis() : null)

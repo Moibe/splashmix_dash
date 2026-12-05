@@ -88,5 +88,19 @@
     "finalText": "Puedes probar generar toda clase de imágenes de forma gratuita. Tu opinión 💬 es muy importante.",
     "startButton": "Comenzar",
     "googleButton": "🔐 Conecta con Google"
+  },
+  "errores": {
+    "capacidad": "Estamos al máximo de capacidad. Intenta de nuevo en unos minutos.",
+    "generador": "El generador de imágenes tuvo un problema. Intenta de nuevo; si sigue, prueba con otro prompt.",
+    "actualizando": "Estamos actualizando el servicio. Intenta de nuevo en unos segundos.",
+    "demora": "Hay mucha demanda y la imagen tardó demasiado. Intenta de nuevo.",
+    "red": "No hay conexión. Revisa tu internet e intenta de nuevo.",
+    "sesion": "Tu sesión expiró. Vuelve a iniciar sesión.",
+    "limite": "Vas muy rápido. Espera un momento antes de crear otra imagen.",
+    "prompt": "Tu prompt está vacío o es demasiado largo. Ajústalo e intenta de nuevo.",
+    "imagenFalta": "Sube la foto de tu cara y la de la pose.",
+    "imagenGrande": "Una de las fotos es demasiado grande. El máximo es 10 MB.",
+    "generico": "Algo salió mal al crear tu imagen. Intenta de nuevo.",
+    "reintentar": "Reintentar"
   }
 }

@@ -11,7 +11,7 @@
   import { contarUsuarios, listarUsuarios, buscarUsuarios, fijarExencionOferta } from '$lib/usuarios'
   import { user, loading } from '$lib/authStore'
   import { getJSON } from '$lib/api'
-  import { leerCuotaHf, guardarCuotaHf } from '$lib/firebase'
+  import { leerCuotaHf, guardarCuotaHf, escucharCuotaHf } from '$lib/firebase'
   import { process_cost, cuota_diaria, cuotaDiariaDe, imagenesPosibles } from '$lib/proveedores'
   import { recargaAtrasada } from '$lib/recarga'
 
@@ -101,6 +101,37 @@
     return suma
   })
 
+  // Contadores en vivo: mientras la pestaña está abierta, cada cambio en Firestore (una imagen que
+  // descuenta, la recarga del cron, un guardado) mueve la fila y su medidor sin recargar.
+  let dejarDeEscuchar = []
+
+  function pararCuotas() {
+    for (const parar of dejarDeEscuchar) parar()
+    dejarDeEscuchar = []
+  }
+
+  function escucharCuotas(nombres) {
+    pararCuotas()
+    dejarDeEscuchar = nombres.map((nombre) =>
+      escucharCuotaHf(nombre, (cuota) => {
+        if (!tokens) return
+        tokens.cuentas = tokens.cuentas.map((c) =>
+          c.nombre === nombre
+            ? {
+                ...c,
+                contador: cuota.existe ? (cuota.segundos ?? 0) : null,
+                recarga: cuota.recarga ?? null,
+                ultimaRecarga: cuota.ultimaRecarga ?? null
+              }
+            : c
+        )
+      })
+    )
+  }
+
+  // Al salir de /admin se deja de escuchar.
+  $effect(() => pararCuotas)
+
   async function cargarTokens() {
     const turno = ++pedido
     cargando = true
@@ -124,9 +155,11 @@
           ultimaRecarga: cuotas[i]?.ultimaRecarga ?? null
         }))
       }
+      escucharCuotas(tokens.cuentas.filter((c) => !c.respaldo).map((c) => c.nombre))
       estado = 'ok'
     } catch (err) {
       if (turno !== pedido) return
+      pararCuotas()
       tokens = null
       estado = err?.status === 403 ? 'sin-acceso' : 'error'
       mensajeError = err?.message || 'No se pudo cargar'
@@ -186,6 +219,7 @@
         cargar()
       } else {
         pedido++
+        pararCuotas()
         datos = null
         resumen = null
         tokens = null
@@ -209,6 +243,7 @@
   function cambiarTabla(id) {
     if (id === tablaId) return
     tablaId = id
+    pararCuotas()
     vueltaPanel = 0
     pagina = 1
     texto = ''
@@ -446,7 +481,7 @@
               <p><strong>Contador de cuota</strong>: el estimado que lleva la app ({process_cost} s por imagen). No es la cuota real de Hugging Face, que no se puede consultar.</p>
               <p><strong>Recarga diaria</strong>: el valor al que el contador vuelve una vez al día (lo pone el cron de <code>sulku_cuota</code> en el servidor). Las dos cifras se fijan con «Editar cuotas»; una cuenta «por omisión» recibe {recargas.map((r) => `${miles(r)} s`).join(' o ')} según la lista de ese cron.</p>
               <p><strong>Última recarga</strong>: cuándo recargó el cron a la cuenta por última vez; llenarla a mano no cuenta. «Atrasada» quiere decir que pasó más de un día sin recargarla, y «sin anotar», que el cron todavía no ha pasado por ella.</p>
-              <p><strong>Medidores</strong>: lo que le falta al contador para llegar a su recarga diaria. Avisan «Por agotarse» al pasar del 80 % y «Agotada» cuando ya no alcanza para otra imagen. Solo los llevan las cuentas en rotación; «costo» es el respaldo y no tiene contador.</p>
+              <p><strong>Medidores</strong>: lo que le falta al contador para llegar a su recarga diaria. Avisan «Por agotarse» al pasar del 80 % y «Agotada» cuando ya no alcanza para otra imagen. Solo los llevan las cuentas en rotación; «costo» es el respaldo y no tiene contador. Los medidores, el contador, la recarga diaria y la última recarga se actualizan solos; los usos, con «Actualizar».</p>
               <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
             </div>
           {/if}
