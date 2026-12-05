@@ -6,7 +6,9 @@
   import MedidoresCuota from '$lib/MedidoresCuota.svelte'
   import EditorCuotas from '$lib/EditorCuotas.svelte'
   import PanelBanderas from '$lib/PanelBanderas.svelte'
+  import PanelUsuarios from '$lib/PanelUsuarios.svelte'
   import { leerBanderas, guardarBandera } from '$lib/banderas'
+  import { contarUsuarios, listarUsuarios, buscarUsuarios } from '$lib/usuarios'
   import { user, loading } from '$lib/authStore'
   import { getJSON } from '$lib/api'
   import { leerCuotaHf, guardarCuotaHf } from '$lib/firebase'
@@ -78,10 +80,10 @@
   // Pestaña "Tokens de HF": una fila por cuenta, con su contador y su recarga diaria leídos de Firestore.
   let tokens = $state(null)
   let editandoCuotas = $state(false)
-  // Pestaña "Banderas": el panel lee y guarda en Firestore por su cuenta. Aquí solo se confirma que
-  // quien entra es administrador (lo decide el servidor) y, para actualizar, se vuelve a montar.
-  let vueltaBanderas = $state(0)
-  let banderasOcupadas = $state(false)
+  // Pestañas "Usuarios" y "Banderas": el panel lee de Firestore por su cuenta. Aquí solo se confirma
+  // que quien entra es administrador (lo decide el servidor) y, para actualizar o buscar, se vuelve a montar.
+  let vueltaPanel = $state(0)
+  let panelOcupado = $state(false)
   let cargando = $state(false)
   let estado = $state('espera') // espera | ok | sin-acceso | error
   let mensajeError = $state('')
@@ -131,7 +133,7 @@
     }
   }
 
-  async function cargarBanderas() {
+  async function cargarPanel() {
     const turno = ++pedido
     cargando = true
     try {
@@ -141,7 +143,7 @@
         estado = 'sin-acceso'
         return
       }
-      vueltaBanderas++
+      vueltaPanel++
       estado = 'ok'
     } catch (err) {
       if (turno !== pedido) return
@@ -154,7 +156,7 @@
 
   async function cargar() {
     if (tablaId === 'tokens') return cargarTokens()
-    if (tablaId === 'banderas') return cargarBanderas()
+    if (tablaId === 'banderas' || tablaId === 'usuarios') return cargarPanel()
     const turno = ++pedido
     cargando = true
     try {
@@ -186,12 +188,16 @@
         resumen = null
         tokens = null
         editandoCuotas = false
-        vueltaBanderas = 0
-        banderasOcupadas = false
+        vueltaPanel = 0
+        panelOcupado = false
         estado = 'espera'
       }
     })
   })
+
+  // Lo que la pestaña "Usuarios" le pide al servidor: la bitácora de cada usuario.
+  const actividadUsuarios = (uids) => getJSON(`/admin/usuarios?${new URLSearchParams({ uids: uids.join(',') })}`)
+  const detalleUsuario = (uid) => getJSON(`/admin/usuarios/${encodeURIComponent(uid)}`)
 
   function cerrarEditorCuotas(huboCambios) {
     editandoCuotas = false
@@ -201,7 +207,7 @@
   function cambiarTabla(id) {
     if (id === tablaId) return
     tablaId = id
-    vueltaBanderas = 0
+    vueltaPanel = 0
     pagina = 1
     texto = ''
     busqueda = ''
@@ -298,6 +304,7 @@
             {#each TABLAS as t (t.id)}
               <button class="pestana" class:activa={t.id === tablaId} onclick={() => cambiarTabla(t.id)}>{t.nombre}</button>
             {/each}
+            <button class="pestana" class:activa={tablaId === 'usuarios'} onclick={() => cambiarTabla('usuarios')}>Usuarios</button>
             <button class="pestana" class:activa={tablaId === 'tokens'} onclick={() => cambiarTabla('tokens')}>Tokens de HF</button>
             <button class="pestana" class:activa={tablaId === 'banderas'} onclick={() => cambiarTabla('banderas')}>Banderas</button>
           </div>
@@ -308,11 +315,16 @@
             </div>
           {:else if tablaId === 'banderas'}
             <div class="acciones">
-              <button class="boton secundario" disabled={cargando || banderasOcupadas} onclick={cargarBanderas}>Actualizar</button>
+              <button class="boton secundario" disabled={cargando || panelOcupado} onclick={cargarPanel}>Actualizar</button>
             </div>
           {:else}
             <form class="buscador" onsubmit={buscar}>
-              <input type="search" bind:value={texto} placeholder={`Buscar por ${tabla.buscar}`} aria-label="Buscar" />
+              <input
+                type="search"
+                bind:value={texto}
+                placeholder={`Buscar por ${tabla?.buscar ?? 'correo, nombre o uid'}`}
+                aria-label="Buscar"
+              />
               <button type="submit" class="boton">Buscar</button>
               {#if busqueda}
                 <button type="button" class="boton secundario" onclick={limpiar}>Quitar filtro</button>
@@ -436,12 +448,28 @@
               <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
             </div>
           {/if}
-        {:else if tablaId === 'banderas'}
-          {#if vueltaBanderas === 0}
+        {:else if tablaId === 'usuarios'}
+          {#if vueltaPanel === 0}
             <div class="vacio">Cargando…</div>
           {:else}
-            {#key vueltaBanderas}
-              <PanelBanderas leer={leerBanderas} guardar={guardarBandera} bind:ocupado={banderasOcupadas} />
+            {#key vueltaPanel}
+              <PanelUsuarios
+                {busqueda}
+                contar={contarUsuarios}
+                listar={listarUsuarios}
+                buscar={buscarUsuarios}
+                actividad={actividadUsuarios}
+                detalle={detalleUsuario}
+                bind:ocupado={panelOcupado}
+              />
+            {/key}
+          {/if}
+        {:else if tablaId === 'banderas'}
+          {#if vueltaPanel === 0}
+            <div class="vacio">Cargando…</div>
+          {:else}
+            {#key vueltaPanel}
+              <PanelBanderas leer={leerBanderas} guardar={guardarBandera} bind:ocupado={panelOcupado} />
             {/key}
           {/if}
           <div class="notas">

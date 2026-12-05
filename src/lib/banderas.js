@@ -127,7 +127,8 @@ const AVISOS = BANDERAS.filter((b) => b.documento === 'avisos')
 /** Los avisos como están mientras nadie los cambie (o si Firestore no se puede leer). */
 export const AVISOS_POR_OMISION = Object.fromEntries(AVISOS.map((b) => [b.campo, b.porOmision]))
 
-function conLimite(promesa) {
+// Si Firestore no contesta en ESPERA_MS, la promesa se da por fallida con el motivo 'sin-respuesta'.
+export function conLimite(promesa) {
   let reloj
   const limite = new Promise((_, rechazar) => {
     reloj = setTimeout(() => rechazar(new Error('sin-respuesta')), ESPERA_MS)
