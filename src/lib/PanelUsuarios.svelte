@@ -14,6 +14,7 @@
     buscar, // async (texto) => usuarios
     actividad, // async (uids) => { desde, porUid }: la bitácora del servidor
     detalle, // async (uid) => la ficha que arma el servidor
+    umbrales, // async () => los umbrales de la oferta de compra, para la ficha
     ocupado = $bindable(false) // true mientras lee, para no recargarlo a medias
   } = $props()
 
@@ -226,7 +227,7 @@
 </div>
 
 {#if abierto}
-  <DetalleUsuario usuario={abierto} {detalle} cerrar={cerrarDetalle} />
+  <DetalleUsuario usuario={abierto} {detalle} {umbrales} cerrar={cerrarDetalle} />
 {/if}
 
 <style>

@@ -6,6 +6,7 @@
   let {
     usuario, // la fila de la lista (ver aUsuario en usuarios.js)
     detalle, // async (uid) => { desde, actividad, generaciones, compras, oferta }
+    umbrales, // async () => { ritmo, streak, explicit, esta_hora }: los umbrales de la oferta de compra
     cerrar
   } = $props()
 
@@ -13,6 +14,21 @@
   let motivo = $state('')
   let ficha = $state.raw(null)
   let caja = $state()
+  // Los umbrales son un extra: si no llegan, los contadores salen sin su umbral.
+  let limites = $state.raw(null)
+
+  // Los contadores que la página compara con los umbrales después de cada imagen.
+  const contadores = $derived(
+    [
+      ['ritmo', 'Ritmo', usuario.ritmo, 'por día'],
+      ['streak', 'Racha', usuario.racha, ''],
+      ['explicit', 'Prompts explícitos', usuario.explicitos, ''],
+      ['esta_hora', 'Imágenes en una hora', usuario.estaHora, '']
+    ].map(([campo, nombre, valor, unidad]) => {
+      const umbral = limites?.[campo] ?? null
+      return { campo, nombre, valor, unidad, umbral, alcanzado: umbral !== null && (valor ?? 0) >= umbral }
+    })
+  )
 
   const formatoFecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short' })
   const formatoDia = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -81,6 +97,9 @@
     document.body.style.overflow = 'hidden'
     caja?.focus()
     cargar()
+    umbrales?.()
+      .then((u) => (limites = u))
+      .catch((err) => console.error('No se pudieron leer los umbrales de la oferta:', err))
     return () => {
       document.body.style.overflow = antes
     }
@@ -110,8 +129,6 @@
           <div><dt>País</dt><dd>{usuario.pais ?? '—'}</dd></div>
           <div><dt>Créditos</dt><dd>{cifra(usuario.creditos)}</dd></div>
           <div><dt>Usos</dt><dd>{cifra(usuario.usos)}</dd></div>
-          <div><dt>Racha</dt><dd>{cifra(usuario.racha)}</dd></div>
-          <div><dt>Ritmo</dt><dd>{usuario.ritmo === null ? '—' : `${usuario.ritmo.toLocaleString('es-MX')} por día`}</dd></div>
           <div>
             <dt>Estado</dt>
             <dd>
@@ -125,6 +142,25 @@
         <dl class="ids">
           <div><dt>uid</dt><dd><code>{usuario.uid}</code></dd></div>
           <div><dt>Documento</dt><dd><code>usuarios_ig/{usuario.id}</code></dd></div>
+        </dl>
+      </section>
+
+      <section>
+        <h3>Contadores de la oferta de compra</h3>
+        <p class="nota">
+          Los cuatro contadores de su documento que la página compara con los umbrales después de cada imagen. Con que alcance uno, queda marcado con la oferta.
+        </p>
+        <dl class="datos">
+          {#each contadores as c (c.campo)}
+            <div>
+              <dt>{c.nombre}</dt>
+              <dd>
+                {cifra(c.valor)}{c.valor !== null && c.unidad ? ` ${c.unidad}` : ''}
+                {#if c.alcanzado}<span class="marca ambar">alcanzado</span>{/if}
+                {#if c.umbral !== null}<span class="sub">umbral: {cifra(c.umbral)}</span>{/if}
+              </dd>
+            </div>
+          {/each}
         </dl>
       </section>
 
@@ -380,6 +416,10 @@
     font-size: 0.75rem;
     font-weight: 600;
     margin: 0 0.25rem 0.2rem 0;
+  }
+
+  dd .marca {
+    margin-left: 0.3rem;
   }
 
   .marca.verde {

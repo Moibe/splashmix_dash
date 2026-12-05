@@ -47,6 +47,8 @@ function aUsuario(snap) {
     usos: cifra(d.usos),
     racha: cifra(d.streak),
     ritmo: cifra(d.ritmo),
+    explicitos: cifra(d.explicit_counter),
+    estaHora: cifra(d.esta_hora),
     // Con action_call en true la página le muestra la oferta de compra y ya no lo deja generar.
     ofertaCompra: d.action_call === true,
     lifetime: d.lifetime === true,

@@ -7,7 +7,7 @@
   import EditorCuotas from '$lib/EditorCuotas.svelte'
   import PanelBanderas from '$lib/PanelBanderas.svelte'
   import PanelUsuarios from '$lib/PanelUsuarios.svelte'
-  import { leerBanderas, guardarBandera } from '$lib/banderas'
+  import { leerBanderas, guardarBandera, leerUmbralesOferta } from '$lib/banderas'
   import { contarUsuarios, listarUsuarios, buscarUsuarios } from '$lib/usuarios'
   import { user, loading } from '$lib/authStore'
   import { getJSON } from '$lib/api'
@@ -460,6 +460,7 @@
                 buscar={buscarUsuarios}
                 actividad={actividadUsuarios}
                 detalle={detalleUsuario}
+                umbrales={leerUmbralesOferta}
                 bind:ocupado={panelOcupado}
               />
             {/key}
