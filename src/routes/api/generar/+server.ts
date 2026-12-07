@@ -1,28 +1,40 @@
 import { json } from '@sveltejs/kit';
+import { db } from '$lib/server/db';
+import { apartarImagen, cerrarImagen, cupoDe, ipDe, rechazarGratis } from '$lib/server/gratis';
 import { CuotaAgotada, generar } from '$lib/server/imagenes';
 import { errorDeSpace, leerJson, tokenDe, validarPrompt } from '$lib/server/rutas';
-import { exigirSesion } from '$lib/server/sesion';
+import { exigirUsuario } from '$lib/server/sesion';
 import { registrarUso } from '$lib/server/uso';
 
 // { prompt, seed, randomize_seed, proveedor } → { url, seed } con FLUX.2 y el token del proveedor.
 // Si el proveedor se quedó sin cuota responde 429 con motivo 'cuota_gpu'.
-export async function POST({ request }) {
-	const uid = await exigirSesion(request);
-	const datos = await leerJson(request);
+// Sin cuenta (sesión anónima) la imagen sale de las gratis (ver gratis.ts): se aparta antes de llamar
+// al Space, nunca usa la cuenta "costo" (es crédito pagado) y la respuesta trae además { gratis }, lo
+// que le queda.
+export async function POST(event) {
+	const { uid, anonimo } = await exigirUsuario(event.request, { anonimo: true });
+	const datos = await leerJson(event.request);
 	const prompt = validarPrompt(datos.prompt);
+	if (anonimo && String(datos.proveedor).trim().toLowerCase() === 'costo') rechazarGratis('gratis_capacidad');
 	const token = tokenDe(datos.proveedor);
 	const seed = Number.isInteger(datos.seed) && (datos.seed as number) >= 0 ? (datos.seed as number) : 0;
 	const aleatoria = datos.randomize_seed !== false;
+	const ip = anonimo ? ipDe(event) : '';
+	const apartada = anonimo ? apartarImagen(db, uid, ip) : null;
 
 	const inicio = Date.now();
 	try {
 		const resultado = await generar(prompt, seed, aleatoria, token);
 		const segundos = (Date.now() - inicio) / 1000;
-		console.info(`[generar] ok con ${datos.proveedor} en ${segundos.toFixed(1)}s`);
+		console.info(`[generar] ok con ${datos.proveedor} en ${segundos.toFixed(1)}s${anonimo ? ' (gratis, sin cuenta)' : ''}`);
 		registrarUso(datos.proveedor, 'generar', 'ok', uid, segundos);
-		return json(resultado);
+		if (apartada === null) return json(resultado);
+		cerrarImagen(db, apartada, 'ok');
+		return json({ ...resultado, gratis: cupoDe(db, uid, ip) });
 	} catch (e) {
-		registrarUso(datos.proveedor, 'generar', e instanceof CuotaAgotada ? 'cuota' : 'error', uid, (Date.now() - inicio) / 1000);
+		const sinCuota = e instanceof CuotaAgotada;
+		registrarUso(datos.proveedor, 'generar', sinCuota ? 'cuota' : 'error', uid, (Date.now() - inicio) / 1000);
+		if (apartada !== null) cerrarImagen(db, apartada, sinCuota ? 'cuota' : 'error');
 		errorDeSpace(e, 'generar', datos.proveedor);
 	}
 }

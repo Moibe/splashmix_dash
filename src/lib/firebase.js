@@ -492,9 +492,15 @@ export async function registrarNuevoUsuario(user) {
       return false
     }
     
+    // Quien venía usando las imágenes gratis sin cuenta y luego entró con Google conserva su uid; por
+    // si su correo y nombre aún no se copiaron al usuario, se toman de la cuenta de Google vinculada.
+    const google = user.providerData?.find((p) => p.providerId === 'google.com')
+    const email = user.email || google?.email || null
+    const displayName = user.displayName || google?.displayName || 'Usuario'
+
     // Si no existe, crear uno nuevo con ID timestamp-email
     const invertedTimestamp = 9999999999 - Math.floor(Date.now() / 1000)
-    const docId = `${invertedTimestamp}-${user.email}`
+    const docId = `${invertedTimestamp}-${email}`
     const userDocRef = doc(db, 'usuarios_ig', docId)
     
     // Detectar país por IP
@@ -519,8 +525,8 @@ export async function registrarNuevoUsuario(user) {
 
     await setDoc(userDocRef, {
       uid: user.uid,  // Guardar uid como campo para búsquedas futuras
-      displayName: user.displayName || 'Usuario',
-      email: user.email,
+      displayName,
+      email,
       fecha_registro: new Date().toISOString(),
       usos: 0,  // Inicializar contador de imágenes generadas
       country_ip: country_ip || null,
@@ -733,8 +739,11 @@ export async function registrarGeneracionEnAPI(user, prompt, seed, proveedor, cl
     let usos = 1
     let ritmo = 0
     let fechaRegistro = null
-    
-    if (!pais) {
+
+    if (user.isAnonymous) {
+      // Sin cuenta (imágenes gratis) no hay documento en Firestore del que sacar país y usos.
+      pais = pais || 'Desconocido'
+    } else if (!pais) {
       try {
         const userDocRef = await getUserDocRefByUid(user.uid)
         if (userDocRef) {
@@ -992,9 +1001,11 @@ export async function registrarErrorEnAPI(user, prompt, errorMessage, proveedor)
       return false
     }
 
-    // Obtener país: primero desde localStorage, si no está, desde Firestore
+    // Obtener país: primero desde localStorage, si no está, desde Firestore (sin cuenta no hay documento)
     let pais = localStorage.getItem('country_ip')
-    if (!pais) {
+    if (user.isAnonymous) {
+      pais = pais || 'Desconocido'
+    } else if (!pais) {
       try {
         const userDocRef = await getUserDocRefByUid(user.uid)
         if (userDocRef) {

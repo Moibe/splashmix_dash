@@ -101,6 +101,16 @@
     "imagenFalta": "Upload the photo of your face and the pose photo.",
     "imagenGrande": "One of the photos is too large. The maximum is 10 MB.",
     "generico": "Something went wrong while creating your image. Please try again.",
-    "reintentar": "Try again"
+    "reintentar": "Try again",
+    "gratisAgotado": "You've used your {n} free images. Sign in with Google to keep creating.",
+    "gratisHoy": "Today's free images are used up. Sign in with Google to keep creating.",
+    "gratisCapacidad": "We're at full capacity. Sign in to keep creating.",
+    "cuenta": "Sign in with Google to use this feature."
+  },
+  "gratis": {
+    "puedes": "{n, plural, one {You can create # free image without an account.} other {You can create # free images without an account.}}",
+    "quedan": "{n, plural, one {You have # free image left.} other {You have # free images left.}}",
+    "probar": "{n, plural, one {Try without an account · # free image} other {Try without an account · # free images}}",
+    "entrar": "Connect with Google"
   }
 }

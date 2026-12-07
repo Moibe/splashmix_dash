@@ -101,6 +101,16 @@
     "imagenFalta": "Sube la foto de tu cara y la de la pose.",
     "imagenGrande": "Una de las fotos es demasiado grande. El máximo es 10 MB.",
     "generico": "Algo salió mal al crear tu imagen. Intenta de nuevo.",
-    "reintentar": "Reintentar"
+    "reintentar": "Reintentar",
+    "gratisAgotado": "Ya usaste tus {n} imágenes gratis. Inicia sesión con Google para seguir creando.",
+    "gratisHoy": "Por hoy se terminaron las imágenes gratis. Inicia sesión con Google para seguir creando.",
+    "gratisCapacidad": "Estamos al máximo de capacidad. Inicia sesión para seguir creando.",
+    "cuenta": "Inicia sesión con Google para usar esta función."
+  },
+  "gratis": {
+    "puedes": "{n, plural, one {Puedes crear # imagen gratis sin cuenta.} other {Puedes crear # imágenes gratis sin cuenta.}}",
+    "quedan": "{n, plural, one {Te queda # imagen gratis.} other {Te quedan # imágenes gratis.}}",
+    "probar": "{n, plural, one {Probar sin cuenta · # imagen gratis} other {Probar sin cuenta · # imágenes gratis}}",
+    "entrar": "Conecta con Google"
   }
 }

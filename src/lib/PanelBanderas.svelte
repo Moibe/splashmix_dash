@@ -4,7 +4,7 @@
   // antes. Si Firestore no acepta un cambio, el control regresa a como estaba y dice por qué.
   import { onMount } from 'svelte'
   import Confirmacion from './Confirmacion.svelte'
-  import { GRUPOS, motivoFallo, numeroValido } from './banderas'
+  import { GRUPOS, dondeVive, motivoFallo, numeroValido, reglaNumero } from './banderas'
 
   let {
     leer, // async () => las banderas, cada una con { valor, fijada, errorLectura? }
@@ -101,10 +101,7 @@
     evento.preventDefault()
     const n = String(borradores[clave(bandera)] ?? '').trim() === '' ? NaN : numeroDe(bandera)
     if (!numeroValido(bandera, n)) {
-      estados[clave(bandera)] = {
-        tipo: 'error',
-        texto: bandera.decimales ? 'Escribe un número mayor que cero.' : 'Escribe un número entero mayor que cero.'
-      }
+      estados[clave(bandera)] = { tipo: 'error', texto: reglaNumero(bandera) }
       return
     }
     borradores[clave(bandera)] = String(n)
@@ -142,7 +139,8 @@
                   {#if !b.fijada && !b.errorLectura}<span class="marca gris">por omisión</span>{/if}
                 </div>
                 <p class="descripcion" id="descripcion-{clave(b)}">{b.descripcion}</p>
-                <code class="ruta">configuraciones/{b.documento} · {b.campo}</code>
+                {#if b.detalle}<p class="detalle">{b.detalle}</p>{/if}
+                <code class="ruta">{dondeVive(b)}</code>
                 {#if b.errorLectura}
                   <p class="falla">No se pudo leer: {b.errorLectura}.</p>
                 {/if}
@@ -326,6 +324,18 @@
     color: #475569;
     font-size: 0.85rem;
     line-height: 1.45;
+  }
+
+  /* Cómo va la bandera ahora (p. ej., las imágenes gratis de hoy). */
+  .detalle {
+    margin: 0.4rem 0 0;
+    padding: 0.35rem 0.6rem;
+    background: #f1f5f9;
+    border-radius: 6px;
+    color: #334155;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
   }
 
   .ruta {

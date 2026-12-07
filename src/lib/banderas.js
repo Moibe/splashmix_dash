@@ -1,8 +1,11 @@
 // Banderas del sitio: interruptores que viven en Firestore (colección `configuraciones` del
 // proyecto principal de Firebase) y se cambian desde /admin → «Banderas».
 // Cada una dice en qué documento y campo vive, qué hace y qué vale mientras nadie la fije.
+// Las que llevan `origen: 'servidor'` no viven en Firestore sino en la SQLite del servidor, y se leen
+// y guardan por su `ruta` de /api: son las que nadie más que un administrador debe poder cambiar.
 import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore'
 import { db } from './firebase'
+import { getJSON, postJSON } from './api'
 
 const COLECCION = 'configuraciones'
 // Si Firestore no contesta en este tiempo, la lectura o el guardado se dan por fallidos.
@@ -13,6 +16,11 @@ export const GRUPOS = [
     id: 'cobro',
     titulo: 'Cobro',
     nota: 'Se lee al abrir la página: el cambio aplica a quien la abra o la recargue.'
+  },
+  {
+    id: 'gratis',
+    titulo: 'Imágenes gratis sin cuenta',
+    nota: 'Quien llega sin iniciar sesión puede crear algunas imágenes antes de tener que entrar con Google. Además de las suyas y las de su conexión, hay un tope para todos juntos: al llegar a él, nadie más sin cuenta genera hasta la medianoche (hora de la Ciudad de México) y la página le invita a entrar. Este vive en el servidor y no en Firestore, para que solo lo cambie un administrador. El cambio aplica desde la siguiente imagen.'
   },
   {
     id: 'oferta',
@@ -49,6 +57,24 @@ export const BANDERAS = [
       dev: 'El botón de comprar llevará al Stripe de pruebas: nadie pagará de verdad hasta que la regreses a «Producción». Aplica a quien abra o recargue la página.',
       prod: 'El botón de comprar volverá a cobrar de verdad. Aplica a quien abra o recargue la página.'
     }
+  },
+  {
+    grupo: 'gratis',
+    origen: 'servidor',
+    ruta: '/admin/gratis',
+    campo: 'tope_diario',
+    tipo: 'numero',
+    minimo: 0,
+    maximo: 10000,
+    porOmision: 100,
+    titulo: 'Tope diario, para todos juntos',
+    descripcion: 'Cuántas imágenes gratis se pueden crear al día entre todos los que no tienen cuenta. En 0 no hay imágenes gratis: para crear, la página pide entrar con Google.',
+    // Lo que contesta GET /api/admin/gratis, como lo usa el panel.
+    desdeServidor: (r) => ({
+      valor: r.hoy.tope,
+      fijada: r.hoy.fijado,
+      detalle: `Hoy van ${r.hoy.imagenes} de ${r.hoy.tope} imágenes gratis, de ${r.hoy.conexiones} ${r.hoy.conexiones === 1 ? 'conexión' : 'conexiones distintas'}. Cada visitante tiene ${r.porVisitante} de por vida y cada conexión ${r.porIpAlDia} al día.`
+    })
   },
   {
     grupo: 'oferta',
@@ -152,9 +178,31 @@ export const BANDERAS = [
   }
 ]
 
-/** Si `n` sirve como valor de una bandera numérica: mayor que cero, y entero salvo que acepte decimales. */
+/**
+ * Si `n` sirve como valor de una bandera numérica: entero salvo que acepte decimales, y mayor que cero
+ * o, si la bandera trae `minimo` y `maximo`, dentro de ellos.
+ */
 export function numeroValido(bandera, n) {
-  return typeof n === 'number' && Number.isFinite(n) && n > 0 && (bandera.decimales || Number.isInteger(n))
+  if (typeof n !== 'number' || !Number.isFinite(n)) return false
+  if (!bandera.decimales && !Number.isInteger(n)) return false
+  if (bandera.maximo !== undefined && n > bandera.maximo) return false
+  return bandera.minimo === undefined ? n > 0 : n >= bandera.minimo
+}
+
+/** Qué número acepta una bandera numérica, para decirlo cuando se escribe otro. */
+export function reglaNumero(bandera) {
+  const tipo = bandera.decimales ? 'un número' : 'un número entero'
+  if (bandera.minimo !== undefined && bandera.maximo !== undefined) {
+    return `Escribe ${tipo} de ${bandera.minimo} a ${bandera.maximo.toLocaleString('es-MX')}.`
+  }
+  return `Escribe ${tipo} mayor que cero.`
+}
+
+/** Dónde vive una bandera, como se le enseña al administrador. */
+export function dondeVive(bandera) {
+  return bandera.origen === 'servidor'
+    ? `servidor (SQLite) · ${bandera.campo}`
+    : `configuraciones/${bandera.documento} · ${bandera.campo}`
 }
 
 // Lo que vale una bandera según lo guardado, igual que lo interpreta la app: un sí/no ausente toma
@@ -192,22 +240,36 @@ export function conLimite(promesa) {
  * `errorLectura` si su documento no se pudo leer. Lanza solo si no se pudo leer ninguno.
  */
 export async function leerBanderas() {
-  const documentos = [...new Set(BANDERAS.map((b) => b.documento))]
-  const lecturas = await Promise.allSettled(documentos.map((d) => conLimite(getDoc(doc(db, COLECCION, d)))))
-  if (lecturas.every((l) => l.status === 'rejected')) throw lecturas[0].reason
+  const documentos = [...new Set(BANDERAS.filter((b) => b.documento).map((b) => b.documento))]
+  const rutas = [...new Set(BANDERAS.filter((b) => b.origen === 'servidor').map((b) => b.ruta))]
+  const [lecturas, respuestas] = await Promise.all([
+    Promise.allSettled(documentos.map((d) => conLimite(getDoc(doc(db, COLECCION, d))))),
+    Promise.allSettled(rutas.map((r) => conLimite(getJSON(r))))
+  ])
+  const todas = [...lecturas, ...respuestas]
+  if (todas.every((l) => l.status === 'rejected')) throw todas[0].reason
   const porDocumento = Object.fromEntries(documentos.map((d, i) => [d, lecturas[i]]))
+  const porRuta = Object.fromEntries(rutas.map((r, i) => [r, respuestas[i]]))
   return BANDERAS.map((b) => {
-    const lectura = porDocumento[b.documento]
+    const lectura = b.origen === 'servidor' ? porRuta[b.ruta] : porDocumento[b.documento]
     if (lectura.status === 'rejected') {
       return { ...b, valor: b.porOmision, fijada: false, errorLectura: motivoFallo(lectura.reason) }
     }
+    if (b.origen === 'servidor') return { ...b, ...b.desdeServidor(lectura.value) }
     const snap = lectura.value
     return { ...b, ...interpretar(b, snap.exists() ? snap.data()[b.campo] : undefined) }
   })
 }
 
-/** Guarda una bandera (solo su campo; el resto del documento no se toca). Lanza si Firestore no la acepta. */
+/**
+ * Guarda una bandera: en Firestore solo su campo (el resto del documento no se toca), o en el servidor
+ * por su ruta. Lanza si no se acepta.
+ */
 export async function guardarBandera(bandera, valor) {
+  if (bandera.origen === 'servidor') {
+    await conLimite(postJSON(bandera.ruta, { [bandera.campo]: valor }))
+    return
+  }
   await conLimite(setDoc(doc(db, COLECCION, bandera.documento), { [bandera.campo]: valor }, { merge: true }))
 }
 

@@ -28,7 +28,7 @@
       buscar: 'correo, prompt o proveedor',
       columnas: [
         ['createdAt', 'Fecha', 'fecha'],
-        ['correo', 'Correo'],
+        ['correo', 'Correo', 'correo'],
         ['pais', 'País'],
         ['prompt', 'Prompt', 'largo'],
         ['promptType', 'Tipo'],
@@ -274,6 +274,8 @@
   const formatoFecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short' })
 
   function celda(valor, tipo) {
+    // Quien usa las imágenes gratis sin cuenta no tiene correo.
+    if (tipo === 'correo' && !valor) return 'sin cuenta'
     if (valor === null || valor === undefined || valor === '') return '—'
     if (tipo === 'fecha') return formatoFecha.format(new Date(valor))
     if (tipo === 'estrellas') return valor > 0 ? '★'.repeat(valor) : '—'
@@ -332,6 +334,13 @@
           <div class="dato"><span class="numero">{resumen.calificacion ? resumen.calificacion.toFixed(1) : '—'}</span><span class="etiqueta">Calificación promedio</span></div>
           <div class="dato"><span class="numero">{resumen.errores}</span><span class="etiqueta">Errores de generación</span></div>
           <div class="dato"><span class="numero">{resumen.clicsComprar}</span><span class="etiqueta">Clics en comprar</span></div>
+          {#if resumen.gratis}
+            {@const g = resumen.gratis}
+            <div class="dato" title="Se reinicia a medianoche, hora de la Ciudad de México. El tope se cambia en «Banderas».">
+              <span class="numero">{g.imagenes} <span class="de">de {g.tope}</span></span>
+              <span class="etiqueta">Gratis sin cuenta hoy · {g.conexiones} {g.conexiones === 1 ? 'conexión' : 'conexiones'}</span>
+            </div>
+          {/if}
         </div>
       {/if}
 
@@ -513,7 +522,7 @@
             {/key}
           {/if}
           <div class="notas">
-            <p>Las banderas viven en Firestore, en la colección <code>configuraciones</code> (documentos <code>stripe</code>, <code>oferta</code>, <code>avisos</code> y <code>verbose</code>). Los interruptores se guardan en cuanto los cambias; los números, con su botón «Guardar».</p>
+            <p>Las banderas viven en Firestore, en la colección <code>configuraciones</code> (documentos <code>stripe</code>, <code>oferta</code>, <code>avisos</code> y <code>verbose</code>), salvo el tope de imágenes gratis, que vive en el servidor. Los interruptores se guardan en cuanto los cambias; los números, con su botón «Guardar».</p>
             <p><strong>Por omisión</strong>: nadie la ha fijado todavía, así que vale lo que usa la app cuando no encuentra nada. Queda guardada la primera vez que la cambias.</p>
           </div>
         {:else if !datos}
@@ -685,6 +694,13 @@
     font-size: 1.7rem;
     font-weight: 700;
     line-height: 1.1;
+  }
+
+  /* «12 de 100»: el tope va más chico que la cifra. */
+  .numero .de {
+    font-size: 1rem;
+    font-weight: 600;
+    opacity: 0.8;
   }
 
   .etiqueta {

@@ -57,6 +57,12 @@ export async function getJSON(ruta) {
   return enviar(ruta, { headers: await cabeceraAuth() })
 }
 
+// Para las rutas que también atienden sin sesión (/api/gratis): manda el token solo si hay sesión.
+export async function getJSONPublico(ruta) {
+  const user = auth.currentUser
+  return enviar(ruta, { headers: user ? { Authorization: `Bearer ${await user.getIdToken()}` } : {} })
+}
+
 export async function postForm(ruta, formData) {
   return enviar(ruta, { method: 'POST', headers: await cabeceraAuth(), body: formData })
 }

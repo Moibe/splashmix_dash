@@ -4,6 +4,7 @@ import { and, count, desc, eq, gte, inArray, like, or, sql, type SQL } from 'dri
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './db/schema';
 import { actionCall, creacion, funelCompra, usoToken } from './db/schema';
+import { hoyGratis } from './gratis';
 
 type Base = BetterSQLite3Database<typeof schema>;
 
@@ -88,7 +89,9 @@ export function resumen(db: Base) {
 		ultimas24h,
 		clicsComprar: de('click_buy'),
 		clicsCancelar: de('cancel_buy'),
-		ofertasMostradas: db.select({ n: count() }).from(actionCall).get()?.n ?? 0
+		ofertasMostradas: db.select({ n: count() }).from(actionCall).get()?.n ?? 0,
+		// Imágenes gratis sin cuenta de hoy (día de la Ciudad de México) contra el tope diario.
+		gratis: hoyGratis(db)
 	};
 }
 

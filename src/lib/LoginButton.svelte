@@ -3,8 +3,9 @@
 
   import { auth } from './firebase'
   import { user } from './authStore'
-  import { signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth'
+  import { signOut } from 'firebase/auth'
   import { getJSON } from './api'
+  import { entrarConGoogle } from './entrar'
 
   let error = $state(null)
   let dropdownOpen = $state(false)
@@ -28,10 +29,10 @@
     }
   });
 
+  // Si venía usando las imágenes gratis sin cuenta, su sesión pasa a ser la de Google (ver entrar.js).
   async function handleGoogleLogin() {
     try {
-      const provider = new GoogleAuthProvider()
-      await signInWithPopup(auth, provider)
+      await entrarConGoogle()
       error = null
     } catch (err) {
       error = err.message

@@ -7,12 +7,13 @@
   import Vortice from '$lib/Vortice.svelte'
   import { autoAltura } from '$lib/autoAltura'
   import { escucharAvisos, AVISOS_POR_OMISION } from '$lib/banderas'
-  import { user } from '$lib/authStore'
+  import { user, loading } from '$lib/authStore'
   import { auth } from '$lib/firebase'
-  import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
-  import { generarImagen, postForm } from '$lib/api'
-  import { casoDeError, SE_PUEDE_REINTENTAR } from '$lib/mensajesError'
-  import { onMount } from 'svelte'
+  import { signInAnonymously } from 'firebase/auth'
+  import { entrarConGoogle } from '$lib/entrar'
+  import { generarImagen, postForm, getJSONPublico } from '$lib/api'
+  import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
+  import { onMount, untrack } from 'svelte'
   import { revisorCuotas, actualizarCuotaDespuesDeGenerar, marcarProveedorSinCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
   import { detectarEstilos } from '$lib/openaiStyleDetector'
   import { getRandomAdvice } from '$lib/adviceTexts'
@@ -74,6 +75,11 @@
   let selectedProvider = null
   let providerInfo = null
   let showLoginPrompt = $state(false)
+  // El texto de la invitación a entrar con Google; null = el de siempre (login.prompt).
+  let textoLogin = $state(null)
+  // Imágenes gratis sin cuenta (src/lib/server/gratis.ts): lo que el servidor dice que le queda a
+  // quien no ha entrado con Google, { activo, porVisitante, usadas, quedan, motivo }. null = aún no se sabe.
+  let gratis = $state(null)
   let showToast = $state(false)
   let toastMessage = $state($t('toasts.creatingImage'))
   let showToastClassification = $state(false)
@@ -127,13 +133,65 @@
 
   async function handleGoogleLoginFromWelcome() {
     try {
-      const provider = new GoogleAuthProvider()
-      await signInWithPopup(auth, provider)
+      await entrarConGoogle()
       showWelcomeModal = false
       sessionStorage.setItem('welcomeShown', 'true')
     } catch (err) {
       console.error('Error al autenticarse:', err)
     }
+  }
+
+  // El botón de entrar del aviso de imágenes gratis (cerrar la ventana de Google no es un error).
+  function entrarDesdeAviso() {
+    entrarConGoogle().catch((err) => console.warn('No se entró con Google:', err?.code || err))
+  }
+
+  // Sin cuenta: cierra la bienvenida y deja escribir el prompt (la sesión anónima se abre al crear).
+  function probarSinCuenta() {
+    showWelcomeModal = false
+    sessionStorage.setItem('welcomeShown', 'true')
+    textareaElement?.focus()
+  }
+
+  async function consultarGratis() {
+    try {
+      gratis = await getJSONPublico('/gratis')
+    } catch (err) {
+      console.warn('⚠️ No se pudo saber cuántas imágenes gratis quedan:', err?.message || err)
+    }
+  }
+
+  // Invita a entrar con Google: con el texto de un caso (se acabaron las gratis, etc.) o con el de siempre.
+  function pedirCuenta(caso = null) {
+    textoLogin = caso ? $t(`errores.${caso}`, { values: { n: gratis?.porVisitante ?? 3 } }) : null
+    showLoginPrompt = true
+  }
+
+  const casoGratis = (motivo) => (motivo === 'gratis_agotado' ? 'gratisAgotado' : 'gratisHoy')
+
+  // Antes de generar sin cuenta: si ya no le quedan, la invitación en vez de gastar el intento; si le
+  // quedan y aún no tiene sesión, se le abre una anónima. Quien decide de verdad es el servidor: si
+  // no se pudo preguntar, se intenta igual.
+  async function prepararGratis() {
+    if (!gratis) await consultarGratis()
+    if (gratis && !gratis.activo) {
+      pedirCuenta()
+      return false
+    }
+    if (gratis && gratis.quedan <= 0) {
+      pedirCuenta(casoGratis(gratis.motivo))
+      return false
+    }
+    if (!auth.currentUser) {
+      try {
+        await signInAnonymously(auth)
+      } catch (err) {
+        console.error('❌ No se pudo abrir la sesión sin cuenta:', err)
+        pedirCuenta()
+        return false
+      }
+    }
+    return true
   }
 
   let showLanguageToast = $state(false) // Mostrar toast de idioma seleccionado
@@ -310,7 +368,7 @@
   async function irAComprar() {
     if (!$user) {
       console.warn('⚠️ Usuario no autenticado')
-      showLoginPrompt = true
+      pedirCuenta()
       return
     }
 
@@ -429,9 +487,9 @@
       return
     }
 
-    // Validar que el usuario esté logueado
+    // Validar que el usuario esté logueado (FaceID no entra en las imágenes gratis sin cuenta)
     if (!$user) {
-      showLoginPrompt = true
+      pedirCuenta()
       return
     }
 
@@ -538,7 +596,7 @@
     } catch (error) {
       console.error('❌ Error generando Face ID:', error)
       toastMessage = $t(`errores.${casoDeError(error)}`)
-      if (casoDeError(error) === 'sesion') showLoginPrompt = true
+      if (casoDeError(error) === 'sesion') pedirCuenta()
       showToast = true
       setTimeout(() => { showToast = false }, 5000)
     } finally {
@@ -558,26 +616,28 @@
       return
     }
     
-    if (!$user) {
-      showLoginPrompt = true
-      return
-    }
-
-    // Checar action_call
-    try {
-      const userDocRef = await getUserDocRefByUid($user.uid)
-      if (userDocRef) {
-        const userDocSnap = await getDoc(userDocRef)
-        if (userDocSnap.exists()) {
-          const actionCall = userDocSnap.data().action_call || false
-          if (actionCall === true) {
-            showActionCallModal = true
-            return
+    // Sin cuenta de Google, la imagen sale de las gratis: no hay documento en Firestore (usos,
+    // créditos, oferta de compra). Con cuenta, antes se revisa si le toca la oferta.
+    const sinCuenta = !$user
+    if (sinCuenta) {
+      if (!(await prepararGratis())) return
+    } else {
+      // Checar action_call
+      try {
+        const userDocRef = await getUserDocRefByUid($user.uid)
+        if (userDocRef) {
+          const userDocSnap = await getDoc(userDocRef)
+          if (userDocSnap.exists()) {
+            const actionCall = userDocSnap.data().action_call || false
+            if (actionCall === true) {
+              showActionCallModal = true
+              return
+            }
           }
         }
+      } catch (err) {
+        console.warn('⚠️ Error verificando action_call:', err)
       }
-    } catch (err) {
-      console.warn('⚠️ Error verificando action_call:', err)
     }
     
     // Cerrar rating y consejos cuando se inicia una nueva generación
@@ -605,12 +665,14 @@
     // La imagen anterior se va: queda solo el prompt, al centro, sobre el remolino.
     generatedImage = null
     showFullImage = false
-    
+    // Fuera del try: el catch también lo usa, para anotar el error en la bitácora.
+    let cleanedPrompt = ''
+
     try {
       console.log('🎨 Generando imagen con prompt:', textContent)
 
       // Limpiar prompt: remover saltos de línea y espacios extra
-      let cleanedPrompt = textContent.replace(/\n/g, ' ').trim()
+      cleanedPrompt = textContent.replace(/\n/g, ' ').trim()
       originalPrompt = cleanedPrompt // Guardar el prompt original antes de modificarlo
 
       // Clasificar el prompt con OpenAI (no bloquea la generación)
@@ -716,6 +778,8 @@
       let lastError = null
       let imageUrl = null
       let seed = null
+      // Sin cuenta, el servidor dice con la imagen cuántas gratis le quedan.
+      let cupoTras = null
 
       while (attempts < maxAttempts && !generationSuccess) {
         attempts += 1
@@ -738,6 +802,7 @@
           console.log('📦 Respuesta del servidor:', result)
           imageUrl = result?.url || null
           seed = result?.seed ?? null
+          cupoTras = result?.gratis ?? null
 
           if (!imageUrl) {
             throw new Error('No se obtuvo URL de imagen del Space')
@@ -784,6 +849,15 @@
         seedInput = explicitSeed.toString()
       }
       progress = 100
+
+      if (sinCuenta) {
+        // Sin cuenta: lo que le queda, la cuota de la cuenta de HF que se usó y la bitácora; nada más.
+        if (cupoTras) gratis = cupoTras
+        await actualizarCuotaDespuesDeGenerar(providerInfo.proveedor, providerInfo.quotaDisponible)
+        const registro = await registrarGeneracionEnAPI(auth.currentUser, originalPrompt, seed, providerInfo.proveedor, lastClassification, lastEstilos, estadoCaravaggio)
+        if (registro.ok && registro.id) lastId = registro.id
+        return
+      }
 
       console.log('📝 Logs archivados en MariaDB...')
 
@@ -850,21 +924,30 @@
       
     } catch (err) {
       console.error('❌ Error generando imagen:', err)
-      // Al usuario, un mensaje que diga qué pasó y qué hacer; el detalle va a la consola y a la bitácora.
       const caso = casoDeError(err)
+      generatedImage = null
+      // Sin cuenta, que se acaben las gratis no es una falla: en vez del error rojo, la invitación a entrar.
+      if (PIDEN_CUENTA.has(caso)) {
+        if (caso === 'gratisAgotado' || caso === 'gratisHoy') {
+          gratis = { ...(gratis ?? { activo: true, porVisitante: 3, usadas: 0 }), quedan: 0, motivo: err.motivo }
+        }
+        pedirCuenta(caso)
+        return
+      }
+      // Al usuario, un mensaje que diga qué pasó y qué hacer; el detalle va a la consola y a la bitácora.
       error = $t(`errores.${caso}`)
       errorReintentable = SE_PUEDE_REINTENTAR.has(caso)
-      if (caso === 'sesion') showLoginPrompt = true
-      generatedImage = null
+      if (caso === 'sesion') pedirCuenta()
       const errLower = typeof err?.message === 'string' ? err.message.toLowerCase() : ''
       const quotaExceeded = err?.motivo === 'cuota_gpu' || errLower.includes('pro gpu quota') || errLower.includes('free gpu quota')
       if (quotaExceeded && selectedProvider && selectedProvider !== 'costo') {
         await marcarProveedorSinCuota(selectedProvider)
       }
       
-      // Guardar log de error en MariaDB
-      if ($user && selectedProvider) {
-        await registrarErrorEnAPI($user, cleanedPrompt, err.message, selectedProvider)
+      // Guardar log de error en la bitácora (también el de quien usa las gratis sin cuenta)
+      const quien = $user ?? (auth.currentUser?.isAnonymous ? auth.currentUser : null)
+      if (quien && selectedProvider) {
+        await registrarErrorEnAPI(quien, cleanedPrompt, err.message, selectedProvider)
       }
     } finally {
       clearInterval(progressInterval)
@@ -913,6 +996,11 @@
     if ($user && !userLanguageSet) {
       detectUserLanguage()
     }
+  });
+  // Sin cuenta de Google: cuántas imágenes gratis le quedan (al cargar la página y al cerrar sesión).
+  $effect(() => {
+    if ($loading || $user) return
+    untrack(consultarGratis)
   });
   // Limpiar imagen y texto cuando cierra sesión
   $effect.pre(() => {
@@ -1424,7 +1512,10 @@
     flex-direction: column;
     align-items: center;
     gap: 1.5rem;
-    min-width: 350px;
+    /* En teléfono cabe en la pantalla (antes, con el relleno, medía 414 px y se salía por los lados). */
+    box-sizing: border-box;
+    min-width: min(350px, calc(100vw - 2rem));
+    max-width: calc(100vw - 2rem);
   }
 
   @keyframes slideIn {
@@ -1538,7 +1629,71 @@
   .create-button:active {
     transform: scale(0.98);
   }
-  
+
+  /* Imágenes gratis sin cuenta: cuántas quedan, pegado al botón de crear; y, cuando ya no quedan,
+     la invitación a entrar en un recuadro azul (es un aviso, no un error). */
+  .gratis-nota {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem 0.8rem;
+    max-width: 600px;
+    margin: -0.6rem auto 0;
+    padding: 0.45rem 0.6rem 0.45rem 0.95rem;
+    /* El mismo vidrio que el prompt, para que se lea igual sobre cualquier parte del fondo. */
+    background-color: var(--vidrio);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+
+  .gratis-nota.agotadas {
+    margin-top: 0;
+    padding: 0.9rem 1rem;
+    background-color: var(--vidrio);
+    background-image: linear-gradient(rgba(74, 144, 226, 0.2), rgba(74, 144, 226, 0.2));
+    border-color: rgba(74, 144, 226, 0.6);
+    color: #dbeafe;
+  }
+
+  .gratis-entrar {
+    background: transparent;
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 6px;
+    padding: 0.3rem 0.85rem;
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .gratis-entrar:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .gratis-entrar.principal {
+    background: #4A90E2;
+    border-color: #4A90E2;
+    font-weight: 600;
+    padding: 0.45rem 1.1rem;
+  }
+
+  .gratis-entrar.principal:hover {
+    background: #357ABD;
+    border-color: #357ABD;
+  }
+
+  .gratis-entrar:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+  }
+
   .error-message {
     margin-top: 1rem;
     padding: 1rem;
@@ -1962,6 +2117,38 @@
     transform: translateY(0);
   }
 
+  /* Sin cuenta: entrar con Google y, debajo, probar las imágenes gratis sin cuenta. */
+  .welcome-acciones {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .welcome-sin-cuenta {
+    background: none;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    color: #0052cc;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+  }
+
+  .welcome-sin-cuenta:hover {
+    background: rgba(0, 82, 204, 0.07);
+  }
+
+  .welcome-sin-cuenta:focus-visible {
+    outline: 2px solid #0052cc;
+    outline-offset: 2px;
+  }
+
   /* Estilos para las pestañas */
   .tabs-container {
     display: flex;
@@ -2294,12 +2481,27 @@
       {/if}
   </div>
   
+  <!-- Sin cuenta: cuántas imágenes gratis le quedan o, si ya no, la invitación a entrar desde antes de escribir. -->
+  {#if !$user && gratis?.activo && !isLoading}
+    {#if gratis.quedan > 0}
+      <div class="gratis-nota">
+        <span>{$t(gratis.usadas > 0 ? 'gratis.quedan' : 'gratis.puedes', { values: { n: gratis.quedan } })}</span>
+        <button type="button" class="gratis-entrar" onclick={entrarDesdeAviso}>{$t('gratis.entrar')}</button>
+      </div>
+    {:else}
+      <div class="gratis-nota agotadas" role="status">
+        <span>{$t(`errores.${casoGratis(gratis.motivo)}`, { values: { n: gratis.porVisitante ?? 3 } })}</span>
+        <button type="button" class="gratis-entrar principal" onclick={entrarDesdeAviso}>🔐 {$t('gratis.entrar')}</button>
+      </div>
+    {/if}
+  {/if}
+
   {#if isLoading && !fondoAnimado}
     <div class="progress-bar">
       <div class="progress-fill" style="width: {progress}%"></div>
     </div>
   {/if}
-  
+
   {#if error}
     <div class="error-message">
       {error}
@@ -2313,7 +2515,7 @@
     <div class="login-prompt-backdrop" onclick={() => showLoginPrompt = false}></div>
     <div class="login-prompt">
       <div class="login-prompt-text">
-        {$t('login.prompt')}
+        {textoLogin ?? $t('login.prompt')}
       </div>
       <LoginButton />
     </div>
@@ -2403,7 +2605,12 @@
             sessionStorage.setItem('welcomeShown', 'true')
           }}>{$t('welcome.startButton')}</button>
         {:else}
-          <button class="welcome-btn" onclick={handleGoogleLoginFromWelcome}>{$t('welcome.googleButton')}</button>
+          <div class="welcome-acciones">
+            <button class="welcome-btn" onclick={handleGoogleLoginFromWelcome}>{$t('welcome.googleButton')}</button>
+            {#if gratis?.activo && gratis.quedan > 0}
+              <button class="welcome-sin-cuenta" onclick={probarSinCuenta}>{$t('gratis.probar', { values: { n: gratis.quedan } })}</button>
+            {/if}
+          </div>
         {/if}
       </div>
     </div>

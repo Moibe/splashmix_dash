@@ -5,6 +5,11 @@
 /** El caso de un error de las rutas /api (ver ApiError en api.js). */
 export function casoDeError(err) {
   const motivo = err?.motivo
+  // Sin cuenta: se acabaron las imágenes gratis, o algo que solo es para quien entró con Google.
+  if (motivo === 'gratis_agotado') return 'gratisAgotado'
+  if (motivo === 'gratis_hoy') return 'gratisHoy'
+  if (motivo === 'gratis_capacidad') return 'gratisCapacidad'
+  if (motivo === 'cuenta') return 'cuenta'
   if (motivo === 'cuota_gpu') return 'capacidad'
   if (motivo === 'red') return 'red'
   if (motivo === 'servidor') return 'actualizando'
@@ -19,3 +24,6 @@ export function casoDeError(err) {
 
 /** Los casos en que volver a intentar tal cual puede funcionar. */
 export const SE_PUEDE_REINTENTAR = new Set(['capacidad', 'generador', 'actualizando', 'demora', 'red', 'limite', 'generico'])
+
+/** Los casos que no son una falla sino que hace falta una cuenta: en vez del error rojo, la invitación a entrar. */
+export const PIDEN_CUENTA = new Set(['gratisAgotado', 'gratisHoy', 'gratisCapacidad', 'cuenta'])

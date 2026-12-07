@@ -92,3 +92,34 @@ export const usoToken = sqliteTable(
 	},
 	(t) => [index('uso_token_proveedor').on(t.proveedor), index('uso_token_created_at').on(t.createdAt)]
 );
+
+// Lo que gasta quien usa la app sin cuenta (sesión anónima de Firebase): una fila por cada imagen
+// gratis y por cada consulta a OpenAI que la acompaña (tarea: generar | clasificar | estilos).
+// `ip` es la conexión (IPv6: su /64) y `dia` la fecha en la Ciudad de México (AAAA-MM-DD), que es
+// cuando se reinician los topes diarios. estado: pendiente (la imagen se está generando) | ok |
+// cuota | error; solo cuentan ok y las pendientes recientes. Ver src/lib/server/gratis.ts.
+export const usoGratis = sqliteTable(
+	'uso_gratis',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		uid: text('uid').notNull(),
+		ip: text('ip').notNull(),
+		tarea: text('tarea').notNull(),
+		estado: text('estado').notNull(),
+		dia: text('dia').notNull(),
+		createdAt: creado()
+	},
+	(t) => [index('uso_gratis_uid').on(t.uid), index('uso_gratis_dia_ip').on(t.dia, t.ip)]
+);
+
+// Ajustes que se cambian desde /admin y que no deben vivir en Firestore, donde la página (y con ella
+// cualquiera con sesión) puede escribir. Uno por clave; el valor va como texto.
+export const ajuste = sqliteTable('ajuste', {
+	clave: text('clave').primaryKey(),
+	valor: text('valor').notNull(),
+	// Correo del administrador que lo guardó por última vez.
+	quien: text('quien'),
+	updatedAt: integer('updated_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});

@@ -1,11 +1,15 @@
 import { json } from '@sveltejs/kit';
+import { db } from '$lib/server/db';
+import { anotarConsulta, ipDe } from '$lib/server/gratis';
 import { detectarEstilos } from '$lib/server/openai';
 import { leerJson, validarPrompt } from '$lib/server/rutas';
-import { exigirSesion } from '$lib/server/sesion';
+import { exigirUsuario } from '$lib/server/sesion';
 
-// { prompt } → { ok, estilos }
-export async function POST({ request }) {
-	await exigirSesion(request);
-	const { prompt } = await leerJson(request);
-	return json(await detectarEstilos(validarPrompt(prompt)));
+// { prompt } → { ok, estilos }. Sin cuenta, cada consulta cuenta contra los topes de gratis.ts.
+export async function POST(event) {
+	const { uid, anonimo } = await exigirUsuario(event.request, { anonimo: true });
+	const { prompt } = await leerJson(event.request);
+	const texto = validarPrompt(prompt);
+	if (anonimo) anotarConsulta(db, uid, ipDe(event), 'estilos');
+	return json(await detectarEstilos(texto));
 }

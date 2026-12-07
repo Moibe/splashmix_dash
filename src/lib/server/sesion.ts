@@ -22,37 +22,77 @@ export async function verificarToken(token: string): Promise<JWTPayload & { sub:
 
 const ventanas = new Map<string, number[]>();
 
-function limitar(uid: string) {
+// Solicitudes por minuto de una misma clave (un uid, o una IP en las rutas que atienden sin sesión).
+export function limitar(clave: string) {
 	const ahora = Date.now();
-	const ventana = (ventanas.get(uid) || []).filter((t) => ahora - t < 60_000);
+	const ventana = (ventanas.get(clave) || []).filter((t) => ahora - t < 60_000);
 	if (ventana.length >= LIMITE_POR_MINUTO()) {
 		error(429, { message: 'Demasiadas solicitudes, espera un momento', motivo: 'limite' });
 	}
 	ventana.push(ahora);
-	ventanas.set(uid, ventana);
+	ventanas.set(clave, ventana);
+}
+
+// Que la memoria no crezca con claves que ya no piden nada.
+setInterval(() => {
+	const ahora = Date.now();
+	for (const [clave, ventana] of ventanas) {
+		if (!ventana.some((t) => ahora - t < 60_000)) ventanas.delete(clave);
+	}
+}, 10 * 60_000).unref();
+
+export type Usuario = {
+	uid: string;
+	email: string | null;
+	emailVerificado: boolean;
+	// Sesión anónima de Firebase: quien usa las imágenes gratis sin haber iniciado sesión con Google.
+	anonimo: boolean;
+};
+
+// El usuario que viene firmado en el token. Una sesión anónima no trae correo: la puede sacar
+// cualquiera sin nada (basta la clave web de Firebase, que es pública).
+function usuarioDe(datos: JWTPayload & { sub: string }): Usuario {
+	const anonimo = (datos.firebase as { sign_in_provider?: unknown } | undefined)?.sign_in_provider === 'anonymous';
+	return {
+		uid: datos.sub,
+		email: !anonimo && typeof datos.email === 'string' ? datos.email : null,
+		emailVerificado: !anonimo && datos.email_verified === true,
+		anonimo
+	};
 }
 
 // Para el inicio de cada ruta /api: exige sesión válida y aplica el límite por usuario.
 // Devuelve el uid y el correo que vienen firmados en el token (no los que diga el cuerpo de la petición).
-export async function exigirUsuario(
-	request: Request
-): Promise<{ uid: string; email: string | null; emailVerificado: boolean }> {
+// Las sesiones anónimas solo entran a las rutas que lo piden con { anonimo: true }; a las demás
+// (FaceID, compra, administración) se les contesta que inicien sesión con Google.
+export async function exigirUsuario(request: Request, { anonimo = false } = {}): Promise<Usuario> {
 	const cabecera = request.headers.get('authorization') || '';
 	if (!cabecera.startsWith('Bearer ')) {
 		error(401, { message: 'Falta el token de sesión', motivo: 'sesion' });
 	}
-	let datos: JWTPayload & { sub: string };
+	let usuario: Usuario;
 	try {
-		datos = await verificarToken(cabecera.slice(7).trim());
+		usuario = usuarioDe(await verificarToken(cabecera.slice(7).trim()));
 	} catch {
 		error(401, { message: 'Sesión inválida o vencida', motivo: 'sesion' });
 	}
-	limitar(datos.sub);
-	return {
-		uid: datos.sub,
-		email: typeof datos.email === 'string' ? datos.email : null,
-		emailVerificado: datos.email_verified === true
-	};
+	if (usuario.anonimo && !anonimo) {
+		error(403, { message: 'Inicia sesión con Google para usar esta función', motivo: 'cuenta' });
+	}
+	limitar(usuario.uid);
+	return usuario;
+}
+
+// Para las rutas que también atienden sin sesión (/api/gratis): el usuario si mandó un token válido,
+// null si no mandó o no sirve. No aplica el límite por minuto: eso lo decide la ruta.
+export async function usuarioOpcional(request: Request): Promise<Usuario | null> {
+	const cabecera = request.headers.get('authorization') || '';
+	if (!cabecera.startsWith('Bearer ')) return null;
+	try {
+		return usuarioDe(await verificarToken(cabecera.slice(7).trim()));
+	} catch {
+		return null;
+	}
 }
 
 // Administrador = su correo, verificado por Google, está en ADMIN_EMAILS del .env del servidor.
@@ -69,6 +109,6 @@ export async function exigirAdmin(request: Request) {
 	return usuario;
 }
 
-export async function exigirSesion(request: Request): Promise<string> {
-	return (await exigirUsuario(request)).uid;
+export async function exigirSesion(request: Request, opciones?: { anonimo?: boolean }): Promise<string> {
+	return (await exigirUsuario(request, opciones)).uid;
 }

@@ -8,7 +8,7 @@ import { exigirSesion } from '$lib/server/sesion';
 
 // { id, calificacion } → guarda las estrellas (1 a 5) en una generación del propio usuario.
 export async function POST({ request }) {
-	const uid = await exigirSesion(request);
+	const uid = await exigirSesion(request, { anonimo: true });
 	const d = await leerJson(request);
 	const id = entero(d.id);
 	const calificacion = entero(d.calificacion);
