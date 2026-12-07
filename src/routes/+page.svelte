@@ -11,9 +11,10 @@
   import { auth } from '$lib/firebase'
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
-  import { generarImagen, postForm, getJSONPublico } from '$lib/api'
+  import { generarImagen, postForm, postJSON, getJSONPublico } from '$lib/api'
+  import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
-  import { onMount, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { revisorCuotas, actualizarCuotaDespuesDeGenerar, marcarProveedorSinCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
   import { detectarEstilos } from '$lib/openaiStyleDetector'
   import { getRandomAdvice } from '$lib/adviceTexts'
@@ -80,6 +81,10 @@
   // Imágenes gratis sin cuenta (src/lib/server/gratis.ts): lo que el servidor dice que le queda a
   // quien no ha entrado con Google, { activo, porVisitante, usadas, quedan, motivo }. null = aún no se sabe.
   let gratis = $state(null)
+  // La verificación anti-robots antes de la primera imagen gratis (src/lib/reto.js): mientras corre,
+  // y el recuadro donde Turnstile pone su casilla si la necesita.
+  let verificando = $state(false)
+  let cajaReto = $state(null)
   let showToast = $state(false)
   let toastMessage = $state($t('toasts.creatingImage'))
   let showToastClassification = $state(false)
@@ -156,6 +161,8 @@
   async function consultarGratis() {
     try {
       gratis = await getJSONPublico('/gratis')
+      // Si le va a tocar la verificación anti-robots, el widget se va cargando desde ahora.
+      if (gratis?.reto) cargarReto().catch(() => {})
     } catch (err) {
       console.warn('⚠️ No se pudo saber cuántas imágenes gratis quedan:', err?.message || err)
     }
@@ -169,10 +176,22 @@
 
   const casoGratis = (motivo) => (motivo === 'gratis_agotado' ? 'gratisAgotado' : 'gratisHoy')
 
+  // La verificación anti-robots: el widget entrega un token (casi siempre sin que la persona haga nada).
+  async function tokenDelReto(siteKey) {
+    verificando = true
+    try {
+      await tick() // que exista el recuadro donde se dibuja
+      return await pedirToken(siteKey, cajaReto, $locale || 'auto')
+    } finally {
+      verificando = false
+    }
+  }
+
   // Antes de generar sin cuenta: si ya no le quedan, la invitación en vez de gastar el intento; si le
-  // quedan y aún no tiene sesión, se le abre una anónima. Quien decide de verdad es el servidor: si
-  // no se pudo preguntar, se intenta igual.
+  // quedan, pasa la verificación anti-robots (si le toca) y, si aún no tiene sesión, se le abre una
+  // anónima. Quien decide de verdad es el servidor: si no se pudo preguntar, se intenta igual.
   async function prepararGratis() {
+    if (verificando) return false
     if (!gratis) await consultarGratis()
     if (gratis && !gratis.activo) {
       pedirCuenta()
@@ -182,6 +201,15 @@
       pedirCuenta(casoGratis(gratis.motivo))
       return false
     }
+    // El token se pide antes de abrir la sesión: quien no pasa no deja una cuenta anónima en Firebase.
+    let token = null
+    if (gratis?.reto) {
+      token = await tokenDelReto(gratis.reto.siteKey)
+      if (!token) {
+        pedirCuenta('reto')
+        return false
+      }
+    }
     if (!auth.currentUser) {
       try {
         await signInAnonymously(auth)
@@ -189,6 +217,19 @@
         console.error('❌ No se pudo abrir la sesión sin cuenta:', err)
         pedirCuenta()
         return false
+      }
+    }
+    if (token) {
+      try {
+        await postJSON('/gratis/reto', { token })
+        gratis = { ...gratis, reto: null }
+      } catch (err) {
+        if (err?.motivo === 'reto') {
+          pedirCuenta('reto')
+          return false
+        }
+        // Otra falla (red, servidor): se sigue, y si de verdad faltaba, lo dirá el servidor al generar.
+        console.warn('⚠️ No se pudo entregar la verificación anti-robots:', err?.message || err)
       }
     }
     return true
@@ -931,6 +972,8 @@
         if (caso === 'gratisAgotado' || caso === 'gratisHoy') {
           gratis = { ...(gratis ?? { activo: true, porVisitante: 3, usadas: 0 }), quedan: 0, motivo: err.motivo }
         }
+        // Faltaba la verificación anti-robots: se vuelve a preguntar, para pasarla en el siguiente intento.
+        if (caso === 'reto') consultarGratis()
         pedirCuenta(caso)
         return
       }
@@ -1659,6 +1702,16 @@
     background-image: linear-gradient(rgba(74, 144, 226, 0.2), rgba(74, 144, 226, 0.2));
     border-color: rgba(74, 144, 226, 0.6);
     color: #dbeafe;
+  }
+
+  .gratis-nota.verificando {
+    flex-direction: column;
+    padding: 0.6rem 0.95rem;
+  }
+
+  /* Vacío mientras Turnstile no necesite mostrar su casilla. */
+  .caja-reto:empty {
+    display: none;
   }
 
   .gratis-entrar {
@@ -2475,14 +2528,20 @@
         <div class="vortice-ancla" bind:this={anclaVortice} role="status" aria-label={$t('buttons.generating')}></div>
         <Vortice ancla={anclaVortice} progreso={progress} />
       {:else}
-        <button class="create-button" disabled={isLoading} onclick={generateImage}>
+        <button class="create-button" disabled={isLoading || verificando} onclick={generateImage}>
           {isLoading ? '⏳ ' + $t('buttons.generating') : $t('buttons.create')}
         </button>
       {/if}
   </div>
   
   <!-- Sin cuenta: cuántas imágenes gratis le quedan o, si ya no, la invitación a entrar desde antes de escribir. -->
-  {#if !$user && gratis?.activo && !isLoading}
+  {#if verificando}
+    <!-- La verificación anti-robots: casi siempre pasa sola; si Cloudflare duda, aquí sale su casilla. -->
+    <div class="gratis-nota verificando" role="status">
+      <span>{$t('gratis.verificando')}</span>
+      <div class="caja-reto" bind:this={cajaReto}></div>
+    </div>
+  {:else if !$user && gratis?.activo && !isLoading}
     {#if gratis.quedan > 0}
       <div class="gratis-nota">
         <span>{$t(gratis.usadas > 0 ? 'gratis.quedan' : 'gratis.puedes', { values: { n: gratis.quedan } })}</span>

@@ -105,12 +105,14 @@
     "gratisAgotado": "{n, plural, one {You've used your free image. Sign in with Google to keep creating.} other {You've used your # free images. Sign in with Google to keep creating.}}",
     "gratisHoy": "Today's free images are used up. Sign in with Google to keep creating.",
     "gratisCapacidad": "We're at full capacity. Sign in to keep creating.",
+    "reto": "We couldn't verify that you're not a robot. Try again or sign in with Google.",
     "cuenta": "Sign in with Google to use this feature."
   },
   "gratis": {
     "puedes": "{n, plural, one {You can create # free image without an account.} other {You can create # free images without an account.}}",
     "quedan": "{n, plural, one {You have # free image left.} other {You have # free images left.}}",
     "probar": "{n, plural, one {Try without an account · # free image} other {Try without an account · # free images}}",
+    "verificando": "Checking that you're not a robot…",
     "entrar": "Connect with Google"
   }
 }

@@ -96,6 +96,20 @@ export const BANDERAS = [
     })
   },
   {
+    grupo: 'gratis',
+    origen: 'servidor',
+    ruta: '/admin/gratis',
+    campo: 'reto',
+    porOmision: true,
+    titulo: 'Verificación anti-robots (Turnstile)',
+    descripcion: 'Antes de su primera imagen gratis, el navegador del visitante pasa la verificación de Cloudflare, casi siempre sin que la persona haga nada; se pasa una sola vez. Quien entra con Google nunca la ve. Si Cloudflare no contesta, se le deja pasar y quedan los topes de arriba.',
+    desdeServidor: (r) => ({
+      valor: r.reto.encendido,
+      fijada: r.reto.fijado,
+      detalle: detalleReto(r.reto)
+    })
+  },
+  {
     grupo: 'oferta',
     documento: 'oferta',
     campo: 'ritmo',
@@ -196,6 +210,20 @@ export const BANDERAS = [
     descripcion: 'Lo mismo, cuando la app corre local (npm run dev).'
   }
 ]
+
+// Cómo va la verificación anti-robots, según lo que contesta /api/admin/gratis.
+function detalleReto(reto) {
+  if (!reto.llaves) {
+    return 'No está funcionando: faltan TURNSTILE_SITE_KEY y TURNSTILE_SECRET_KEY en el .env del servidor. Mientras falten, nadie pasa por la verificación.'
+  }
+  if (!reto.encendido) return 'Apagada: los visitantes sin cuenta crean sin pasar por la verificación.'
+  const { pasaron, sinRespuesta } = reto.hoy
+  let texto = `Hoy la ${pasaron === 1 ? 'pasó 1 visitante' : `pasaron ${pasaron} visitantes`}`
+  if (sinRespuesta > 0) {
+    texto += ` y a ${sinRespuesta} se ${sinRespuesta === 1 ? 'le' : 'les'} dejó pasar porque Cloudflare no contestó`
+  }
+  return reto.problema ? `${texto}. Último tropiezo: ${reto.problema}.` : `${texto}.`
+}
 
 /**
  * Si `n` sirve como valor de una bandera numérica: entero salvo que acepte decimales, y mayor que cero

@@ -10,6 +10,8 @@ export function casoDeError(err) {
   if (motivo === 'gratis_hoy') return 'gratisHoy'
   if (motivo === 'gratis_capacidad') return 'gratisCapacidad'
   if (motivo === 'cuenta') return 'cuenta'
+  // Sin cuenta, no pasó (o le falta) la verificación anti-robots.
+  if (motivo === 'reto') return 'reto'
   if (motivo === 'cuota_gpu') return 'capacidad'
   if (motivo === 'red') return 'red'
   if (motivo === 'servidor') return 'actualizando'
@@ -26,4 +28,4 @@ export function casoDeError(err) {
 export const SE_PUEDE_REINTENTAR = new Set(['capacidad', 'generador', 'actualizando', 'demora', 'red', 'limite', 'generico'])
 
 /** Los casos que no son una falla sino que hace falta una cuenta: en vez del error rojo, la invitación a entrar. */
-export const PIDEN_CUENTA = new Set(['gratisAgotado', 'gratisHoy', 'gratisCapacidad', 'cuenta'])
+export const PIDEN_CUENTA = new Set(['gratisAgotado', 'gratisHoy', 'gratisCapacidad', 'cuenta', 'reto'])

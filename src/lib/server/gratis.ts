@@ -34,6 +34,7 @@ const REGISTROS_DE_SOBRA = 7;
 const PENDIENTE_VIGENTE_S = 5 * 60;
 const CLAVE_TOPE = 'gratis.tope_diario';
 const CLAVE_POR_VISITANTE = 'gratis.por_visitante';
+const CLAVE_RETO = 'gratis.reto';
 
 export type MotivoGratis = 'gratis_agotado' | 'gratis_hoy' | 'gratis_capacidad';
 
@@ -131,25 +132,45 @@ export function fijarPorVisitante(db: Base, porVisitante: number, quien: string 
 	fijarAjuste(db, CLAVE_POR_VISITANTE, porVisitante, quien);
 }
 
-const AJUSTES = [
-	{ campo: 'por_visitante', nombre: 'Las imágenes por visitante', maximo: POR_VISITANTE_MAXIMO, fijar: fijarPorVisitante },
-	{ campo: 'tope_diario', nombre: 'El tope diario', maximo: TOPE_DIARIO_MAXIMO, fijar: fijarTope }
+/** Si la verificación anti-robots está encendida (lo está mientras nadie la apague) y si alguien ya la fijó. */
+export function leerReto(db: Base): { encendido: boolean; fijado: boolean } {
+	const n = leerAjuste(db, CLAVE_RETO, 1);
+	return n === null ? { encendido: true, fijado: false } : { encendido: n === 1, fijado: true };
+}
+
+export function fijarReto(db: Base, encendido: boolean, quien: string | null) {
+	fijarAjuste(db, CLAVE_RETO, encendido ? 1 : 0, quien);
+}
+
+const entero = (maximo: number) => (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= maximo;
+
+const AJUSTES: { campo: string; sirve: (v: unknown) => boolean; regla: string; fijar: (db: Base, v: never, quien: string | null) => void }[] = [
+	{
+		campo: 'por_visitante',
+		sirve: entero(POR_VISITANTE_MAXIMO),
+		regla: `Las imágenes por visitante deben ser un número entero de 0 a ${POR_VISITANTE_MAXIMO}`,
+		fijar: fijarPorVisitante
+	},
+	{
+		campo: 'tope_diario',
+		sirve: entero(TOPE_DIARIO_MAXIMO),
+		regla: `El tope diario debe ser un número entero de 0 a ${TOPE_DIARIO_MAXIMO}`,
+		fijar: fijarTope
+	},
+	{ campo: 'reto', sirve: (v) => typeof v === 'boolean', regla: 'La verificación anti-robots debe ser true o false', fijar: fijarReto }
 ];
 
 /**
- * Lo que manda /admin → «Banderas», { por_visitante?, tope_diario? }: revisa todo antes de guardar
+ * Lo que manda /admin → «Banderas», { por_visitante?, tope_diario?, reto? }: revisa todo antes de guardar
  * nada y responde 400 si algo no sirve. Devuelve lo que fijó, para la bitácora del servidor.
  */
 export function fijarAjustesGratis(db: Base, datos: Record<string, unknown>, quien: string | null): string[] {
 	const cambios = AJUSTES.filter((a) => datos[a.campo] !== undefined);
-	if (cambios.length === 0) error(400, { message: 'Falta por_visitante o tope_diario', motivo: 'formato' });
+	if (cambios.length === 0) error(400, { message: 'Falta por_visitante, tope_diario o reto', motivo: 'formato' });
 	for (const a of cambios) {
-		const v = datos[a.campo];
-		if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > a.maximo) {
-			error(400, { message: `${a.nombre} debe ser un número entero de 0 a ${a.maximo}`, motivo: 'formato' });
-		}
+		if (!a.sirve(datos[a.campo])) error(400, { message: a.regla, motivo: 'formato' });
 	}
-	for (const a of cambios) a.fijar(db, datos[a.campo] as number, quien);
+	for (const a of cambios) a.fijar(db, datos[a.campo] as never, quien);
 	return cambios.map((a) => `${a.campo} = ${datos[a.campo]}`);
 }
 
@@ -264,5 +285,27 @@ export function hoyGratis(db: Base, fecha = new Date()) {
 		conexiones: fila?.conexiones ?? 0,
 		visitantes: fila?.visitantes ?? 0,
 		...leerTope(db)
+	};
+}
+
+// La verificación anti-robots (Turnstile, ver reto.ts). Quien la pasa queda anotado aquí mismo, con la
+// tarea 'reto', que no cuenta como imagen ni como consulta: se pasa una sola vez por visitante.
+const esReto = eq(usoGratis.tarea, 'reto');
+
+export function pasoReto(db: Base, uid: string): boolean {
+	return contar(db, esReto, eq(usoGratis.uid, uid)) > 0;
+}
+
+/** Anota que un visitante pasó: 'ok', o 'sin-respuesta' si Cloudflare no contestó y se le dejó pasar. */
+export function anotarReto(db: Base, uid: string, ip: string, estado: 'ok' | 'sin-respuesta', fecha = new Date()) {
+	db.insert(usoGratis).values({ uid, ip, tarea: 'reto', estado, dia: diaEnMexico(fecha), createdAt: fecha }).run();
+}
+
+/** Para /admin: cuántos visitantes pasaron hoy la verificación y a cuántos se les dejó pasar sin ella. */
+export function retosDeHoy(db: Base, fecha = new Date()): { pasaron: number; sinRespuesta: number } {
+	const dia = eq(usoGratis.dia, diaEnMexico(fecha));
+	return {
+		pasaron: contar(db, esReto, dia, eq(usoGratis.estado, 'ok')),
+		sinRespuesta: contar(db, esReto, dia, eq(usoGratis.estado, 'sin-respuesta'))
 	};
 }

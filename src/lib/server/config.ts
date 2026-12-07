@@ -8,6 +8,12 @@ export const FIREBASE_PROJECT_ID = () => env.FIREBASE_PROJECT_ID || 'splashmix-a
 export const OPENAI_API_KEY = () => (env.OPENAI_API_KEY || '').trim();
 export const OPENAI_MODEL = () => env.OPENAI_MODEL || 'gpt-4.1';
 
+// Turnstile, la verificación anti-robots de Cloudflare para las imágenes gratis sin cuenta (reto.ts).
+// La llave del sitio es pública (el servidor se la da a la página); la secreta solo vive aquí.
+// Sin las dos, la verificación queda apagada.
+export const TURNSTILE_SITE_KEY = () => (env.TURNSTILE_SITE_KEY || '').trim();
+export const TURNSTILE_SECRET_KEY = () => (env.TURNSTILE_SECRET_KEY || '').trim();
+
 // Spaces de imagen que usa la app.
 export const FLUX_SPACE = () => env.FLUX_SPACE || 'https://black-forest-labs-flux-2-dev.hf.space';
 export const FACEID_SPACE = () => env.FACEID_SPACE || 'moibe/instantid2';

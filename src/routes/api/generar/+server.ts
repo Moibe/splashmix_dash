@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { apartarImagen, cerrarImagen, cupoDe, ipDe, rechazarGratis } from '$lib/server/gratis';
 import { CuotaAgotada, generar } from '$lib/server/imagenes';
+import { exigirReto } from '$lib/server/reto';
 import { errorDeSpace, leerJson, tokenDe, validarPrompt } from '$lib/server/rutas';
 import { exigirUsuario } from '$lib/server/sesion';
 import { registrarUso } from '$lib/server/uso';
@@ -10,7 +11,7 @@ import { registrarUso } from '$lib/server/uso';
 // Si el proveedor se quedó sin cuota responde 429 con motivo 'cuota_gpu'.
 // Sin cuenta (sesión anónima) la imagen sale de las gratis (ver gratis.ts): se aparta antes de llamar
 // al Space, nunca usa la cuenta "costo" (es crédito pagado) y la respuesta trae además { gratis }, lo
-// que le queda.
+// que le queda. Si está activa la verificación anti-robots (reto.ts), antes tuvo que pasarla.
 export async function POST(event) {
 	const { uid, anonimo } = await exigirUsuario(event.request, { anonimo: true });
 	const datos = await leerJson(event.request);
@@ -19,6 +20,7 @@ export async function POST(event) {
 	const token = tokenDe(datos.proveedor);
 	const seed = Number.isInteger(datos.seed) && (datos.seed as number) >= 0 ? (datos.seed as number) : 0;
 	const aleatoria = datos.randomize_seed !== false;
+	if (anonimo) exigirReto(db, uid);
 	const ip = anonimo ? ipDe(event) : '';
 	const apartada = anonimo ? apartarImagen(db, uid, ip) : null;
 
