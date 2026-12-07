@@ -43,4 +43,4 @@ SQLite + Drizzle ([src/lib/server/db/schema.ts](src/lib/server/db/schema.ts)), a
 
 ## Deploy
 
-Push a `main` → GitHub Actions entra al droplet, aplica migraciones, construye y reinicia pm2 (`splashmix-dash`). El deploy se niega a arrancar si encuentra algo con forma de clave en el JS del navegador. nginx (repo `nx-routes`) manda el dominio a `127.0.0.1:5100`.
+Push a `main` → GitHub Actions entra al droplet, aplica migraciones, construye y reinicia pm2 (`splashmix-dash`). El deploy se niega a arrancar si encuentra algo con forma de clave en el JS del navegador. Corre uno a la vez: si llega otro mientras tanto, espera a que termine el que va. nginx (repo `nx-routes`) manda el dominio a `127.0.0.1:5100`.

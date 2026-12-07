@@ -6,6 +6,14 @@ on:
             - main
     workflow_dispatch: # permite correrlo a mano desde la pestaña Actions
 
+# Un deploy a la vez: dos corridas juntas harían npm ci y build al mismo tiempo en la misma carpeta
+# del droplet. La que llega espera a que termine la que va corriendo, que nunca se corta a medias.
+# Si se juntan varias en espera solo queda la última, y no se pierde nada: cada corrida publica lo
+# último de main, no su propio commit.
+concurrency:
+    group: deploy-splashmix-dash
+    cancel-in-progress: false
+
 jobs:
     deploy:
         name: pull · build · pm2
