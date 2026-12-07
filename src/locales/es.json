@@ -102,7 +102,7 @@
     "imagenGrande": "Una de las fotos es demasiado grande. El máximo es 10 MB.",
     "generico": "Algo salió mal al crear tu imagen. Intenta de nuevo.",
     "reintentar": "Reintentar",
-    "gratisAgotado": "Ya usaste tus {n} imágenes gratis. Inicia sesión con Google para seguir creando.",
+    "gratisAgotado": "{n, plural, one {Ya usaste tu imagen gratis. Inicia sesión con Google para seguir creando.} other {Ya usaste tus # imágenes gratis. Inicia sesión con Google para seguir creando.}}",
     "gratisHoy": "Por hoy se terminaron las imágenes gratis. Inicia sesión con Google para seguir creando.",
     "gratisCapacidad": "Estamos al máximo de capacidad. Inicia sesión para seguir creando.",
     "cuenta": "Inicia sesión con Google para usar esta función."

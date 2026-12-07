@@ -8,7 +8,7 @@
 
   let {
     leer, // async () => las banderas, cada una con { valor, fijada, errorLectura? }
-    guardar, // async (bandera, valor)
+    guardar, // async (bandera, valor); las del servidor devuelven cómo quedó su ruta
     ocupado = $bindable(false) // true mientras lee o guarda, para no recargarlo a medias
   } = $props()
 
@@ -81,8 +81,15 @@
     bandera.valor = valor
     estados[k] = { tipo: 'guardando' }
     try {
-      await guardar(bandera, valor)
+      const respuesta = await guardar(bandera, valor)
       bandera.fijada = true
+      // Las del servidor contestan cómo quedó todo lo de su ruta: se refrescan los detalles de esa
+      // ruta («Hoy van…», lo de la conexión), que dependen de lo que se acaba de guardar.
+      if (bandera.origen === 'servidor' && respuesta) {
+        for (const otra of banderas) {
+          if (otra.origen === 'servidor' && otra.ruta === bandera.ruta) otra.detalle = otra.desdeServidor(respuesta).detalle
+        }
+      }
       estados[k] = { tipo: 'guardado' }
       setTimeout(() => {
         if (estados[k]?.tipo === 'guardado') delete estados[k]

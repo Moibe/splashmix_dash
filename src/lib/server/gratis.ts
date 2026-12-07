@@ -1,8 +1,9 @@
 // Imágenes gratis para quien usa la app sin cuenta (sesión anónima de Firebase). Tres topes, que se
 // revisan aquí antes de gastar GPU:
-// - por visitante: GRATIS_POR_VISITANTE imágenes de por vida (las de su uid anónimo);
+// - por visitante: las de por vida de su uid anónimo, que fija un administrador en /admin → «Banderas»;
 // - por conexión: GRATIS_POR_IP_AL_DIA al día, para que borrar la sesión y volver no regale más;
-// - para todos juntos: el tope diario que fija un administrador en /admin → «Banderas» (0 = apagado).
+// - para todos juntos: el tope diario, que también se fija en «Banderas».
+// Cualquiera de los dos ajustes en 0 apaga las imágenes gratis.
 // Los días van de medianoche a medianoche en la Ciudad de México.
 // Las consultas a OpenAI (clasificar y estilos) de quien no tiene cuenta también tienen tope: cuestan,
 // y una sesión anónima la puede sacar cualquiera sin nada.
@@ -15,26 +16,30 @@ import { ajuste, creacion, usoGratis } from './db/schema';
 
 type Base = BetterSQLite3Database<typeof schema>;
 
-export const GRATIS_POR_VISITANTE = 3;
+export const POR_VISITANTE_POR_OMISION = 3;
+export const POR_VISITANTE_MAXIMO = 100;
 export const GRATIS_POR_IP_AL_DIA = 3;
 export const TOPE_DIARIO_POR_OMISION = 100;
 export const TOPE_DIARIO_MAXIMO = 10_000;
 // Consultas a OpenAI de quien no tiene cuenta: por visitante (de por vida), por conexión al día y, para
-// todos juntos, tantas veces el tope diario de imágenes. Cada imagen hace dos (clasificar y estilos).
-const CONSULTAS_POR_VISITANTE = 12;
+// todos juntos, tantas veces el tope diario de imágenes. Cada imagen hace dos (clasificar y estilos);
+// las de un visitante crecen con sus imágenes, con margen para reintentos.
+const CONSULTAS_POR_IMAGEN_PROPIA = 4;
 const CONSULTAS_POR_IP_AL_DIA = 30;
 const CONSULTAS_POR_IMAGEN_DEL_TOPE = 10;
-// Filas que puede anotar un visitante en la bitácora de generaciones: sus imágenes y algunos errores.
-const REGISTROS_POR_VISITANTE = 10;
+// Filas que puede anotar un visitante en la bitácora de generaciones: una por imagen y, de sobra,
+// algunos errores.
+const REGISTROS_DE_SOBRA = 7;
 // Una imagen en curso aparta su lugar; si el proceso se cae a media generación, el lugar se libera solo.
 const PENDIENTE_VIGENTE_S = 5 * 60;
 const CLAVE_TOPE = 'gratis.tope_diario';
+const CLAVE_POR_VISITANTE = 'gratis.por_visitante';
 
 export type MotivoGratis = 'gratis_agotado' | 'gratis_hoy' | 'gratis_capacidad';
 
 // Lo que dice el servidor; la página muestra su propio texto según el motivo.
 const MENSAJES: Record<MotivoGratis, string> = {
-	gratis_agotado: `Ya usaste tus ${GRATIS_POR_VISITANTE} imágenes gratis. Inicia sesión con Google para seguir creando.`,
+	gratis_agotado: 'Ya usaste tus imágenes gratis. Inicia sesión con Google para seguir creando.',
 	gratis_hoy: 'Por hoy se terminaron las imágenes gratis. Inicia sesión con Google para seguir creando.',
 	gratis_capacidad: 'Estamos al máximo de capacidad. Inicia sesión para seguir creando.'
 };
@@ -91,20 +96,61 @@ export function ipDe(event: { request: Request; getClientAddress: () => string }
 	return claveIp(ip);
 }
 
+// Un ajuste que fijó un administrador (tabla `ajuste`), o null si nadie lo ha fijado o no sirve.
+function leerAjuste(db: Base, clave: string, maximo: number): number | null {
+	const fila = db.select({ valor: ajuste.valor }).from(ajuste).where(eq(ajuste.clave, clave)).get();
+	const n = Number(fila?.valor);
+	return fila && Number.isInteger(n) && n >= 0 ? Math.min(n, maximo) : null;
+}
+
+function fijarAjuste(db: Base, clave: string, valor: number, quien: string | null) {
+	const valores = { valor: String(valor), quien, updatedAt: new Date() };
+	db.insert(ajuste)
+		.values({ clave, ...valores })
+		.onConflictDoUpdate({ target: ajuste.clave, set: valores })
+		.run();
+}
+
 /** El tope diario para todos juntos y si un administrador ya lo fijó (si no, vale el de omisión). */
 export function leerTope(db: Base): { tope: number; fijado: boolean } {
-	const fila = db.select({ valor: ajuste.valor }).from(ajuste).where(eq(ajuste.clave, CLAVE_TOPE)).get();
-	const n = Number(fila?.valor);
-	if (fila && Number.isInteger(n) && n >= 0) return { tope: Math.min(n, TOPE_DIARIO_MAXIMO), fijado: true };
-	return { tope: TOPE_DIARIO_POR_OMISION, fijado: false };
+	const n = leerAjuste(db, CLAVE_TOPE, TOPE_DIARIO_MAXIMO);
+	return n === null ? { tope: TOPE_DIARIO_POR_OMISION, fijado: false } : { tope: n, fijado: true };
+}
+
+/** Las imágenes gratis de cada visitante, de por vida, y si un administrador ya las fijó. */
+export function leerPorVisitante(db: Base): { porVisitante: number; fijado: boolean } {
+	const n = leerAjuste(db, CLAVE_POR_VISITANTE, POR_VISITANTE_MAXIMO);
+	return n === null ? { porVisitante: POR_VISITANTE_POR_OMISION, fijado: false } : { porVisitante: n, fijado: true };
 }
 
 export function fijarTope(db: Base, tope: number, quien: string | null) {
-	const valores = { valor: String(tope), quien, updatedAt: new Date() };
-	db.insert(ajuste)
-		.values({ clave: CLAVE_TOPE, ...valores })
-		.onConflictDoUpdate({ target: ajuste.clave, set: valores })
-		.run();
+	fijarAjuste(db, CLAVE_TOPE, tope, quien);
+}
+
+export function fijarPorVisitante(db: Base, porVisitante: number, quien: string | null) {
+	fijarAjuste(db, CLAVE_POR_VISITANTE, porVisitante, quien);
+}
+
+const AJUSTES = [
+	{ campo: 'por_visitante', nombre: 'Las imágenes por visitante', maximo: POR_VISITANTE_MAXIMO, fijar: fijarPorVisitante },
+	{ campo: 'tope_diario', nombre: 'El tope diario', maximo: TOPE_DIARIO_MAXIMO, fijar: fijarTope }
+];
+
+/**
+ * Lo que manda /admin → «Banderas», { por_visitante?, tope_diario? }: revisa todo antes de guardar
+ * nada y responde 400 si algo no sirve. Devuelve lo que fijó, para la bitácora del servidor.
+ */
+export function fijarAjustesGratis(db: Base, datos: Record<string, unknown>, quien: string | null): string[] {
+	const cambios = AJUSTES.filter((a) => datos[a.campo] !== undefined);
+	if (cambios.length === 0) error(400, { message: 'Falta por_visitante o tope_diario', motivo: 'formato' });
+	for (const a of cambios) {
+		const v = datos[a.campo];
+		if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > a.maximo) {
+			error(400, { message: `${a.nombre} debe ser un número entero de 0 a ${a.maximo}`, motivo: 'formato' });
+		}
+	}
+	for (const a of cambios) a.fijar(db, datos[a.campo] as number, quien);
+	return cambios.map((a) => `${a.campo} = ${datos[a.campo]}`);
 }
 
 // Lo que cuenta contra los topes: lo que salió bien y lo que se está generando ahora mismo.
@@ -123,7 +169,7 @@ const esImagen = eq(usoGratis.tarea, 'generar');
 const esConsulta = inArray(usoGratis.tarea, ['clasificar', 'estilos']);
 
 export type Cupo = {
-	activo: boolean; // false = el tope diario está en 0: sin cuenta no se genera nada
+	activo: boolean; // false = el tope diario o las imágenes por visitante están en 0: sin cuenta no se genera nada
 	porVisitante: number;
 	usadas: number; // las que ya usó este visitante (0 si todavía no tiene sesión)
 	quedan: number; // las que puede crear ahora mismo
@@ -133,19 +179,24 @@ export type Cupo = {
 /** Cuántas imágenes gratis le quedan a un visitante (uid anónimo, o null si aún no tiene sesión). */
 export function cupoDe(db: Base, uid: string | null, ip: string, fecha = new Date()): Cupo {
 	const { tope } = leerTope(db);
+	const { porVisitante } = leerPorVisitante(db);
+	const activo = tope > 0 && porVisitante > 0;
 	const dia = eq(usoGratis.dia, diaEnMexico(fecha));
 	const usadas = uid ? contar(db, esImagen, eq(usoGratis.uid, uid), vigente(fecha)) : 0;
 	const deLaIp = contar(db, esImagen, dia, eq(usoGratis.ip, ip), vigente(fecha));
 	const deTodos = contar(db, esImagen, dia, vigente(fecha));
-	const propias = Math.max(0, GRATIS_POR_VISITANTE - usadas);
+	// Cuentan las que ya creó: si un administrador sube el número, quien ya había usado las suyas
+	// vuelve a tener; si lo baja, no queda debiendo.
+	const propias = Math.max(0, porVisitante - usadas);
 	const hoy = Math.max(0, Math.min(GRATIS_POR_IP_AL_DIA - deLaIp, tope - deTodos));
-	const quedan = Math.min(propias, hoy);
+	const quedan = activo ? Math.min(propias, hoy) : 0;
 	return {
-		activo: tope > 0,
-		porVisitante: GRATIS_POR_VISITANTE,
+		activo,
+		porVisitante,
 		usadas,
 		quedan,
-		motivo: quedan > 0 ? null : propias === 0 ? 'gratis_agotado' : 'gratis_hoy'
+		// Apagadas, se dice que por hoy no hay (la página, de todos modos, pide entrar con su texto de siempre).
+		motivo: quedan > 0 ? null : activo && propias === 0 ? 'gratis_agotado' : 'gratis_hoy'
 	};
 }
 
@@ -177,10 +228,12 @@ export function cerrarImagen(db: Base, id: number, estado: 'ok' | 'cuota' | 'err
 /** Anota una consulta a OpenAI de un visitante sin cuenta, o responde 429 si ya pasó algún tope. */
 export function anotarConsulta(db: Base, uid: string, ip: string, tarea: 'clasificar' | 'estilos', fecha = new Date()) {
 	const { tope } = leerTope(db);
+	const { porVisitante } = leerPorVisitante(db);
 	const dia = diaEnMexico(fecha);
 	if (
 		tope === 0 ||
-		contar(db, esConsulta, eq(usoGratis.uid, uid)) >= CONSULTAS_POR_VISITANTE ||
+		porVisitante === 0 ||
+		contar(db, esConsulta, eq(usoGratis.uid, uid)) >= porVisitante * CONSULTAS_POR_IMAGEN_PROPIA ||
 		contar(db, esConsulta, eq(usoGratis.dia, dia), eq(usoGratis.ip, ip)) >= CONSULTAS_POR_IP_AL_DIA ||
 		contar(db, esConsulta, eq(usoGratis.dia, dia)) >= tope * CONSULTAS_POR_IMAGEN_DEL_TOPE
 	) {
@@ -192,7 +245,7 @@ export function anotarConsulta(db: Base, uid: string, ip: string, tarea: 'clasif
 /** Para /api/registrar: un visitante sin cuenta solo anota unas cuantas filas en la bitácora. */
 export function limitarRegistros(db: Base, uid: string) {
 	const n = db.select({ n: count() }).from(creacion).where(eq(creacion.uid, uid)).get()?.n ?? 0;
-	if (n >= REGISTROS_POR_VISITANTE) {
+	if (n >= leerPorVisitante(db).porVisitante + REGISTROS_DE_SOBRA) {
 		error(429, { message: 'Este visitante ya no puede anotar más en la bitácora', motivo: 'limite' });
 	}
 }

@@ -20,7 +20,7 @@ export const GRUPOS = [
   {
     id: 'gratis',
     titulo: 'Imágenes gratis sin cuenta',
-    nota: 'Quien llega sin iniciar sesión puede crear algunas imágenes antes de tener que entrar con Google. Además de las suyas y las de su conexión, hay un tope para todos juntos: al llegar a él, nadie más sin cuenta genera hasta la medianoche (hora de la Ciudad de México) y la página le invita a entrar. Este vive en el servidor y no en Firestore, para que solo lo cambie un administrador. El cambio aplica desde la siguiente imagen.'
+    nota: 'Quien llega sin iniciar sesión puede crear algunas imágenes antes de tener que entrar con Google: las suyas, que no se renuevan, sin pasar de las que le tocan al día a su conexión. Además hay un tope para todos juntos: al llegar a él, nadie más sin cuenta genera hasta la medianoche (hora de la Ciudad de México). Cuando no le quedan, la página le invita a entrar. Estos ajustes viven en el servidor y no en Firestore, para que solo los cambie un administrador. El cambio aplica desde la siguiente imagen.'
   },
   {
     id: 'oferta',
@@ -62,6 +62,26 @@ export const BANDERAS = [
     grupo: 'gratis',
     origen: 'servidor',
     ruta: '/admin/gratis',
+    campo: 'por_visitante',
+    tipo: 'numero',
+    minimo: 0,
+    maximo: 100,
+    porOmision: 3,
+    titulo: 'Por visitante, de por vida',
+    descripcion: 'Cuántas imágenes gratis puede crear cada visitante sin cuenta, en total: no se renuevan. Cuentan las que ya creó, así que al subirlo, quien ya había usado las suyas vuelve a tener. En 0 no hay imágenes gratis: para crear, la página pide entrar con Google.',
+    // Lo que contesta /api/admin/gratis (al leer y al guardar), como lo usa el panel.
+    desdeServidor: (r) => ({
+      valor: r.porVisitante,
+      fijada: r.porVisitanteFijado,
+      detalle:
+        `Además, cada conexión crea como mucho ${r.porIpAlDia} al día` +
+        (r.porVisitante > r.porIpAlDia ? `: con ${r.porVisitante}, el visitante usa las demás otro día.` : '.')
+    })
+  },
+  {
+    grupo: 'gratis',
+    origen: 'servidor',
+    ruta: '/admin/gratis',
     campo: 'tope_diario',
     tipo: 'numero',
     minimo: 0,
@@ -69,11 +89,10 @@ export const BANDERAS = [
     porOmision: 100,
     titulo: 'Tope diario, para todos juntos',
     descripcion: 'Cuántas imágenes gratis se pueden crear al día entre todos los que no tienen cuenta. En 0 no hay imágenes gratis: para crear, la página pide entrar con Google.',
-    // Lo que contesta GET /api/admin/gratis, como lo usa el panel.
     desdeServidor: (r) => ({
       valor: r.hoy.tope,
       fijada: r.hoy.fijado,
-      detalle: `Hoy van ${r.hoy.imagenes} de ${r.hoy.tope} imágenes gratis, de ${r.hoy.conexiones} ${r.hoy.conexiones === 1 ? 'conexión' : 'conexiones distintas'}. Cada visitante tiene ${r.porVisitante} de por vida y cada conexión ${r.porIpAlDia} al día.`
+      detalle: `Hoy van ${r.hoy.imagenes} de ${r.hoy.tope} imágenes gratis, de ${r.hoy.conexiones} ${r.hoy.conexiones === 1 ? 'conexión' : 'conexiones distintas'}.`
     })
   },
   {
@@ -263,12 +282,11 @@ export async function leerBanderas() {
 
 /**
  * Guarda una bandera: en Firestore solo su campo (el resto del documento no se toca), o en el servidor
- * por su ruta. Lanza si no se acepta.
+ * por su ruta. Lanza si no se acepta. Las del servidor devuelven cómo quedó todo lo de su ruta.
  */
 export async function guardarBandera(bandera, valor) {
   if (bandera.origen === 'servidor') {
-    await conLimite(postJSON(bandera.ruta, { [bandera.campo]: valor }))
-    return
+    return await conLimite(postJSON(bandera.ruta, { [bandera.campo]: valor }))
   }
   await conLimite(setDoc(doc(db, COLECCION, bandera.documento), { [bandera.campo]: valor }, { merge: true }))
 }
