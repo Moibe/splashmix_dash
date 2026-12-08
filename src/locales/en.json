@@ -34,7 +34,9 @@
     "tip7": "Combine techniques and styles: \"a portrait in Caravaggio style with surrealist elements\" or \"a digital art landscape with neon lighting\" creates unique and interesting compositions."
   },
   "login": {
-    "prompt": "Connect with Google to use the app for free"
+    "prompt": "Connect with Google to use the app for free",
+    "short": "Sign in",
+    "logout": "Sign out"
   },
   "seed": {
     "label": "Seed (Advanced):",

@@ -1,0 +1,120 @@
+{
+  "common": {
+    "language": "Deutsch"
+  },
+  "buttons": {
+    "create": "🖼️ Bild erstellen",
+    "generating": "⏳ Wird erstellt...",
+    "download": "Bild herunterladen",
+    "viewFullSize": "In voller Größe ansehen",
+    "close": "Schließen"
+  },
+  "placeholders": {
+    "prompt": "Schreib hier, was du erstellen möchtest, zum Beispiel: Ein Astronaut, der im Weltraum schwebt."
+  },
+  "messages": {
+    "writeFirst": "Bitte schreib zuerst etwas",
+    "analyzing": "🔎 Prompt wird analysiert...",
+    "classifierUnavailable": "⚠️ Klassifikator nicht verfügbar, Bild wird erstellt",
+    "errorGenerating": "Fehler beim Erstellen des Bildes: ",
+    "tryAgain": "Versuch es noch einmal",
+    "imageAppears": "Das Bild erscheint hier"
+  },
+  "rating": {
+    "title": "Wie hat dir das Bild gefallen?",
+    "stars": "{count} Sterne"
+  },
+  "advice": {
+    "tip1": "Du kannst deine Bilder verbessern, indem du deinem Text einen Stil hinzufügst, zum Beispiel „ein Bild im Anime-Stil“ oder „ein Gemälde im impressionistischen Stil“.",
+    "tip2": "Details zählen: Beschreibe möglichst genau und nenne Farben, Texturen, Beleuchtung und Komposition, um bessere Ergebnisse zu erhalten.",
+    "tip3": "Nutze visuelle Referenzen in deiner Beschreibung: Nenne bekannte Künstler, Filme oder Gemälde, um das Ergebnis in einen bestimmten Stil zu lenken.",
+    "tip4": "Experimentiere mit verschiedenen Schlüsselwörtern: Begriffe wie „filmisch“, „hyperrealistisch“, „Aquarell“ oder „Digital Art“ können das Ergebnis komplett verändern.",
+    "tip5": "Beschreibe die Atmosphäre und Stimmung, die du dir wünschst: Wörter wie „dramatisch“, „ruhig“, „nostalgisch“ oder „lebendig“ helfen, das richtige Gefühl einzufangen.",
+    "tip6": "Probiere Varianten deines Prompts aus: Kleine Änderungen der Wortreihenfolge oder Synonyme können überraschend andere Ergebnisse liefern.",
+    "tip7": "Kombiniere Techniken und Stile: „ein Porträt im Stil von Caravaggio mit surrealistischen Elementen“ oder „eine Digital-Art-Landschaft mit Neonlicht“ ergibt einzigartige Kompositionen."
+  },
+  "login": {
+    "prompt": "Melde dich mit Google an, um die App kostenlos zu nutzen",
+    "short": "Anmelden",
+    "logout": "Abmelden"
+  },
+  "seed": {
+    "label": "Seed (Erweitert):",
+    "random": "Zufällig"
+  },
+  "toasts": {
+    "creatingImage": "✨ Hallo, dein Bild wird erstellt",
+    "paymentError": "❌ Fehler beim Starten des Kaufs",
+    "invalidImage": "⚠️ Bitte wähle ein gültiges Bild aus",
+    "faceImageRequired": "⚠️ Bitte lade das Gesichtsbild hoch",
+    "poseImageRequired": "⚠️ Bitte lade das Posenbild hoch",
+    "promptRequired": "⚠️ Bitte schreib einen Prompt",
+    "faceIdGenerated": "✅ Bild mit Face ID erstellt",
+    "generationError": "❌ Fehler beim Erstellen des Bildes: ",
+    "explicitCounterHigh": "⚠️ Explicit Counter > 3",
+    "analyzing": "🔎 Prompt wird analysiert...",
+    "classifierUnavailable": "⚠️ Klassifikator nicht verfügbar, Bild wird erstellt"
+  },
+  "evaluation": {
+    "promptType": "🧠 Prompt-Typ: ",
+    "classifierError": "⚠️ Klassifikator nicht verfügbar",
+    "styles": "🎨 Stile: ",
+    "noStyles": "🎨 Stile: Keine",
+    "caravaggioDynamic": "🎨 Automatischer Stil: Caravaggio ✨",
+    "noAutoStyle": "🎨 Kein automatischer Stil hinzugefügt",
+    "styleDetectionError": "⚠️ Fehler bei der Stilerkennung"
+  },
+  "faceid": {
+    "faceImageColumn": "👤 Gesichtsbild",
+    "poseImageColumn": "🧍 Posenbild",
+    "resultColumn": "✨ Ergebnis",
+    "clickToUpload": "Zum Hochladen klicken",
+    "facePhotoHint": "dein Gesichtsfoto",
+    "poseImageHint": "Bild mit Pose"
+  },
+  "purchase": {
+    "badge": "Einmalzahlung",
+    "title": "Unbegrenzter Zugang für immer",
+    "benefit1": "Bilder ohne Limit, für immer",
+    "benefit2": "Eine einzige Zahlung: kein Abo, keine wiederkehrenden Kosten",
+    "buy": "Jetzt kaufen",
+    "redirecting": "Stripe wird geöffnet…",
+    "secure": "Sichere Zahlung mit",
+    "redirectNote": "Wir leiten dich zu Stripe weiter, um die Zahlung abzuschließen.",
+    "close": "Schließen"
+  },
+  "welcome": {
+    "title": "Hallo 👋🏻 willkommen bei Splashmix 🐙",
+    "description": "eine neue, schnellere 🚀, präzisere 🔍, brillantere ☀️ Art, Bilder mit KI 🤖 zu erstellen",
+    "subtitle": "Danke, dass du zu den ersten Nutzern gehörst 🧑🏻‍🚀!!",
+    "finalText": "Du kannst kostenlos alle Arten von Bildern erstellen. Deine Meinung 💬 ist uns sehr wichtig.",
+    "startButton": "Loslegen",
+    "googleButton": "🔐 Mit Google anmelden"
+  },
+  "errores": {
+    "capacidad": "Wir sind voll ausgelastet. Versuch es in ein paar Minuten noch einmal.",
+    "generador": "Der Bildgenerator hatte ein Problem. Versuch es noch einmal; falls es weiter besteht, probiere einen anderen Prompt.",
+    "actualizando": "Wir aktualisieren gerade den Dienst. Versuch es in ein paar Sekunden noch einmal.",
+    "demora": "Die Nachfrage ist hoch und das Bild hat zu lange gedauert. Versuch es noch einmal.",
+    "red": "Keine Verbindung. Prüfe dein Internet und versuch es noch einmal.",
+    "sesion": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
+    "limite": "Du bist sehr schnell. Warte einen Moment, bevor du ein weiteres Bild erstellst.",
+    "prompt": "Dein Prompt ist leer oder zu lang. Passe ihn an und versuch es noch einmal.",
+    "imagenFalta": "Lade das Foto deines Gesichts und das der Pose hoch.",
+    "imagenGrande": "Eines der Fotos ist zu groß. Maximal 10 MB.",
+    "generico": "Beim Erstellen deines Bildes ist etwas schiefgelaufen. Versuch es noch einmal.",
+    "reintentar": "Erneut versuchen",
+    "gratisAgotado": "{n, plural, one {Du hast dein kostenloses Bild schon verbraucht. Melde dich mit Google an, um weiterzumachen.} other {Du hast deine # kostenlosen Bilder schon verbraucht. Melde dich mit Google an, um weiterzumachen.}}",
+    "gratisHoy": "Für heute sind die kostenlosen Bilder aufgebraucht. Melde dich mit Google an, um weiterzumachen.",
+    "gratisCapacidad": "Wir sind voll ausgelastet. Melde dich an, um weiterzumachen.",
+    "reto": "Wir konnten nicht bestätigen, dass du kein Roboter bist. Versuch es noch einmal oder melde dich mit Google an.",
+    "cuenta": "Melde dich mit Google an, um diese Funktion zu nutzen."
+  },
+  "gratis": {
+    "puedes": "{n, plural, one {Du kannst # Bild kostenlos ohne Konto erstellen.} other {Du kannst # Bilder kostenlos ohne Konto erstellen.}}",
+    "quedan": "{n, plural, one {Dir bleibt # kostenloses Bild.} other {Dir bleiben # kostenlose Bilder.}}",
+    "probar": "{n, plural, one {Ohne Konto testen · # Bild gratis} other {Ohne Konto testen · # Bilder gratis}}",
+    "confirma": "Bestätige, dass du kein Roboter bist, um dein Bild zu erstellen.",
+    "entrar": "Mit Google anmelden"
+  }
+}

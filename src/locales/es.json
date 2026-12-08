@@ -34,7 +34,9 @@
     "tip7": "Combina técnicas y estilos: \"un retrato estilo Caravaggio con elementos surrealistas\" o \"un paisaje digital art con iluminación neon\" crea composiciones únicas e interesantes."
   },
   "login": {
-    "prompt": "Conecta con Google para poder usar gratis la app"
+    "prompt": "Conecta con Google para poder usar gratis la app",
+    "short": "Entrar",
+    "logout": "Cerrar sesión"
   },
   "seed": {
     "label": "Seed (Avanzado):",

@@ -6,6 +6,7 @@
   import { signOut } from 'firebase/auth'
   import { getJSON } from './api'
   import { entrarConGoogle } from './entrar'
+  import { t } from 'svelte-i18n'
 
   let error = $state(null)
   let dropdownOpen = $state(false)
@@ -325,13 +326,13 @@
           {#if esAdmin}
             <a class="menu-link" href="/admin" onclick={() => (dropdownOpen = false)}>🗂️ Administración</a>
           {/if}
-          <button class="logout-button-menu" onclick={handleLogout}>🚪 Cerrar sesión</button>
+          <button class="logout-button-menu" onclick={handleLogout}>🚪 {$t('login.logout')}</button>
         </div>
       {/if}
     </div>
   {:else}
-    <button class="google-button" onclick={handleGoogleLogin} aria-label="Conecta con Google">
-      🔐 <span class="texto-largo">Conecta con Google</span><span class="texto-corto">Entrar</span>
+    <button class="google-button" onclick={handleGoogleLogin} aria-label={$t('gratis.entrar')}>
+      🔐 <span class="texto-largo">{$t('gratis.entrar')}</span><span class="texto-corto">{$t('login.short')}</span>
     </button>
   {/if}
 

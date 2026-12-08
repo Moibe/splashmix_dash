@@ -19,6 +19,7 @@
   import { detectarEstilos } from '$lib/openaiStyleDetector'
   import { getRandomAdvice } from '$lib/adviceTexts'
   import { t, locale } from 'svelte-i18n'
+  import { elegirIdioma, idiomaDe, idiomaElegidoAMano } from '$lib/i18n'
   import { getLanguageByCountry } from '$lib/countryLanguageMap'
   import { getDoc } from 'firebase/firestore'
   
@@ -288,11 +289,15 @@
           const userData = userDocSnap.data()
           const country = userData.country_header || userData.country_ip
           if (country) {
+            // Quien ya eligió su idioma en el menú lo conserva: el país de la cuenta no se lo cambia.
+            if (idiomaElegidoAMano()) {
+              userLanguageSet = true
+              return
+            }
             const detectedLanguage = getLanguageByCountry(country)
-            locale.set(detectedLanguage)
-            localStorage.setItem('locale', detectedLanguage)
-            
-            const langName = detectedLanguage === 'es' ? 'Español' : 'English'
+            elegirIdioma(detectedLanguage)
+
+            const langName = idiomaDe(detectedLanguage)?.nombre ?? detectedLanguage
             avisarIdioma(`🌍 Idioma: ${langName} (${country})`)
             
             console.log(`🌍 Idioma detectado: ${detectedLanguage} (País: ${country})`)
