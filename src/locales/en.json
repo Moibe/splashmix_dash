@@ -112,7 +112,7 @@
     "puedes": "{n, plural, one {You can create # free image without an account.} other {You can create # free images without an account.}}",
     "quedan": "{n, plural, one {You have # free image left.} other {You have # free images left.}}",
     "probar": "{n, plural, one {Try without an account · # free image} other {Try without an account · # free images}}",
-    "verificando": "Checking that you're not a robot…",
+    "confirma": "Confirm you're not a robot to create your image.",
     "entrar": "Connect with Google"
   }
 }

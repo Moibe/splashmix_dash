@@ -112,7 +112,7 @@
     "puedes": "{n, plural, one {Puedes crear # imagen gratis sin cuenta.} other {Puedes crear # imágenes gratis sin cuenta.}}",
     "quedan": "{n, plural, one {Te queda # imagen gratis.} other {Te quedan # imágenes gratis.}}",
     "probar": "{n, plural, one {Probar sin cuenta · # imagen gratis} other {Probar sin cuenta · # imágenes gratis}}",
-    "verificando": "Comprobando que no eres un robot…",
+    "confirma": "Confirma que no eres un robot para crear tu imagen.",
     "entrar": "Conecta con Google"
   }
 }

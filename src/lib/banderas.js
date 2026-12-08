@@ -102,7 +102,7 @@ export const BANDERAS = [
     campo: 'reto',
     porOmision: true,
     titulo: 'Verificación anti-robots (Turnstile)',
-    descripcion: 'Antes de su primera imagen gratis, el navegador del visitante pasa la verificación de Cloudflare, casi siempre sin que la persona haga nada; se pasa una sola vez. Quien entra con Google nunca la ve. Si Cloudflare no contesta, se le deja pasar y quedan los topes de arriba.',
+    descripcion: 'Antes de su primera imagen gratis, el navegador del visitante pasa la verificación de Cloudflare, una sola vez. Casi siempre pasa sin que la persona vea ni haga nada; solo si Cloudflare duda le pide marcar una casilla. A quien entra con Google no le toca. Si Cloudflare no contesta, se le deja pasar y quedan los topes de arriba.',
     desdeServidor: (r) => ({
       valor: r.reto.encendido,
       fijada: r.reto.fijado,

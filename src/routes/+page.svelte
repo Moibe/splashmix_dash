@@ -81,9 +81,14 @@
   // Imágenes gratis sin cuenta (src/lib/server/gratis.ts): lo que el servidor dice que le queda a
   // quien no ha entrado con Google, { activo, porVisitante, usadas, quedan, motivo }. null = aún no se sabe.
   let gratis = $state(null)
-  // La verificación anti-robots antes de la primera imagen gratis (src/lib/reto.js): mientras corre,
-  // y el recuadro donde Turnstile pone su casilla si la necesita.
+  // Sin cuenta, lo que pasa entre pulsar «Crear» y empezar a generar (preparando): la verificación
+  // anti-robots antes de la primera imagen gratis (src/lib/reto.js), abrir la sesión anónima y avisarle
+  // al servidor. Todo corre sin avisar: la página ya se ve como si estuviera generando. Solo si
+  // Cloudflare pide marcar su casilla (pideCasilla) aparece el recuadro donde Turnstile la pone, que
+  // existe mientras el widget trabaja (verificando).
+  let preparando = $state(false)
   let verificando = $state(false)
+  let pideCasilla = $state(false)
   let cajaReto = $state(null)
   let showToast = $state(false)
   let toastMessage = $state($t('toasts.creatingImage'))
@@ -95,7 +100,7 @@
   function handleTextareaKeydown(event) {
     if (event.key === 'Enter') {
       event.preventDefault()
-      if (event.isComposing || event.repeat || isLoading) return
+      if (event.isComposing || event.repeat || isLoading || preparando) return
       if (activeTab === 'generate') generateImage()
       else handleFaceIDGeneration()
     }
@@ -179,11 +184,16 @@
   // La verificación anti-robots: el widget entrega un token (casi siempre sin que la persona haga nada).
   async function tokenDelReto(siteKey) {
     verificando = true
+    pideCasilla = false
     try {
       await tick() // que exista el recuadro donde se dibuja
-      return await pedirToken(siteKey, cajaReto, $locale || 'auto')
+      return await pedirToken(siteKey, cajaReto, {
+        idioma: $locale || 'auto',
+        alPedirCasilla: () => { pideCasilla = true }
+      })
     } finally {
       verificando = false
+      pideCasilla = false
     }
   }
 
@@ -191,7 +201,6 @@
   // quedan, pasa la verificación anti-robots (si le toca) y, si aún no tiene sesión, se le abre una
   // anónima. Quien decide de verdad es el servidor: si no se pudo preguntar, se intenta igual.
   async function prepararGratis() {
-    if (verificando) return false
     if (!gratis) await consultarGratis()
     if (gratis && !gratis.activo) {
       pedirCuenta()
@@ -661,7 +670,17 @@
     // créditos, oferta de compra). Con cuenta, antes se revisa si le toca la oferta.
     const sinCuenta = !$user
     if (sinCuenta) {
-      if (!(await prepararGratis())) return
+      if (preparando) return
+      // Desde aquí la página ya se ve generando; al terminar, sin pausa de por medio, o empieza de
+      // verdad (isLoading) o regresa a como estaba (con la invitación a entrar a la vista).
+      preparando = true
+      let listo = false
+      try {
+        listo = await prepararGratis()
+      } finally {
+        preparando = false
+      }
+      if (!listo) return
     } else {
       // Checar action_call
       try {
@@ -1709,7 +1728,14 @@
     padding: 0.6rem 0.95rem;
   }
 
-  /* Vacío mientras Turnstile no necesite mostrar su casilla. */
+  /* Mientras Cloudflare no pida su casilla, el recuadro no se ve ni ocupa lugar. */
+  .gratis-nota.verificando.callada {
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
   .caja-reto:empty {
     display: none;
   }
@@ -2528,20 +2554,23 @@
         <div class="vortice-ancla" bind:this={anclaVortice} role="status" aria-label={$t('buttons.generating')}></div>
         <Vortice ancla={anclaVortice} progreso={progress} />
       {:else}
-        <button class="create-button" disabled={isLoading || verificando} onclick={generateImage}>
-          {isLoading ? '⏳ ' + $t('buttons.generating') : $t('buttons.create')}
+        <!-- Sin cuenta, mientras se prepara (verificación anti-robots sin casilla, sesión), el botón ya
+             dice que está generando. -->
+        <button class="create-button" disabled={isLoading || preparando} onclick={generateImage}>
+          {isLoading || (preparando && !pideCasilla) ? $t('buttons.generating') : $t('buttons.create')}
         </button>
       {/if}
   </div>
-  
+
   <!-- Sin cuenta: cuántas imágenes gratis le quedan o, si ya no, la invitación a entrar desde antes de escribir. -->
   {#if verificando}
-    <!-- La verificación anti-robots: casi siempre pasa sola; si Cloudflare duda, aquí sale su casilla. -->
-    <div class="gratis-nota verificando" role="status">
-      <span>{$t('gratis.verificando')}</span>
+    <!-- La verificación anti-robots pasa sola y sin avisar. El recuadro existe desde el principio (ahí
+         se dibuja el widget), pero solo se ve si Cloudflare pide marcar su casilla. -->
+    <div class="gratis-nota verificando" class:callada={!pideCasilla} role={pideCasilla ? 'status' : undefined}>
+      {#if pideCasilla}<span>{$t('gratis.confirma')}</span>{/if}
       <div class="caja-reto" bind:this={cajaReto}></div>
     </div>
-  {:else if !$user && gratis?.activo && !isLoading}
+  {:else if !$user && gratis?.activo && !isLoading && !preparando}
     {#if gratis.quedan > 0}
       <div class="gratis-nota">
         <span>{$t(gratis.usadas > 0 ? 'gratis.quedan' : 'gratis.puedes', { values: { n: gratis.quedan } })}</span>
@@ -2787,7 +2816,7 @@
         <Vortice ancla={anclaVortice} />
       {:else}
         <button class="create-button" onclick={handleFaceIDGeneration} disabled={isLoading}>
-          {isLoading ? '⏳ ' + $t('buttons.generating') : '🎨 ' + $t('buttons.create')}
+          {isLoading ? $t('buttons.generating') : '🎨 ' + $t('buttons.create')}
         </button>
       {/if}
     </div>
