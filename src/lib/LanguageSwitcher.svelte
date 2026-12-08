@@ -3,6 +3,9 @@
   import { locale } from 'svelte-i18n'
   import { IDIOMAS, elegirIdioma, idiomaDe } from './i18n'
 
+  // claro: para ponerlo sobre un fondo blanco (la ventana de bienvenida).
+  let { claro = false } = $props()
+
   let abierto = $state(false)
   let raiz = $state()
   let boton = $state()
@@ -57,6 +60,7 @@
     type="button"
     class="lang-btn"
     class:abierto
+    class:claro
     bind:this={boton}
     onclick={alternar}
     aria-haspopup="menu"
@@ -119,6 +123,19 @@
     border-color: rgba(140, 190, 255, 0.7);
     background: rgba(255, 255, 255, 0.12);
     color: white;
+  }
+
+  .lang-btn.claro {
+    background: #f1f5fb;
+    border-color: #c5d3e8;
+    color: #0b3d91;
+  }
+
+  .lang-btn.claro:hover,
+  .lang-btn.claro.abierto {
+    background: #e3ecf9;
+    border-color: #4a90e2;
+    color: #0b3d91;
   }
 
   .lang-btn:focus-visible,

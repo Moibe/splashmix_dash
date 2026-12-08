@@ -2145,6 +2145,13 @@
 
   .welcome-modal {
     max-width: 500px;
+    overflow: visible;
+  }
+
+  .welcome-idioma {
+    display: flex;
+    justify-content: flex-end;
+    margin: -8px -8px 8px 0;
   }
 
   .welcome-title {
@@ -2705,6 +2712,8 @@
   {#if showWelcomeModal}
     <div class="modal-overlay">
       <div class="modal-box welcome-modal">
+        <!-- La bienvenida tapa la cabecera: el idioma también se elige desde aquí. -->
+        <div class="welcome-idioma"><LanguageSwitcher claro /></div>
         <p class="welcome-title">{$t('welcome.title')}</p>
         <p class="welcome-text">{$t('welcome.description')}</p>
         <p class="welcome-subtitle">{$t('welcome.subtitle')}</p>
