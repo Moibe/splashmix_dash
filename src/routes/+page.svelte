@@ -1703,7 +1703,7 @@
     gap: 0.45rem 0.8rem;
     max-width: 600px;
     margin: -0.6rem auto 0;
-    padding: 0.45rem 0.6rem 0.45rem 0.95rem;
+    padding: 0.45rem 0.95rem;
     /* El mismo vidrio que el prompt, para que se lea igual sobre cualquier parte del fondo. */
     background-color: var(--vidrio);
     border: 1px solid rgba(255, 255, 255, 0.18);
@@ -2574,7 +2574,6 @@
     {#if gratis.quedan > 0}
       <div class="gratis-nota">
         <span>{$t(gratis.usadas > 0 ? 'gratis.quedan' : 'gratis.puedes', { values: { n: gratis.quedan } })}</span>
-        <button type="button" class="gratis-entrar" onclick={entrarDesdeAviso}>{$t('gratis.entrar')}</button>
       </div>
     {:else}
       <div class="gratis-nota agotadas" role="status">
