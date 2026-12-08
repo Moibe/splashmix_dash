@@ -81,6 +81,18 @@
   // Imágenes gratis sin cuenta (src/lib/server/gratis.ts): lo que el servidor dice que le queda a
   // quien no ha entrado con Google, { activo, porVisitante, usadas, quedan, motivo }. null = aún no se sabe.
   let gratis = $state(null)
+  // La invitación fija a entrar con Google no sale al gastar la última imagen gratis, sino cuando
+  // intenta crear otra y ya no le quedan.
+  let intentoSinGratis = $state(false)
+  let avisoSinGratis = $state(null)
+
+  // Quiso crear y ya no le quedan gratis: sale la invitación junto al botón, y se trae a la vista.
+  function invitarSinGratis() {
+    intentoSinGratis = true
+  }
+  $effect(() => {
+    avisoSinGratis?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  })
   // Sin cuenta, lo que pasa entre pulsar «Crear» y empezar a generar (preparando): la verificación
   // anti-robots antes de la primera imagen gratis (src/lib/reto.js), abrir la sesión anónima y avisarle
   // al servidor. Todo corre sin avisar: la página ya se ve como si estuviera generando. Solo si
@@ -207,7 +219,7 @@
       return false
     }
     if (gratis && gratis.quedan <= 0) {
-      pedirCuenta(casoGratis(gratis.motivo))
+      invitarSinGratis()
       return false
     }
     // El token se pide antes de abrir la sesión: quien no pasa no deja una cuenta anónima en Firebase.
@@ -990,6 +1002,8 @@
       if (PIDEN_CUENTA.has(caso)) {
         if (caso === 'gratisAgotado' || caso === 'gratisHoy') {
           gratis = { ...(gratis ?? { activo: true, porVisitante: 3, usadas: 0 }), quedan: 0, motivo: err.motivo }
+          invitarSinGratis()
+          return
         }
         // Faltaba la verificación anti-robots: se vuelve a preguntar, para pasarla en el siguiente intento.
         if (caso === 'reto') consultarGratis()
@@ -2562,7 +2576,7 @@
       {/if}
   </div>
 
-  <!-- Sin cuenta: cuántas imágenes gratis le quedan o, si ya no, la invitación a entrar desde antes de escribir. -->
+  <!-- Sin cuenta: cuántas imágenes gratis le quedan o, si ya no y quiso crear otra, la invitación a entrar. -->
   {#if verificando}
     <!-- La verificación anti-robots pasa sola y sin avisar. El recuadro existe desde el principio (ahí
          se dibuja el widget), pero solo se ve si Cloudflare pide marcar su casilla. -->
@@ -2575,8 +2589,8 @@
       <div class="gratis-nota">
         <span>{$t(gratis.usadas > 0 ? 'gratis.quedan' : 'gratis.puedes', { values: { n: gratis.quedan } })}</span>
       </div>
-    {:else}
-      <div class="gratis-nota agotadas" role="status">
+    {:else if intentoSinGratis}
+      <div class="gratis-nota agotadas" role="status" bind:this={avisoSinGratis}>
         <span>{$t(`errores.${casoGratis(gratis.motivo)}`, { values: { n: gratis.porVisitante ?? 3 } })}</span>
         <button type="button" class="gratis-entrar principal" onclick={entrarDesdeAviso}>🔐 {$t('gratis.entrar')}</button>
       </div>
