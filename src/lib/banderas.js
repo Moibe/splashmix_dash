@@ -110,6 +110,23 @@ export const BANDERAS = [
     })
   },
   {
+    grupo: 'gratis',
+    origen: 'servidor',
+    ruta: '/admin/gratis',
+    campo: 'reiniciar_conexion',
+    // No es un ajuste sino una acción: un botón que la manda al servidor.
+    tipo: 'accion',
+    etiqueta: 'Reiniciar',
+    porOmision: false,
+    titulo: 'Reiniciar mi conexión (para pruebas)',
+    descripcion: 'Lo que se haya creado sin cuenta desde la conexión con la que estás viendo este panel deja de contar: para la conexión, para el visitante que lo creó y para el tope del día. Sirve para volver a probar como visitante nuevo desde esta misma red. Después recarga la página donde pruebas.',
+    desdeServidor: (r) => ({
+      valor: false,
+      fijada: true,
+      detalle: `Desde esta conexión van hoy ${r.miConexion.imagenes} de ${r.porIpAlDia} imágenes gratis.`
+    })
+  },
+  {
     grupo: 'oferta',
     documento: 'oferta',
     campo: 'ritmo',

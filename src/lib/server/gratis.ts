@@ -9,7 +9,7 @@
 // y una sesión anónima la puede sacar cualquiera sin nada.
 // Las funciones reciben la base como parámetro para poder probarlas con una base en memoria.
 import { error } from '@sveltejs/kit';
-import { and, count, countDistinct, eq, gte, inArray, or, type SQL } from 'drizzle-orm';
+import { and, count, countDistinct, eq, gte, inArray, ne, or, type SQL } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './db/schema';
 import { ajuste, creacion, usoGratis } from './db/schema';
@@ -308,4 +308,26 @@ export function retosDeHoy(db: Base, fecha = new Date()): { pasaron: number; sin
 		pasaron: contar(db, esReto, dia, eq(usoGratis.estado, 'ok')),
 		sinRespuesta: contar(db, esReto, dia, eq(usoGratis.estado, 'sin-respuesta'))
 	};
+}
+
+/** Para /admin: las imágenes gratis que lleva hoy una conexión. */
+export function imagenesDeLaConexion(db: Base, ip: string, fecha = new Date()): number {
+	return contar(db, esImagen, eq(usoGratis.dia, diaEnMexico(fecha)), eq(usoGratis.ip, ip), vigente(fecha));
+}
+
+/**
+ * Para las pruebas de un administrador: lo que se haya gastado sin cuenta desde una conexión (imágenes
+ * y consultas, de cualquier día) deja de contar, para la conexión, para el visitante que lo gastó y
+ * para el tope del día. Las filas se quedan, marcadas 'reiniciada'; la verificación anti-robots ya
+ * pasada no se toca. Devuelve cuántas imágenes dejaron de contar.
+ */
+export function reiniciarConexion(db: Base, ip: string, fecha = new Date()): number {
+	if (ip === 'desconocida') return 0;
+	const deEsaConexion = and(eq(usoGratis.ip, ip), ne(usoGratis.tarea, 'reto'));
+	const imagenes = contar(db, esImagen, eq(usoGratis.ip, ip), vigente(fecha));
+	db.update(usoGratis)
+		.set({ estado: 'reiniciada' })
+		.where(and(deEsaConexion, inArray(usoGratis.estado, ['ok', 'pendiente'])))
+		.run();
+	return imagenes;
 }

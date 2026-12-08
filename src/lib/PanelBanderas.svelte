@@ -90,6 +90,8 @@
           if (otra.origen === 'servidor' && otra.ruta === bandera.ruta) otra.detalle = otra.desdeServidor(respuesta).detalle
         }
       }
+      // Una acción no se queda encendida: se puede volver a pedir.
+      if (bandera.tipo === 'accion') bandera.valor = false
       estados[k] = { tipo: 'guardado' }
       setTimeout(() => {
         if (estados[k]?.tipo === 'guardado') delete estados[k]
@@ -184,6 +186,14 @@
                       >{o.etiqueta}</button>
                     {/each}
                   </div>
+                {:else if b.tipo === 'accion'}
+                  <button
+                    type="button"
+                    class="boton"
+                    aria-describedby="descripcion-{clave(b)}"
+                    disabled={Boolean(b.errorLectura) || estado?.tipo === 'guardando'}
+                    onclick={() => pedir(b, true)}
+                  >{b.etiqueta}</button>
                 {:else}
                   <button
                     type="button"
@@ -200,7 +210,7 @@
                   </button>
                 {/if}
                 <span class="guardado" class:ok={estado?.tipo === 'guardado'} aria-live="polite">
-                  {#if estado?.tipo === 'guardando'}Guardando…{:else if estado?.tipo === 'guardado'}✓ Guardado{/if}
+                  {#if estado?.tipo === 'guardando'}{b.tipo === 'accion' ? 'Un momento…' : 'Guardando…'}{:else if estado?.tipo === 'guardado'}{b.tipo === 'accion' ? '✓ Hecho' : '✓ Guardado'}{/if}
                 </span>
               </div>
             </div>
