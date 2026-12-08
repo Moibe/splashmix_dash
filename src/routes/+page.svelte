@@ -727,10 +727,14 @@
     errorReintentable = false
     progress = 0
     
-    // Inicia animación de barra de progreso
+    // El avance que se enseña (porcentaje en la galaxia, o la barra): no se sabe cuánto falta de
+    // verdad, así que sube con el tiempo, aprisa al principio y cada vez más despacio, sin pasar
+    // de 99 hasta que llega la imagen (ahí salta a 100).
+    const inicioAvance = Date.now()
+    clearInterval(progressInterval)
     progressInterval = setInterval(() => {
-      progress += Math.random() * (progress < 80 ? 16 : 0.5)
-      if (progress > 99) progress = 99
+      const segundos = (Date.now() - inicioAvance) / 1000
+      progress = Math.max(progress, Math.min(99, 1 + 98 * (1 - Math.exp(-segundos / 14))))
     }, 100)
     
     isLoading = true

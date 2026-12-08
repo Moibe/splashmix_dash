@@ -7,7 +7,8 @@
   // partículas puedan cruzar la página; el centro del vórtice es el elemento `ancla`.
   import { onMount } from 'svelte'
 
-  // ancla: elemento sobre el que gira la galaxia. progreso: 0..100 (si no avanza, crece con el tiempo).
+  // ancla: elemento sobre el que gira la galaxia. progreso: 0..100 (si no avanza, crece con el tiempo);
+  // cuando lo hay, se escribe como porcentaje en el centro de la galaxia.
   // adelanto: segundos que se simulan de golpe al montar (solo para capturas de prueba).
   let { ancla, progreso = 0, adelanto = 0 } = $props()
 
@@ -31,6 +32,7 @@
     let dpr = 1
     const cosL = Math.cos(LADEO)
     const sinL = Math.sin(LADEO)
+    const letra = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
 
     function ajustar() {
       dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -141,6 +143,20 @@
         p.y = y
       }
       ctx.globalCompositeOperation = 'source-over'
+
+      // El porcentaje, al centro: blanco con contorno oscuro para que se lea sobre el resplandor.
+      if (progreso > 0) {
+        const texto = `${Math.min(100, Math.floor(progreso))}%`
+        ctx.font = `700 26px ${letra}`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.lineJoin = 'round'
+        ctx.lineWidth = 5
+        ctx.strokeStyle = 'rgba(0,10,44,0.85)'
+        ctx.strokeText(texto, cx, cy + 1)
+        ctx.fillStyle = '#fff'
+        ctx.fillText(texto, cx, cy + 1)
+      }
     }
 
     function alCambiarVisibilidad() {
