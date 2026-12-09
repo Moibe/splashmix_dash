@@ -5,7 +5,7 @@
   import LanguageSwitcher from '$lib/LanguageSwitcher.svelte'
   import FondoCristal from '$lib/FondoCristal.svelte'
   import Vortice from '$lib/Vortice.svelte'
-  import { autoAltura } from '$lib/autoAltura'
+  import CampoPrompt from '$lib/CampoPrompt.svelte'
   import { escucharAvisos, AVISOS_POR_OMISION } from '$lib/banderas'
   import { user, loading } from '$lib/authStore'
   import { auth } from '$lib/firebase'
@@ -1491,54 +1491,6 @@
     text-shadow: var(--sombra-texto);
   }
   
-  textarea {
-    /* El ancho incluye relleno y borde: si no, en teléfono se salía por la derecha. */
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 600px;
-    /* El alto lo pone autoAltura: lo justo para el texto (o el placeholder), hasta este tope. */
-    max-height: 45vh;
-    padding: 1rem;
-    border: 2px solid rgba(255, 255, 255, 0.3);
-    border-radius: 8px;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto;
-    font-size: 1rem;
-    resize: none;
-    overflow-y: auto;
-    text-align: center;
-    background-color: var(--vidrio);
-    color: white;
-    transition: height 0.15s ease;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    textarea {
-      transition: none;
-    }
-  }
-
-  textarea::placeholder {
-    color: rgba(255, 255, 255, 0.95);
-    opacity: 1;
-  }
-  
-  textarea:disabled {
-    background-color: rgba(3, 18, 56, 0.45);
-    color: rgba(255, 255, 255, 0.5);
-    cursor: not-allowed;
-    border-color: rgba(255, 255, 255, 0.2);
-  }
-  
-  textarea:focus {
-    outline: none;
-    border-color: rgba(255, 255, 255, 0.8);
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1);
-  }
-  
-  textarea:disabled:focus {
-    box-shadow: none;
-  }
-  
   .button-container {
     margin: 1.5rem 0;
     display: flex;
@@ -2554,7 +2506,7 @@
   {#if activeTab === 'generate'}
   <div class="content centrado">
     <div class="text-area-container">
-      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} use:autoAltura={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown}></textarea>
+      <CampoPrompt bind:elemento={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown} />
     </div>
 
     {#if isDev}
@@ -2780,7 +2732,7 @@
   {#if activeTab === 'newTab'}
   <div class="content new-tab-content">
     <div class="text-area-container">
-      <textarea maxlength="50000" bind:this={textareaElement} bind:value={textContent} use:autoAltura={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown}></textarea>
+      <CampoPrompt bind:elemento={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown} />
     </div>
     
     <div class="three-column-layout">

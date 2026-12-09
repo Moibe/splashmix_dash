@@ -16,6 +16,8 @@ const ESTILOS = [
   'font-style',
   'font-variant',
   'font-stretch',
+  'font-kerning',
+  'font-variant-ligatures',
   'letter-spacing',
   'word-spacing',
   'line-height',
