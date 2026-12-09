@@ -28,6 +28,11 @@ export const GRUPOS = [
     nota: 'Los umbrales que disparan la oferta: después de cada imagen se comparan con los contadores del usuario y, con que alcance uno, queda marcado (action_call) y la página le muestra la oferta en vez de generar. Se leen en cada imagen: el cambio aplica desde la siguiente. Subir un umbral no desmarca a quien ya quedó marcado.'
   },
   {
+    id: 'secciones',
+    titulo: 'Secciones',
+    nota: 'Partes de la página que se pueden mostrar u ocultar. Cambian al momento, también en las páginas que ya están abiertas.'
+  },
+  {
     id: 'avisos',
     titulo: 'Avisos',
     nota: 'Los mensajes que salen arriba de la página mientras se usa. Cambian al momento, también en las páginas que ya están abiertas. Los avisos de error (pago, imagen no válida, prompt vacío…) no son banderas: salen siempre.'
@@ -162,6 +167,16 @@ export const BANDERAS = [
     porOmision: 10,
     titulo: 'Imágenes en una hora',
     descripcion: 'Cuántas imágenes lleva en la última hora (esta_hora).'
+  },
+  {
+    grupo: 'secciones',
+    // Vive en el documento de los avisos: es el que la página escucha en vivo.
+    documento: 'avisos',
+    campo: 'faceid',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Pestaña «Face ID»',
+    descripcion: 'Junto a «Imagen» sale la pestaña «Face ID»: con una foto de la cara, otra con la pose y el prompt, crea una imagen de esa persona en esa pose (InstantID). Pide entrar con Google y gasta un crédito por imagen, como las demás; si a la cuenta ya le toca la oferta de compra, se la enseña en vez de generar. Apagada, solo se ve «Imagen».'
   },
   {
     grupo: 'avisos',
@@ -303,6 +318,7 @@ function interpretar(bandera, guardado) {
   return { valor: fijada ? Boolean(guardado) : bandera.porOmision, fijada }
 }
 
+// Lo que la página escucha en vivo: el documento `avisos` (los avisos y la pestaña Face ID).
 const AVISOS = BANDERAS.filter((b) => b.documento === 'avisos')
 
 /** Los avisos como están mientras nadie los cambie (o si Firestore no se puede leer). */

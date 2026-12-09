@@ -64,6 +64,10 @@
     "noAutoStyle": "🎨 No automatic style added",
     "styleDetectionError": "⚠️ Error detecting styles"
   },
+  "tabs": {
+    "image": "Image",
+    "faceid": "Face ID"
+  },
   "faceid": {
     "faceImageColumn": "👤 Face Image",
     "poseImageColumn": "🧍 Pose Image",

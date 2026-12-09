@@ -143,8 +143,6 @@
   let showWelcomeModal = $state(false) // Mostrar modal de bienvenida
   let modalPrice = $state(null) // Precio dinámico según país para la modal
   let loadingPayment = $state(false) // Mostrar spinner de carga en el botón de comprar
-  // 🏷️ BANDERA DE PESTAÑAS: Cambiar a false para ocultar pestañas y mostrar solo sección "Imagen"
-  let showTabs = false // Controla si se muestran las pestañas o solo la sección default
   let activeTab = $state('generate') // 'generate' o 'newTab'
   let uploadedImage = $state(null) // Imagen facial cargada por el usuario
   let uploadedPoseImage = $state(null) // Imagen de pose cargada por el usuario
@@ -531,6 +529,32 @@
     }
   }
 
+  // El avance que se enseña al generar (porcentaje en la galaxia, o la barra): no se sabe cuánto
+  // falta de verdad, así que sube con el tiempo, aprisa al principio y cada vez más despacio, sin
+  // pasar de 99 hasta que llega la imagen (ahí salta a 100). `escala`: los segundos en que va en 63 %.
+  function empezarAvance(escala) {
+    progress = 0
+    const inicio = Date.now()
+    clearInterval(progressInterval)
+    progressInterval = setInterval(() => {
+      const segundos = (Date.now() - inicio) / 1000
+      progress = Math.max(progress, Math.min(99, 1 + 98 * (1 - Math.exp(-segundos / escala))))
+    }, 100)
+  }
+
+  // Con cuenta: si ya le toca la oferta de compra (action_call), se le enseña en vez de generar.
+  async function leTocaOferta() {
+    try {
+      const userDocRef = await getUserDocRefByUid($user.uid)
+      if (!userDocRef) return false
+      const userDocSnap = await getDoc(userDocRef)
+      return userDocSnap.exists() && userDocSnap.data().action_call === true
+    } catch (err) {
+      console.warn('⚠️ Error verificando action_call:', err)
+      return false
+    }
+  }
+
   async function handleFaceIDGeneration() {
     // Validar que haya imagen de cara cargada
     if (!uploadedImage) {
@@ -558,15 +582,24 @@
 
     // Validar que el usuario esté logueado (FaceID no entra en las imágenes gratis sin cuenta)
     if (!$user) {
-      pedirCuenta()
+      pedirCuenta('cuenta')
       return
     }
 
+    // La galaxia sale desde el clic; InstantID tarda más que una imagen normal, así que su avance
+    // va más despacio.
+    empezarAvance(20)
     isLoading = true
-    faceIDGeneratedImage = null
     error = null
 
     try {
+      // Como en «Imagen»: si ya le toca la oferta de compra, se le enseña en vez de generar.
+      if (await leTocaOferta()) {
+        showActionCallModal = true
+        return
+      }
+      faceIDGeneratedImage = null
+
       console.log('🎭 Iniciando generación Face ID...')
       console.log('📝 Prompt:', textContent.trim())
 
@@ -647,6 +680,7 @@
       }
 
       // Mostrar imagen generada
+      progress = 100
       faceIDGeneratedImage = imageUrl
       fondo?.zaz()
       console.log('✅ Imagen Face ID generada:', imageUrl)
@@ -669,7 +703,9 @@
       showToast = true
       setTimeout(() => { showToast = false }, 5000)
     } finally {
+      clearInterval(progressInterval)
       isLoading = false
+      progress = 0
     }
   }
   
@@ -700,23 +736,9 @@
         preparando = false
       }
       if (!listo) return
-    } else {
-      // Checar action_call
-      try {
-        const userDocRef = await getUserDocRefByUid($user.uid)
-        if (userDocRef) {
-          const userDocSnap = await getDoc(userDocRef)
-          if (userDocSnap.exists()) {
-            const actionCall = userDocSnap.data().action_call || false
-            if (actionCall === true) {
-              showActionCallModal = true
-              return
-            }
-          }
-        }
-      } catch (err) {
-        console.warn('⚠️ Error verificando action_call:', err)
-      }
+    } else if (await leTocaOferta()) {
+      showActionCallModal = true
+      return
     }
     
     // Cerrar rating y consejos cuando se inicia una nueva generación
@@ -732,17 +754,7 @@
     }
     error = null
     errorReintentable = false
-    progress = 0
-    
-    // El avance que se enseña (porcentaje en la galaxia, o la barra): no se sabe cuánto falta de
-    // verdad, así que sube con el tiempo, aprisa al principio y cada vez más despacio, sin pasar
-    // de 99 hasta que llega la imagen (ahí salta a 100).
-    const inicioAvance = Date.now()
-    clearInterval(progressInterval)
-    progressInterval = setInterval(() => {
-      const segundos = (Date.now() - inicioAvance) / 1000
-      progress = Math.max(progress, Math.min(99, 1 + 98 * (1 - Math.exp(-segundos / 14))))
-    }, 100)
+    empezarAvance(14)
     
     isLoading = true
     // La imagen anterior se va: queda solo el prompt, al centro, sobre el remolino.
@@ -1044,9 +1056,10 @@
       setTimeout(() => { showToast = false }, 2500)
     }
   }
-  // Cuando las pestañas están ocultas, forzar la sección default (Imagen)
+  // Con la pestaña Face ID apagada (Banderas) se regresa a «Imagen», también quien la tenía abierta;
+  // si estaba generando, al terminar.
   $effect.pre(() => {
-    if (!showTabs && activeTab !== 'generate') {
+    if (!avisos.faceid && activeTab !== 'generate' && !isLoading) {
       activeTab = 'generate'
     }
   });
@@ -2360,6 +2373,9 @@
   }
 
   .three-column-layout {
+    /* Ancho fijo: si no, las columnas se encogían a lo que traían y cambiaban al subir las fotos. */
+    width: 100%;
+    box-sizing: border-box;
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
     gap: 20px;
@@ -2486,21 +2502,21 @@
   {/if}
 
   <!-- Sistema de pestañas -->
-  {#if showTabs}
+  {#if avisos.faceid}
   <div class="tabs-container">
     <button 
       class="tab-btn" 
       class:active={activeTab === 'generate'}
       onclick={() => activeTab = 'generate'}
     >
-      Imagen
+      {$t('tabs.image')}
     </button>
     <button 
       class="tab-btn" 
       class:active={activeTab === 'newTab'}
       onclick={() => activeTab = 'newTab'}
     >
-      Face ID
+      {$t('tabs.faceid')}
     </button>
   </div>
   {/if}
@@ -2601,16 +2617,6 @@
     </div>
   {/if}
 
-  {#if showLoginPrompt}
-    <div class="login-prompt-backdrop" onclick={() => showLoginPrompt = false}></div>
-    <div class="login-prompt">
-      <div class="login-prompt-text">
-        {textoLogin ?? $t('login.prompt')}
-      </div>
-      <LoginButton />
-    </div>
-  {/if}
-  
   {#if showRating && generatedImage}
     <div class="rating-box">
       <p class="rating-title">{$t('rating.title')}</p>
@@ -2642,43 +2648,6 @@
   {#if showAdvice && generatedImage}
     <div class="advice-box">
       <p class="advice-text">💡 {currentAdvice}</p>
-    </div>
-  {/if}
-
-  {#if showActionCallModal}
-    <div class="modal-overlay">
-      <div class="compra" role="dialog" aria-modal="true" aria-labelledby="compra-titulo" tabindex="-1" use:enfocar>
-        <button class="compra-cerrar" onclick={cerrarCompra} aria-label={$t('purchase.close')}>
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
-        </button>
-        <span class="compra-sello">{$t('purchase.badge')}</span>
-        <h2 id="compra-titulo">{$t('purchase.title')}</h2>
-        <div class="compra-precio">
-          {#if modalPrice}
-            <span class="compra-monto">{formatoMonto(modalPrice.amount)}</span>
-            <span class="compra-moneda">{modalPrice.currency}</span>
-          {/if}
-        </div>
-        <ul class="compra-ventajas">
-          {#each [$t('purchase.benefit1'), $t('purchase.benefit2')] as ventaja (ventaja)}
-            <li>
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#635bff" opacity="0.12" /><path d="M4.6 8.3l2.2 2.2 4.6-4.9" fill="none" stroke="#635bff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              <span>{ventaja}</span>
-            </li>
-          {/each}
-        </ul>
-        <button class="compra-boton" onclick={irAComprar} disabled={loadingPayment}>
-          {#if loadingPayment}
-            <span class="spinner"></span>
-            <span>{$t('purchase.redirecting')}</span>
-          {:else}
-            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5A1.5 1.5 0 0 1 13.5 8.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7zm1.6 0h3.8V5a1.9 1.9 0 0 0-3.8 0z" fill="currentColor" /></svg>
-            <span>{$t('purchase.buy')}</span>
-          {/if}
-        </button>
-        <p class="compra-seguro">{$t('purchase.secure')} <strong>stripe</strong></p>
-        <p class="compra-nota">{$t('purchase.redirectNote')}</p>
-      </div>
     </div>
   {/if}
 
@@ -2817,10 +2786,10 @@
     <div class="button-container">
       {#if isLoading && fondoAnimado}
         <div class="vortice-ancla" bind:this={anclaVortice} role="status" aria-label={$t('buttons.generating')}></div>
-        <Vortice ancla={anclaVortice} />
+        <Vortice ancla={anclaVortice} progreso={progress} />
       {:else}
         <button class="create-button" onclick={handleFaceIDGeneration} disabled={isLoading}>
-          {isLoading ? $t('buttons.generating') : '🎨 ' + $t('buttons.create')}
+          {isLoading ? $t('buttons.generating') : $t('buttons.create')}
         </button>
       {/if}
     </div>
@@ -2833,6 +2802,54 @@
   </div>
   {/if}
   
+  <!-- Ventanas que pueden salir desde cualquiera de las dos pestañas (Imagen y Face ID). -->
+  {#if showLoginPrompt}
+    <div class="login-prompt-backdrop" onclick={() => showLoginPrompt = false}></div>
+    <div class="login-prompt">
+      <div class="login-prompt-text">
+        {textoLogin ?? $t('login.prompt')}
+      </div>
+      <LoginButton />
+    </div>
+  {/if}
+
+  {#if showActionCallModal}
+    <div class="modal-overlay">
+      <div class="compra" role="dialog" aria-modal="true" aria-labelledby="compra-titulo" tabindex="-1" use:enfocar>
+        <button class="compra-cerrar" onclick={cerrarCompra} aria-label={$t('purchase.close')}>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+        </button>
+        <span class="compra-sello">{$t('purchase.badge')}</span>
+        <h2 id="compra-titulo">{$t('purchase.title')}</h2>
+        <div class="compra-precio">
+          {#if modalPrice}
+            <span class="compra-monto">{formatoMonto(modalPrice.amount)}</span>
+            <span class="compra-moneda">{modalPrice.currency}</span>
+          {/if}
+        </div>
+        <ul class="compra-ventajas">
+          {#each [$t('purchase.benefit1'), $t('purchase.benefit2')] as ventaja (ventaja)}
+            <li>
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#635bff" opacity="0.12" /><path d="M4.6 8.3l2.2 2.2 4.6-4.9" fill="none" stroke="#635bff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <span>{ventaja}</span>
+            </li>
+          {/each}
+        </ul>
+        <button class="compra-boton" onclick={irAComprar} disabled={loadingPayment}>
+          {#if loadingPayment}
+            <span class="spinner"></span>
+            <span>{$t('purchase.redirecting')}</span>
+          {:else}
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5A1.5 1.5 0 0 1 13.5 8.5v5A1.5 1.5 0 0 1 12 15H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 7zm1.6 0h3.8V5a1.9 1.9 0 0 0-3.8 0z" fill="currentColor" /></svg>
+            <span>{$t('purchase.buy')}</span>
+          {/if}
+        </button>
+        <p class="compra-seguro">{$t('purchase.secure')} <strong>stripe</strong></p>
+        <p class="compra-nota">{$t('purchase.redirectNote')}</p>
+      </div>
+    </div>
+  {/if}
+
   {#if showFullImage && generatedImage}
     <div class="fullscreen-backdrop" onclick={() => showFullImage = false}></div>
     <div class="fullscreen-modal">
