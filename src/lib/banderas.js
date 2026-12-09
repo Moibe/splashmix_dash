@@ -175,6 +175,15 @@ export const BANDERAS = [
   {
     grupo: 'avisos',
     documento: 'avisos',
+    campo: 'gratis_quedan',
+    tipo: 'si-no',
+    porOmision: true,
+    titulo: 'Aviso de imágenes gratis que quedan',
+    descripcion: '«Puedes crear 3 imágenes gratis sin cuenta» / «Te quedan 2 imágenes gratis»: el recuadro bajo el botón de crear, para quien no ha entrado con Google. Apagado, las imágenes gratis siguen igual, solo que sin el conteo; la invitación a entrar con Google cuando se acaban sale siempre.'
+  },
+  {
+    grupo: 'avisos',
+    documento: 'avisos',
     campo: 'idioma',
     tipo: 'si-no',
     porOmision: true,

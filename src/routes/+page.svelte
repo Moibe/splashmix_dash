@@ -2152,6 +2152,13 @@
     overflow: visible;
   }
 
+  .idioma-flotante {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 20;
+  }
+
   .welcome-idioma {
     display: flex;
     justify-content: flex-end;
@@ -2519,6 +2526,9 @@
       <LoginButton />
     </div>
   </div>
+  {:else if !$loading}
+    <!-- Sin sesión no hay cabecera, pero el idioma se sigue pudiendo elegir, en la esquina. -->
+    <div class="idioma-flotante"><LanguageSwitcher /></div>
   {/if}
 
   <!-- Sistema de pestañas -->
@@ -2609,9 +2619,11 @@
     </div>
   {:else if !$user && gratis?.activo && !isLoading && !preparando}
     {#if gratis.quedan > 0}
+      {#if avisos.gratis_quedan}
       <div class="gratis-nota">
         <span>{$t(gratis.usadas > 0 ? 'gratis.quedan' : 'gratis.puedes', { values: { n: gratis.quedan } })}</span>
       </div>
+      {/if}
     {:else if intentoSinGratis}
       <div class="gratis-nota agotadas" role="status" bind:this={avisoSinGratis}>
         <span>{$t(`errores.${casoGratis(gratis.motivo)}`, { values: { n: gratis.porVisitante ?? 3 } })}</span>
