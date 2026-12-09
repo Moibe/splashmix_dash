@@ -2505,6 +2505,8 @@
 
 <main>
   <FondoCristal bind:this={fondo} bind:activo={fondoAnimado} cargando={isLoading} />
+  <!-- La cabecera (logo, idioma, cuenta) sale solo con la sesión de Google iniciada. -->
+  {#if $user}
   <div class="header-top">
     <div class="header-left">
       <a href="https://{siteDomain}" class="logo">
@@ -2517,6 +2519,7 @@
       <LoginButton />
     </div>
   </div>
+  {/if}
 
   <!-- Sistema de pestañas -->
   {#if showTabs}
