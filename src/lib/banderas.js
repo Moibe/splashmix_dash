@@ -166,6 +166,15 @@ export const BANDERAS = [
   {
     grupo: 'avisos',
     documento: 'avisos',
+    campo: 'bienvenida',
+    tipo: 'si-no',
+    porOmision: true,
+    titulo: 'Ventana de bienvenida',
+    descripcion: '«Hola 👋🏻 bienvenido a Splashmix»: la ventana que sale al abrir la página, una vez por visita, con el botón de comenzar (o el de entrar con Google y el de probar sin cuenta). Apagada, se llega directo a la página.'
+  },
+  {
+    grupo: 'avisos',
+    documento: 'avisos',
     campo: 'idioma',
     tipo: 'si-no',
     porOmision: true,

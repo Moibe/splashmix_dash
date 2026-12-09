@@ -1072,8 +1072,12 @@
   });
   $effect.pre(() => {
     if (!welcomeShownInSession && !sessionStorage.getItem('welcomeShown')) {
-      showWelcomeModal = true
       welcomeShownInSession = true
+      // La bienvenida se prende o se apaga desde /admin → Banderas: se espera a saberlo (2 s como
+      // mucho; si Firestore no contesta, sale) para que no aparezca y se quite.
+      Promise.race([avisosListos, new Promise((listo) => setTimeout(listo, 2000))]).then(() => {
+        if (avisos.bienvenida) showWelcomeModal = true
+      })
     }
   });
   // Detectar idioma cuando el usuario se loguea
@@ -2709,7 +2713,7 @@
     </div>
   {/if}
 
-  {#if showWelcomeModal}
+  {#if showWelcomeModal && avisos.bienvenida}
     <div class="modal-overlay">
       <div class="modal-box welcome-modal">
         <!-- La bienvenida tapa la cabecera: el idioma también se elige desde aquí. -->
