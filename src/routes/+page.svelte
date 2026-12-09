@@ -100,6 +100,8 @@
   // Cloudflare pide marcar su casilla (pideCasilla) aparece el recuadro donde Turnstile la pone, que
   // existe mientras el widget trabaja (verificando).
   let preparando = $state(false)
+  // Ya se pulsó «Crear» y no hay casilla que marcar: la página se ve generando (galaxia) desde ya.
+  let arrancando = $derived(preparando && !pideCasilla)
   let verificando = $state(false)
   let pideCasilla = $state(false)
   let cajaReto = $state(null)
@@ -2463,7 +2465,7 @@
 {/if}
 
 <main>
-  <FondoCristal bind:this={fondo} bind:activo={fondoAnimado} cargando={isLoading} />
+  <FondoCristal bind:this={fondo} bind:activo={fondoAnimado} cargando={isLoading || arrancando} />
   <!-- La cabecera (logo, idioma, cuenta) sale solo con la sesión de Google iniciada. -->
   {#if $user}
   <div class="header-top">
@@ -2549,14 +2551,14 @@
     {/if}
     
     <div class="button-container">
-      {#if isLoading && fondoAnimado}
+      {#if (isLoading || arrancando) && fondoAnimado}
         <div class="vortice-ancla" bind:this={anclaVortice} role="status" aria-label={$t('buttons.generating')}></div>
-        <Vortice ancla={anclaVortice} progreso={progress} />
+        <Vortice ancla={anclaVortice} progreso={isLoading ? progress : 0} />
       {:else}
         <!-- Sin cuenta, mientras se prepara (verificación anti-robots sin casilla, sesión), el botón ya
              dice que está generando. -->
         <button class="create-button" disabled={isLoading || preparando} onclick={generateImage}>
-          {isLoading || (preparando && !pideCasilla) ? $t('buttons.generating') : $t('buttons.create')}
+          {isLoading || arrancando ? $t('buttons.generating') : $t('buttons.create')}
         </button>
       {/if}
   </div>
