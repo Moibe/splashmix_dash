@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, increment, query, where, getDocs, deleteField, onSnapshot } from 'firebase/firestore'
 import { dbQuota } from './firebaseQuota'
+import { precioDePais } from './precios'
 import { proveedores, process_cost, process_margin, api_cost } from './proveedores'
 
 const firebaseConfig = {
@@ -1304,15 +1305,19 @@ export async function crearSesionPago(userUid) {
       console.log('📋 Mapeo de precios cargado')
       
       // Obtener el price_id según el país
-      const priceData = pricesMap[userCountry]
+      // El mismo precio que enseñó la ventana de compra (zona euro → 'EU'; país desconocido → México).
+      const priceData = precioDePais(pricesMap, userCountry)
       if (!priceData) {
-        console.warn(`⚠️ País ${userCountry} no encontrado en el mapeo, usando MX por defecto`)
-        pricesMap['MX'] // fallback a México
+        console.error('❌ El catálogo de precios no trae precio para', userCountry)
+        return null
       }
-      
-      priceId = priceData?.price_id || 'price_1SwUsYIYi36CbmfWu5fqs4oC'
-      currency = priceData?.currency || 'MXN'
-      amount = priceData?.amount || 100
+      if (priceData.clave !== userCountry) {
+        console.warn(`⚠️ País ${userCountry} sin precio propio: se usa el de ${priceData.clave}`)
+      }
+
+      priceId = priceData.price_id
+      currency = priceData.currency
+      amount = priceData.amount
     }
     
     console.log('💰 Precio seleccionado:', {
@@ -1481,7 +1486,7 @@ export async function obtenerPrecioActual(userUid) {
     const pricesMap = await response.json()
     
     // Obtener el precio según el país
-    const priceData = pricesMap[userCountry] || pricesMap['MX']
+    const priceData = precioDePais(pricesMap, userCountry)
     
     if (!priceData) {
       console.warn('⚠️ No se encontró precio para país:', userCountry)
