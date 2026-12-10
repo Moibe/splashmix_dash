@@ -1177,6 +1177,12 @@ export async function evaluarActionCall(userUid) {
       console.log('🧪 Usuario exento de la oferta de compra: no se evalúan los umbrales')
       return false
     }
+    // Quien ya compró el acceso de por vida no vuelve a ver la oferta: sus contadores no bajan al
+    // pagar, así que sin esto la siguiente imagen lo volvería a marcar.
+    if (userData.lifetime === true) {
+      console.log('♾️ Usuario con acceso de por vida: no se evalúan los umbrales')
+      return false
+    }
     console.log('👤 Datos del usuario:', {
       ritmo: userData.ritmo || 0,
       streak: userData.streak || 0,

@@ -543,12 +543,15 @@
   }
 
   // Con cuenta: si ya le toca la oferta de compra (action_call), se le enseña en vez de generar.
+  // A quien ya compró el acceso de por vida (lifetime) nunca le toca, aunque haya quedado marcado.
   async function leTocaOferta() {
     try {
       const userDocRef = await getUserDocRefByUid($user.uid)
       if (!userDocRef) return false
       const userDocSnap = await getDoc(userDocRef)
-      return userDocSnap.exists() && userDocSnap.data().action_call === true
+      if (!userDocSnap.exists()) return false
+      const datos = userDocSnap.data()
+      return datos.action_call === true && datos.lifetime !== true
     } catch (err) {
       console.warn('⚠️ Error verificando action_call:', err)
       return false
