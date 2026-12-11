@@ -7,10 +7,11 @@
   import EditorCuotas from '$lib/EditorCuotas.svelte'
   import PanelBanderas from '$lib/PanelBanderas.svelte'
   import PanelUsuarios from '$lib/PanelUsuarios.svelte'
+  import PanelLaboratorio from '$lib/PanelLaboratorio.svelte'
   import { leerBanderas, guardarBandera, leerUmbralesOferta } from '$lib/banderas'
   import { contarUsuarios, listarUsuarios, buscarUsuarios, fijarExencionOferta } from '$lib/usuarios'
   import { user, loading } from '$lib/authStore'
-  import { getJSON } from '$lib/api'
+  import { getJSON, postJSON } from '$lib/api'
   import { leerCuotaHf, guardarCuotaHf, escucharCuotaHf } from '$lib/firebase'
   import { process_cost, cuota_diaria, cuotaDiariaDe, imagenesPosibles } from '$lib/proveedores'
   import { recargaAtrasada } from '$lib/recarga'
@@ -191,7 +192,7 @@
 
   async function cargar() {
     if (tablaId === 'tokens') return cargarTokens()
-    if (tablaId === 'banderas' || tablaId === 'usuarios') return cargarPanel()
+    if (tablaId === 'banderas' || tablaId === 'usuarios' || tablaId === 'laboratorio') return cargarPanel()
     const turno = ++pedido
     cargando = true
     try {
@@ -234,6 +235,11 @@
   // Lo que la pestaña "Usuarios" le pide al servidor: la bitácora de cada usuario.
   const actividadUsuarios = (uids) => getJSON(`/admin/usuarios?${new URLSearchParams({ uids: uids.join(',') })}`)
   const detalleUsuario = (uid) => getJSON(`/admin/usuarios/${encodeURIComponent(uid)}`)
+
+  // Lo que la pestaña "Laboratorio" le pide al servidor: el estado de las casillas y sus cambios.
+  const leerLaboratorio = () => getJSON('/admin/laboratorio')
+  const aplicarModeloLab = (casilla, modelo) => postJSON('/admin/laboratorio', { casilla, modelo })
+  const reiniciarCasillaLab = (casilla) => postJSON('/admin/laboratorio', { casilla, accion: 'reiniciar' })
 
   function cerrarEditorCuotas(huboCambios) {
     editandoCuotas = false
@@ -353,13 +359,14 @@
             <button class="pestana" class:activa={tablaId === 'usuarios'} onclick={() => cambiarTabla('usuarios')}>Usuarios</button>
             <button class="pestana" class:activa={tablaId === 'tokens'} onclick={() => cambiarTabla('tokens')}>Tokens de HF</button>
             <button class="pestana" class:activa={tablaId === 'banderas'} onclick={() => cambiarTabla('banderas')}>Banderas</button>
+            <button class="pestana" class:activa={tablaId === 'laboratorio'} onclick={() => cambiarTabla('laboratorio')}>Laboratorio</button>
           </div>
           {#if tablaId === 'tokens'}
             <div class="acciones">
               <button class="boton" disabled={!tokens || cargando} onclick={() => (editandoCuotas = true)}>Editar cuotas</button>
               <button class="boton secundario" disabled={cargando} onclick={cargarTokens}>Actualizar</button>
             </div>
-          {:else if tablaId === 'banderas'}
+          {:else if tablaId === 'banderas' || tablaId === 'laboratorio'}
             <div class="acciones">
               <button class="boton secundario" disabled={cargando || panelOcupado} onclick={cargarPanel}>Actualizar</button>
             </div>
@@ -524,6 +531,19 @@
           <div class="notas">
             <p>Las banderas viven en Firestore, en la colección <code>configuraciones</code> (documentos <code>stripe</code>, <code>oferta</code>, <code>avisos</code> y <code>verbose</code>), salvo los ajustes de imágenes gratis, que viven en el servidor. Los interruptores se guardan en cuanto los cambias; los números, con su botón «Guardar».</p>
             <p><strong>Por omisión</strong>: nadie la ha fijado todavía, así que vale lo que usa la app cuando no encuentra nada. Queda guardada la primera vez que la cambias.</p>
+          </div>
+        {:else if tablaId === 'laboratorio'}
+          {#if vueltaPanel === 0}
+            <div class="vacio">Cargando…</div>
+          {:else}
+            {#key vueltaPanel}
+              <PanelLaboratorio leer={leerLaboratorio} aplicar={aplicarModeloLab} reiniciar={reiniciarCasillaLab} bind:ocupado={panelOcupado} />
+            {/key}
+          {/if}
+          <div class="notas">
+            <p>Cada casilla es un Space de Hugging Face con el mismo InstantID que el de producción y su propio <strong>modelo base</strong> SDXL. Con la bandera «Face ID: comparar con el laboratorio» prendida, todas generan en la misma vuelta que la imagen principal, con las mismas fotos, el mismo prompt y la misma semilla.</p>
+            <p><strong>Aplicar</strong> revisa que el modelo sea SDXL, público y en formato diffusers, usa su versión fp16 si la tiene y se lo pone a la casilla. El Space se reinicia y baja el modelo: unos minutos en los que esa casilla no genera. <strong>Modelo cargado</strong> es el que dice tener el propio Space, no el que se le pidió.</p>
+            <p>Los modelos turbo, lightning o LCM están hechos para pocos pasos: con los ajustes de InstantID (30 pasos, guía 5) salen quemados.</p>
           </div>
         {:else if !datos}
           <div class="vacio">Cargando…</div>

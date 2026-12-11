@@ -26,6 +26,17 @@ export const PULID_SPACE = () => env.PULID_SPACE || 'yanze/PuLID-FLUX';
 // El mismo InstantID con otro modelo base (RealVisXL V5.0 en vez de YamerMIX): un duplicado de
 // Moibe/InstantID2-Models con la variable BASE_MODEL del Space.
 export const FACEID_REALVIS_SPACE = () => env.FACEID_REALVIS_SPACE || 'Moibe/InstantID2-RealVis';
+// Laboratorio de InstantID (bandera «Face ID: comparar con el laboratorio»): más duplicados de
+// Moibe/InstantID2-Models, uno por casilla, separados por comas. Todas salen en la misma vuelta, cada
+// una con el modelo base que tenga su variable BASE_MODEL, y ese modelo se cambia desde /admin.
+export const FACEID_LAB_SPACES = () =>
+	(env.FACEID_LAB_SPACES || 'Moibe/InstantID2-Lab1,Moibe/InstantID2-Lab2,Moibe/InstantID2-Lab3')
+		.split(',')
+		.map((s) => s.trim())
+		.filter(Boolean);
+// Token de Hugging Face con permiso de escritura solo sobre esas casillas: con él, /admin les cambia
+// las variables. Ojo con el nombre: no empieza con HF_TOKEN_ porque esas son las cuentas de la rotación.
+export const HF_LAB_TOKEN = () => (env.HF_LAB_TOKEN || '').trim();
 
 // fal.ai, para la tercera imagen de esa comparación: FLUX.3 Image, que no tiene pesos abiertos y solo
 // se usa por API de pago. Sin FAL_KEY, su recuadro dice que falta la llave y lo demás sigue igual.

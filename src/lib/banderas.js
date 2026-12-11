@@ -218,7 +218,16 @@ export const BANDERAS = [
     tipo: 'si-no',
     porOmision: false,
     titulo: 'Face ID: comparar con InstantID + RealVisXL (solo administradores)',
-    descripcion: 'En «Face ID», junto a la imagen de InstantID (modelo base YamerMIX) sale la misma petición con el mismo InstantID pero con RealVisXL V5.0 de modelo base: mismas fotos, mismo prompt y mismos ajustes, para ver solo el efecto del modelo base. Lo genera el Space Moibe/InstantID2-RealVis. Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
+    descripcion: 'En «Face ID», junto a la imagen de InstantID (modelo base YamerMIX) sale la misma petición con el mismo InstantID pero con RealVisXL V5.0 de modelo base: mismas fotos, mismo prompt, misma semilla y mismos ajustes, para ver solo el efecto del modelo base. Lo genera el Space Moibe/InstantID2-RealVis. Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
+  },
+  {
+    grupo: 'secciones',
+    documento: 'avisos',
+    campo: 'faceid_lab',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Face ID: comparar con el laboratorio de InstantID (solo administradores)',
+    descripcion: 'En «Face ID» sale también la misma petición en cada casilla del laboratorio: el mismo InstantID con el modelo base que tenga cada una, todas en la misma vuelta, con las mismas fotos, el mismo prompt y la misma semilla. El modelo de cada casilla se cambia en la pestaña «Laboratorio». Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
   },
   {
     grupo: 'secciones',

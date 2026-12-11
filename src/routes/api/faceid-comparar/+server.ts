@@ -1,16 +1,20 @@
 import { error, json } from '@sveltejs/kit';
 import { FACEID_REALVIS_SPACE, MAX_IMAGEN_BYTES } from '$lib/server/config';
 import { CuotaAgotada, faceid, faceidFlux2, faceidPulid } from '$lib/server/imagenes';
-import { errorDeSpace, tokenDe, validarPrompt } from '$lib/server/rutas';
+import { modeloCargado, porQueNoGenera, spaceDeCasilla } from '$lib/server/laboratorio';
+import { errorDeSpace, semillaDe, tokenDe, validarPrompt } from '$lib/server/rutas';
 import { exigirAdmin } from '$lib/server/sesion';
 import { registrarUso } from '$lib/server/uso';
 
 // Comparación de Face ID (solo administradores; banderas «Face ID: comparar con …»).
-// multipart cara, pose, prompt, proveedor, modelo ('pulid' | 'flux2' | 'realvis') → { url }.
+// multipart cara, pose, prompt, proveedor, modelo ('pulid' | 'flux2' | 'realvis' | 'lab') → { url }.
 // PuLID solo usa la cara; FLUX.2 recibe las dos fotos como referencia; 'realvis' es el mismo
-// InstantID con RealVisXL de modelo base (FACEID_REALVIS_SPACE). Usan la cuota de GPU de la misma
-// cuenta de Hugging Face que la imagen de InstantID, pero no gastan crédito del usuario.
-const TAREAS = { pulid: 'faceid_pulid', flux2: 'faceid_flux2', realvis: 'faceid_realvis' } as const;
+// InstantID con RealVisXL de modelo base (FACEID_REALVIS_SPACE); 'lab' es una casilla del laboratorio
+// (campo `casilla`, desde 1) y además devuelve `modelo`, el modelo base que dice tener cargado.
+// Los InstantID usan la `seed` que mande la página (la misma que la imagen principal), para que lo
+// único distinto entre ellos sea el modelo base. Usan la cuota de GPU de la misma cuenta de Hugging
+// Face que la imagen de InstantID, pero no gastan crédito del usuario.
+const TAREAS = { pulid: 'faceid_pulid', flux2: 'faceid_flux2', realvis: 'faceid_realvis', lab: 'faceid_lab' } as const;
 
 export async function POST({ request }) {
 	const { uid } = await exigirAdmin(request);
@@ -21,7 +25,7 @@ export async function POST({ request }) {
 		error(400, { message: 'Se esperaba un formulario multipart', motivo: 'formato' });
 	}
 	const modelo = form.get('modelo');
-	if (modelo !== 'pulid' && modelo !== 'flux2' && modelo !== 'realvis') error(400, { message: 'Modelo desconocido', motivo: 'formato' });
+	if (typeof modelo !== 'string' || !Object.hasOwn(TAREAS, modelo)) error(400, { message: 'Modelo desconocido', motivo: 'formato' });
 	const cara = form.get('cara');
 	const pose = form.get('pose');
 	if (!(cara instanceof Blob) || !(pose instanceof Blob) || !cara.size || !pose.size) {
@@ -33,18 +37,28 @@ export async function POST({ request }) {
 	const prompt = validarPrompt(form.get('prompt'));
 	const proveedor = form.get('proveedor');
 	const token = tokenDe(proveedor);
-	const tarea = TAREAS[modelo];
+	const tarea = TAREAS[modelo as keyof typeof TAREAS];
+	const seed = semillaDe(form.get('seed'));
+	// La casilla del laboratorio: si su Space no existe o se está reiniciando, se dice sin esperar.
+	const space = modelo === 'lab' ? spaceDeCasilla(form.get('casilla')) : null;
+	if (space) {
+		const motivo = await porQueNoGenera(space);
+		if (motivo) error(503, { message: motivo, motivo: 'lab' });
+	}
 
 	const inicio = Date.now();
 	try {
-		const resultado =
-			modelo === 'pulid'
-				? await faceidPulid(cara, prompt, token)
-				: modelo === 'flux2'
-					? await faceidFlux2(cara, pose, prompt, token)
-					: await faceid(cara, pose, prompt, Math.floor(Math.random() * 2147483647), token, FACEID_REALVIS_SPACE());
+		let resultado: { url: string; modelo?: string | null };
+		if (modelo === 'pulid') resultado = await faceidPulid(cara, prompt, token);
+		else if (modelo === 'flux2') resultado = await faceidFlux2(cara, pose, prompt, token);
+		else if (modelo === 'realvis') resultado = await faceid(cara, pose, prompt, seed, token, FACEID_REALVIS_SPACE());
+		else {
+			// El modelo se pregunta a la par: no usa GPU ni cola.
+			const [imagen, base] = await Promise.all([faceid(cara, pose, prompt, seed, token, space!), modeloCargado(space!)]);
+			resultado = { ...imagen, modelo: base?.modelo ?? null };
+		}
 		const segundos = (Date.now() - inicio) / 1000;
-		console.info(`[${tarea}] ok con ${proveedor} en ${segundos.toFixed(1)}s`);
+		console.info(`[${tarea}] ok con ${proveedor} en ${segundos.toFixed(1)}s${space ? ` (${space})` : ''}`);
 		registrarUso(proveedor, tarea, 'ok', uid, segundos);
 		return json(resultado);
 	} catch (e) {

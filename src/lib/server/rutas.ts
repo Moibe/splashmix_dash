@@ -26,6 +26,13 @@ export function tokenDe(proveedor: unknown): string {
 	return token;
 }
 
+// La semilla que manda la página (la comparación de Face ID usa la misma en todos los InstantID) o,
+// si no manda una válida, una al azar.
+export function semillaDe(valor: unknown): number {
+	const n = typeof valor === 'string' && /^\d{1,10}$/.test(valor) ? Number(valor) : NaN;
+	return Number.isSafeInteger(n) && n <= 2147483647 ? n : Math.floor(Math.random() * 2147483647);
+}
+
 export async function leerJson(request: Request): Promise<Record<string, unknown>> {
 	try {
 		const datos = await request.json();

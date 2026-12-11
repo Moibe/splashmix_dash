@@ -56,12 +56,19 @@
   // Comparación FLUX.2 vs FLUX.3 (bandera «Comparar con FLUX.3»): solo para quien el servidor reconoce
   // como administrador; el servidor lo vuelve a revisar en /api/comparar.
   let esAdmin = $state(false)
+  // Cuántas casillas tiene el laboratorio de InstantID (bandera «Face ID: comparar con el laboratorio»).
+  let casillasLab = $state(0)
   $effect(() => {
     const uid = $user?.uid
     esAdmin = false
+    casillasLab = 0
     if (!uid) return
     getJSON('/admin/yo')
-      .then((r) => { if ($user?.uid === uid) esAdmin = r?.admin === true })
+      .then((r) => {
+        if ($user?.uid !== uid) return
+        esAdmin = r?.admin === true
+        casillasLab = esAdmin && Number.isInteger(r?.casillasLab) ? r.casillasLab : 0
+      })
       .catch(() => {})
   })
   // La imagen de FLUX.3 de la última generación: { estado: 'generando' | 'lista' | 'error', url,
@@ -76,13 +83,23 @@
   let faceComparaFlux2 = $state(null)
   // El mismo InstantID con RealVisXL de modelo base (bandera «Face ID: comparar con InstantID + RealVisXL»).
   let faceComparaRealvis = $state(null)
+  // Una por casilla del laboratorio, en orden; además de lo de las otras lleva `modelo`, el modelo base
+  // que dijo tener cargado su Space. [] = no se está comparando.
+  let faceComparaLab = $state([])
   let segundosInstantid = $state(null)
   // Cuántos recuadros lleva la comparación de Face ID (InstantID más los que se prendieron).
-  let recuadrosFaceid = $derived(1 + [faceComparaPulid, faceComparaFlux2, faceComparaRealvis].filter(Boolean).length)
-  // Cuál se ve en grande: null, 'klein', 'pro', 'pulid' o 'flux2-faceid'.
+  let recuadrosFaceid = $derived(1 + [faceComparaPulid, faceComparaFlux2, faceComparaRealvis].filter(Boolean).length + faceComparaLab.length)
+  // Cuál se ve en grande: null, 'klein', 'pro', 'pulid', 'flux2-faceid', 'realvis' o 'lab1', 'lab2'…
   let ampliadaComparada = $state(null)
   let urlAmpliada = $derived(
-    ({ klein: comparacion, pro: comparacionPro, pulid: faceComparaPulid, 'flux2-faceid': faceComparaFlux2, realvis: faceComparaRealvis })[ampliadaComparada]?.url ?? null
+    ({
+      klein: comparacion,
+      pro: comparacionPro,
+      pulid: faceComparaPulid,
+      'flux2-faceid': faceComparaFlux2,
+      realvis: faceComparaRealvis,
+      ...Object.fromEntries(faceComparaLab.map((c, i) => [`lab${i + 1}`, c]))
+    })[ampliadaComparada]?.url ?? null
   )
 
   let name = 'Svelte Moibe'
@@ -635,9 +652,14 @@
     const compararPulid = esAdmin && avisos.faceid_pulid === true
     const compararFlux2 = esAdmin && avisos.faceid_flux2 === true
     const compararRealvis = esAdmin && avisos.faceid_realvis === true
+    const compararLab = esAdmin && avisos.faceid_lab === true && casillasLab > 0
+    // Los InstantID de la comparación usan la misma semilla que la imagen principal: así lo único
+    // distinto entre ellos es el modelo base.
+    const semilla = compararRealvis || compararLab ? String(Math.floor(Math.random() * 2147483647)) : null
     faceComparaPulid = null
     faceComparaFlux2 = null
     faceComparaRealvis = null
+    faceComparaLab = []
     segundosInstantid = null
     ampliadaComparada = null
 
@@ -692,11 +714,17 @@
           formData.append("pose", poseBlob, "pose.png")
           formData.append("prompt", textContent.trim())
           formData.append("proveedor", selectedProvider)
+          if (semilla) formData.append("seed", semilla)
 
           // Las de la comparación salen a la par, una sola vez aunque InstantID reintente.
           if (compararPulid && !faceComparaPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), selectedProvider)
           if (compararFlux2 && !faceComparaFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), selectedProvider)
-          if (compararRealvis && !faceComparaRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), selectedProvider)
+          if (compararRealvis && !faceComparaRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), selectedProvider, { seed: semilla })
+          if (compararLab && faceComparaLab.length === 0) {
+            for (let casilla = 1; casilla <= casillasLab; casilla++) {
+              lanzarFaceidComparada('lab', faceBlob, poseBlob, textContent.trim(), selectedProvider, { seed: semilla, casilla })
+            }
+          }
           const inicioInstantid = Date.now()
           const result = await postForm("/faceid", formData)
           segundosInstantid = (Date.now() - inicioInstantid) / 1000
@@ -780,12 +808,16 @@
       .then((r) => {
         if (!r?.url) throw new Error('No llegó la imagen')
         if (!vigente()) return
-        poner({ vuelta, modo, estado: 'lista', url: r.url, prompt: r.prompt ?? null, error: null, segundos: (Date.now() - inicio) / 1000 })
+        poner({ vuelta, modo, estado: 'lista', url: r.url, prompt: r.prompt ?? null, modelo: r.modelo ?? null, error: null, segundos: (Date.now() - inicio) / 1000 })
       })
       .catch((err) => {
         console.warn(`⚠️ ${nombre} no generó:`, err?.message)
         if (!vigente()) return
-        const texto = err?.motivo === 'sin_fal' ? 'Falta la llave FAL_KEY en el .env del servidor.' : $t(`errores.${casoDeError(err)}`)
+        // Las del laboratorio traen del servidor un motivo ya escrito (no existe el Space, se está reiniciando…).
+        const texto =
+          err?.motivo === 'sin_fal' ? 'Falta la llave FAL_KEY en el .env del servidor.'
+          : err?.motivo === 'lab' && err?.message ? err.message
+          : $t(`errores.${casoDeError(err)}`)
         poner({ vuelta, modo, estado: 'error', url: null, prompt: null, error: texto, segundos: (Date.now() - inicio) / 1000 })
       })
   }
@@ -798,8 +830,9 @@
     lanzarComparada('FLUX.3 Image', () => generarImagenFlux3Pro(pedido), pedido.modo, () => comparacionPro, (v) => (comparacionPro = v))
   }
 
-  // Face ID: la misma petición con otro modelo ('pulid' o 'flux2'), con las mismas fotos y cuenta.
-  function lanzarFaceidComparada(modelo, cara, pose, prompt, proveedor) {
+  // Face ID: la misma petición con otro modelo ('pulid', 'flux2', 'realvis' o 'lab'), con las mismas
+  // fotos y cuenta. `extra`: la semilla compartida de los InstantID y, para 'lab', la casilla (desde 1).
+  function lanzarFaceidComparada(modelo, cara, pose, prompt, proveedor, extra = {}) {
     const llamada = () => {
       const datos = new FormData()
       datos.append('cara', cara, 'face.png')
@@ -807,12 +840,21 @@
       datos.append('prompt', prompt)
       datos.append('proveedor', proveedor)
       datos.append('modelo', modelo)
+      if (extra.seed) datos.append('seed', extra.seed)
+      if (extra.casilla) datos.append('casilla', String(extra.casilla))
       return postForm('/faceid-comparar', datos)
     }
     if (modelo === 'pulid') lanzarComparada('PuLID-FLUX', llamada, null, () => faceComparaPulid, (v) => (faceComparaPulid = v))
     else if (modelo === 'realvis') lanzarComparada('InstantID + RealVisXL', llamada, null, () => faceComparaRealvis, (v) => (faceComparaRealvis = v))
+    else if (modelo === 'lab') {
+      const i = extra.casilla - 1
+      lanzarComparada(`Laboratorio ${extra.casilla}`, llamada, null, () => faceComparaLab[i], (v) => (faceComparaLab[i] = v))
+    }
     else lanzarComparada('FLUX.2 (Face ID)', llamada, null, () => faceComparaFlux2, (v) => (faceComparaFlux2 = v))
   }
+
+  // El título del recuadro de una casilla: con el modelo que dijo tener cargado, sin el usuario del repo.
+  const tituloLab = (c, i) => `Lab ${i + 1}${c.modelo ? ` · InstantID + ${c.modelo.split('/').pop()}` : ''}`
 
   function descargarComparada(url, nombre) {
     if (!url) return
@@ -3141,11 +3183,14 @@
 
     {#if recuadrosFaceid > 1 && !isLoading}
     <!-- Comparación de Face ID (solo administradores): las mismas fotos y prompt con otros modelos. -->
-    <div class="comparacion" class:tres={recuadrosFaceid === 3} class:cuatro={recuadrosFaceid === 4}>
+    <!-- Tres columnas desde 5 recuadros; con 4, dos filas de dos. -->
+    <div class="comparacion" class:tres={recuadrosFaceid === 3 || recuadrosFaceid >= 5} class:cuatro={recuadrosFaceid === 4}>
       <p class="comparacion-modo">
         {faceComparaPulid ? 'PuLID solo usa la foto de la cara.' : ''}
         {faceComparaFlux2 ? 'FLUX.2 recibe las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
         {faceComparaRealvis ? 'InstantID + RealVisXL es el mismo InstantID con otro modelo base.' : ''}
+        {faceComparaLab.length ? 'Cada «Lab» es el mismo InstantID con el modelo base de su casilla.' : ''}
+        {faceComparaRealvis || faceComparaLab.length ? 'Todos los InstantID usan la misma semilla.' : ''}
       </p>
       <figure class="comparada">
         <figcaption>
@@ -3170,6 +3215,9 @@
       {#if faceComparaRealvis}
         {@render comparada(faceComparaRealvis, 'InstantID + RealVisXL', 'realvis', '')}
       {/if}
+      {#each faceComparaLab as c, i (i)}
+        {@render comparada(c, tituloLab(c, i), `lab${i + 1}`, '')}
+      {/each}
       {#if faceComparaFlux2}
         {@render comparada(faceComparaFlux2, 'FLUX.2 [dev]', 'flux2-faceid', '')}
       {/if}
