@@ -69,12 +69,14 @@ export async function postForm(ruta, formData) {
 
 // Genera con FLUX.2 usando el token del proveedor elegido. Devuelve { url, seed }.
 // Si ese proveedor se quedó sin GPU lanza ApiError con motivo 'cuota_gpu'.
-export function generarImagen({ prompt, seed, randomize_seed, proveedor }) {
-  return postJSON('/generar', { prompt, seed, randomize_seed, proveedor })
+// `reescribir` (solo lo atiende para un administrador): que el Space enriquezca el prompt antes.
+export function generarImagen({ prompt, seed, randomize_seed, proveedor, reescribir = false }) {
+  return postJSON('/generar', { prompt, seed, randomize_seed, proveedor, ...(reescribir ? { reescribir: true } : {}) })
 }
 
-// La misma imagen con FLUX.3 Image Klein, para compararla (solo administradores).
-// Devuelve { url, seed, prompt }, donde prompt es el que el Space usó de verdad (lo reescribe).
-export function generarImagenFlux3({ prompt, seed, randomize_seed, proveedor }) {
-  return postJSON('/comparar', { prompt, seed, randomize_seed, proveedor })
+// La misma imagen con FLUX.3 Image Klein, para compararla (solo administradores). modo 'tal_cual' =
+// sin que su Space reescriba el prompt; 'reescrito' = con su reescritor.
+// Devuelve { url, seed, prompt }, donde prompt es el que el Space usó de verdad.
+export function generarImagenFlux3({ prompt, seed, randomize_seed, proveedor, modo }) {
+  return postJSON('/comparar', { prompt, seed, randomize_seed, proveedor, modo })
 }

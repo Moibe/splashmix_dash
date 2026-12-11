@@ -58,7 +58,9 @@ export function urlDeArchivo(resultado: unknown, base: string): string | null {
 }
 
 // Texto a imagen con FLUX.2. Devuelve la URL pública de la imagen y la semilla usada.
-export async function generar(prompt: string, seed: number, randomizeSeed: boolean, token?: string) {
+// Con `reescribir`, el Space primero enriquece el prompt con su propio modelo (prompt upsampling, con
+// el token del Space: no gasta cuota de la cuenta); no dice cómo quedó.
+export async function generar(prompt: string, seed: number, randomizeSeed: boolean, token?: string, reescribir = false) {
 	const datos = await predecir(FLUX_SPACE(), token, '/infer', {
 		prompt,
 		input_images: [],
@@ -68,7 +70,7 @@ export async function generar(prompt: string, seed: number, randomizeSeed: boole
 		height: 1024,
 		num_inference_steps: 30,
 		guidance_scale: 4,
-		prompt_upsampling: false
+		prompt_upsampling: reescribir
 	});
 	const url = urlDeArchivo(datos?.[0], FLUX_SPACE());
 	if (!url) throw new Error('El Space no devolvió una imagen');
@@ -77,10 +79,17 @@ export async function generar(prompt: string, seed: number, randomizeSeed: boole
 
 // Texto a imagen con FLUX.3 Image Klein, para comparar con FLUX.2. Su Space reescribe el prompt
 // (más detallado y en inglés) aunque se le pida que no: el que usó de verdad regresa en `prompt`.
-export async function generarFlux3(prompt: string, seed: number, randomizeSeed: boolean, token?: string) {
+// La única excepción de su código es un prompt que termina en una tabla de cajas con al menos una
+// que no cubra toda la imagen. Con `tal_cual` se le agrega una: la escena en el centro (90 % del
+// cuadro) descrita con el mismo texto, para que el prompt le llegue sin reescribir.
+export function conCajaTalCual(prompt: string): string {
+	return `${prompt} ${JSON.stringify([{ id: 'escena_1', bbox: [50, 50, 950, 950], desc: prompt }])}`;
+}
+
+export async function generarFlux3(prompt: string, seed: number, randomizeSeed: boolean, token?: string, talCual = false) {
 	const src = FLUX3_SPACE();
 	const datos = await predecir(src, token, '/generate', {
-		prompt,
+		prompt: talCual ? conCajaTalCual(prompt) : prompt,
 		input_images: [],
 		mode_choice: 'Distilled (16 steps)',
 		seed,

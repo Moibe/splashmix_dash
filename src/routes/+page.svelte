@@ -741,19 +741,20 @@
   let vueltaFlux3 = 0
   function lanzarFlux3(pedido) {
     const vuelta = ++vueltaFlux3
-    comparacion = { vuelta, estado: 'generando', url: null, segundos: null, prompt: null, error: null }
+    const modo = pedido.modo
+    comparacion = { vuelta, modo, estado: 'generando', url: null, segundos: null, prompt: null, error: null }
     const inicio = Date.now()
     const vigente = () => comparacion?.vuelta === vuelta
     generarImagenFlux3(pedido)
       .then((r) => {
         if (!r?.url) throw new Error('El Space no devolvió una imagen')
         if (!vigente()) return
-        comparacion = { vuelta, estado: 'lista', url: r.url, prompt: r.prompt ?? null, error: null, segundos: (Date.now() - inicio) / 1000 }
+        comparacion = { vuelta, modo, estado: 'lista', url: r.url, prompt: r.prompt ?? null, error: null, segundos: (Date.now() - inicio) / 1000 }
       })
       .catch((err) => {
         console.warn('⚠️ FLUX.3 no generó:', err?.message)
         if (!vigente()) return
-        comparacion = { vuelta, estado: 'error', url: null, prompt: null, error: $t(`errores.${casoDeError(err)}`), segundos: (Date.now() - inicio) / 1000 }
+        comparacion = { vuelta, modo, estado: 'error', url: null, prompt: null, error: $t(`errores.${casoDeError(err)}`), segundos: (Date.now() - inicio) / 1000 }
       })
   }
 
@@ -834,7 +835,9 @@
     generatedImage = null
     showFullImage = false
     // Con la bandera prendida, un administrador ve además la misma imagen hecha con FLUX.3.
-    const comparar = !sinCuenta && esAdmin && avisos.comparar_flux3
+    // 'tal_cual' (los dos reciben el prompt sin reescribir) o 'reescrito' (cada Space lo enriquece).
+    const modoComparar = avisos.comparar_flux3 === 'tal_cual' || avisos.comparar_flux3 === 'reescrito' ? avisos.comparar_flux3 : null
+    const comparar = !sinCuenta && esAdmin && modoComparar !== null
     comparacion = null
     segundosFlux2 = null
     ampliadaFlux3 = false
@@ -972,9 +975,9 @@
             proveedor: selectedProvider
           }
           // FLUX.3 sale a la par con el mismo prompt, semilla y cuenta; una sola vez aunque FLUX.2 reintente.
-          if (comparar && !comparacion) lanzarFlux3(pedido)
+          if (comparar && !comparacion) lanzarFlux3({ ...pedido, modo: modoComparar })
           const inicioFlux2 = Date.now()
-          const result = await generarImagen(pedido)
+          const result = await generarImagen({ ...pedido, reescribir: comparar && modoComparar === 'reescrito' })
           segundosFlux2 = (Date.now() - inicioFlux2) / 1000
 
           console.log('📦 Respuesta del servidor:', result)
@@ -1731,6 +1734,20 @@
     .comparacion {
       grid-template-columns: 1fr;
     }
+  }
+
+  .comparacion-modo {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: center;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.75);
+  }
+
+  .comparada-aviso {
+    margin: 0;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.7);
   }
 
   .comparada {
@@ -2866,6 +2883,9 @@
   {#if comparacion && !isLoading}
   <!-- Comparación (solo administradores): la misma petición con FLUX.2 y con FLUX.3, lado a lado. -->
   <div class="comparacion">
+    <p class="comparacion-modo">
+      {comparacion.modo === 'tal_cual' ? 'Los dos recibieron tu prompt tal cual.' : 'Cada uno reescribió tu prompt con su propio modelo antes de generar.'}
+    </p>
     <figure class="comparada">
       <figcaption>
         <strong>FLUX.2 [dev]</strong>
@@ -2879,6 +2899,9 @@
             <button class="action-btn" onclick={downloadImage} title="Descargar imagen" aria-label="Descargar la imagen de FLUX.2">⬇️</button>
           </div>
         </div>
+        {#if comparacion.modo === 'reescrito'}
+          <p class="comparada-aviso">Su Space no dice cómo quedó el prompt reescrito.</p>
+        {/if}
       {:else}
         <p class="comparada-nota">No salió: el motivo está arriba.</p>
       {/if}
@@ -2898,7 +2921,7 @@
         </div>
         {#if comparacion.prompt}
           <details class="comparada-prompt">
-            <summary>El prompt que usó (su Space lo reescribe)</summary>
+            <summary>{comparacion.modo === 'tal_cual' ? 'Lo que recibió (tu prompt y la caja que evita que lo reescriba)' : 'Cómo quedó el prompt reescrito'}</summary>
             <p>{comparacion.prompt}</p>
           </details>
         {/if}

@@ -182,10 +182,16 @@ export const BANDERAS = [
     grupo: 'secciones',
     documento: 'avisos',
     campo: 'comparar_flux3',
-    tipo: 'si-no',
-    porOmision: false,
+    tipo: 'opcion',
+    opciones: [
+      { valor: 'no', etiqueta: 'Apagada' },
+      { valor: 'tal_cual', etiqueta: 'Tu prompt tal cual', marca: 'comparando' },
+      { valor: 'reescrito', etiqueta: 'Los dos lo reescriben', marca: 'comparando' }
+    ],
+    porOmision: 'no',
     titulo: 'Comparar con FLUX.3 (solo administradores)',
-    descripcion: 'En «Imagen», cada prompt de un administrador se genera a la vez con FLUX.2 [dev] y con FLUX.3 Image Klein, y las dos imágenes salen lado a lado, cada una con lo que tardó. Nadie más lo ve: los demás siguen con una sola imagen de FLUX.2. Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las dos.'
+    descripcion: 'En «Imagen», cada prompt de un administrador se genera a la vez con FLUX.2 [dev] y con FLUX.3 Image Klein, y las dos imágenes salen lado a lado, cada una con lo que tardó. Nadie más lo ve: los demás siguen con una sola imagen de FLUX.2. Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las dos.',
+    detalle: 'El Space de FLUX.3 siempre reescribe el prompt (más largo y en inglés), salvo que termine en una tabla de cajas. «Tu prompt tal cual»: a FLUX.3 se le agrega una caja que cubre el centro de la imagen con tu mismo texto, así recibe tu prompt sin reescribir; FLUX.2 lo recibe tal cual. «Los dos lo reescriben»: FLUX.3 con su reescritor y FLUX.2 con el suyo (prompt upsampling de su Space, que no dice cómo quedó).'
   },
   {
     grupo: 'avisos',
