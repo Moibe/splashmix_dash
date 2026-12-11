@@ -23,6 +23,9 @@ export const FLUX3_SPACE = () => env.FLUX3_SPACE || 'black-forest-labs/flux-3-im
 // Comparación de Face ID que ven los administradores: PuLID para FLUX (solo usa la foto de la cara).
 // FLUX.2, el otro de esa comparación, usa FLUX_SPACE con las dos fotos como referencia.
 export const PULID_SPACE = () => env.PULID_SPACE || 'yanze/PuLID-FLUX';
+// El mismo InstantID con otro modelo base (RealVisXL V5.0 en vez de YamerMIX): un duplicado de
+// Moibe/InstantID2-Models con la variable BASE_MODEL del Space.
+export const FACEID_REALVIS_SPACE = () => env.FACEID_REALVIS_SPACE || 'Moibe/InstantID2-RealVis';
 
 // fal.ai, para la tercera imagen de esa comparación: FLUX.3 Image, que no tiene pesos abiertos y solo
 // se usa por API de pago. Sin FAL_KEY, su recuadro dice que falta la llave y lo demás sigue igual.

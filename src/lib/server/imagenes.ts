@@ -163,8 +163,8 @@ export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token?
 
 // Imagen con la cara de una foto y la pose de otra (InstantID). Devuelve la imagen como data URL,
 // porque el Space puede ser privado y sus archivos no se ven sin token.
-export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: number, token?: string) {
-	const src = FACEID_SPACE();
+// `src`: otro Space de InstantID con el mismo código (el de la comparación con otro modelo base).
+export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: number, token?: string, src = FACEID_SPACE()) {
 	const datos = await predecir(src, token, '/generate_image', [
 		handle_file(cara),
 		handle_file(pose),

@@ -74,11 +74,15 @@
   // petición con PuLID-FLUX y con FLUX.2, junto a la de InstantID. null = no se está comparando.
   let faceComparaPulid = $state(null)
   let faceComparaFlux2 = $state(null)
+  // El mismo InstantID con RealVisXL de modelo base (bandera «Face ID: comparar con InstantID + RealVisXL»).
+  let faceComparaRealvis = $state(null)
   let segundosInstantid = $state(null)
+  // Cuántos recuadros lleva la comparación de Face ID (InstantID más los que se prendieron).
+  let recuadrosFaceid = $derived(1 + [faceComparaPulid, faceComparaFlux2, faceComparaRealvis].filter(Boolean).length)
   // Cuál se ve en grande: null, 'klein', 'pro', 'pulid' o 'flux2-faceid'.
   let ampliadaComparada = $state(null)
   let urlAmpliada = $derived(
-    ({ klein: comparacion, pro: comparacionPro, pulid: faceComparaPulid, 'flux2-faceid': faceComparaFlux2 })[ampliadaComparada]?.url ?? null
+    ({ klein: comparacion, pro: comparacionPro, pulid: faceComparaPulid, 'flux2-faceid': faceComparaFlux2, realvis: faceComparaRealvis })[ampliadaComparada]?.url ?? null
   )
 
   let name = 'Svelte Moibe'
@@ -630,8 +634,10 @@
     // Con sus banderas prendidas, un administrador ve además la misma imagen con PuLID y con FLUX.2.
     const compararPulid = esAdmin && avisos.faceid_pulid === true
     const compararFlux2 = esAdmin && avisos.faceid_flux2 === true
+    const compararRealvis = esAdmin && avisos.faceid_realvis === true
     faceComparaPulid = null
     faceComparaFlux2 = null
+    faceComparaRealvis = null
     segundosInstantid = null
     ampliadaComparada = null
 
@@ -690,6 +696,7 @@
           // Las de la comparación salen a la par, una sola vez aunque InstantID reintente.
           if (compararPulid && !faceComparaPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), selectedProvider)
           if (compararFlux2 && !faceComparaFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), selectedProvider)
+          if (compararRealvis && !faceComparaRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), selectedProvider)
           const inicioInstantid = Date.now()
           const result = await postForm("/faceid", formData)
           segundosInstantid = (Date.now() - inicioInstantid) / 1000
@@ -803,6 +810,7 @@
       return postForm('/faceid-comparar', datos)
     }
     if (modelo === 'pulid') lanzarComparada('PuLID-FLUX', llamada, null, () => faceComparaPulid, (v) => (faceComparaPulid = v))
+    else if (modelo === 'realvis') lanzarComparada('InstantID + RealVisXL', llamada, null, () => faceComparaRealvis, (v) => (faceComparaRealvis = v))
     else lanzarComparada('FLUX.2 (Face ID)', llamada, null, () => faceComparaFlux2, (v) => (faceComparaFlux2 = v))
   }
 
@@ -1785,6 +1793,11 @@
   .comparacion.tres {
     max-width: 1400px;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* Cuatro: dos filas de dos, para que cada imagen siga viéndose grande. */
+  .comparacion.cuatro {
+    max-width: 1100px;
   }
 
   @media (max-width: 1000px) {
@@ -3126,16 +3139,17 @@
       </div>
     {/if}
 
-    {#if (faceComparaPulid || faceComparaFlux2) && !isLoading}
+    {#if recuadrosFaceid > 1 && !isLoading}
     <!-- Comparación de Face ID (solo administradores): las mismas fotos y prompt con otros modelos. -->
-    <div class="comparacion" class:tres={faceComparaPulid !== null && faceComparaFlux2 !== null}>
+    <div class="comparacion" class:tres={recuadrosFaceid === 3} class:cuatro={recuadrosFaceid === 4}>
       <p class="comparacion-modo">
         {faceComparaPulid ? 'PuLID solo usa la foto de la cara.' : ''}
         {faceComparaFlux2 ? 'FLUX.2 recibe las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
+        {faceComparaRealvis ? 'InstantID + RealVisXL es el mismo InstantID con otro modelo base.' : ''}
       </p>
       <figure class="comparada">
         <figcaption>
-          <strong>InstantID (el actual)</strong>
+          <strong>InstantID + YamerMIX (el actual)</strong>
           {#if segundosInstantid !== null}<span>{segundosInstantid.toFixed(1)} s</span>{/if}
         </figcaption>
         {#if faceIDGeneratedImage}
@@ -3152,6 +3166,9 @@
       </figure>
       {#if faceComparaPulid}
         {@render comparada(faceComparaPulid, 'PuLID-FLUX', 'pulid', '')}
+      {/if}
+      {#if faceComparaRealvis}
+        {@render comparada(faceComparaRealvis, 'InstantID + RealVisXL', 'realvis', '')}
       {/if}
       {#if faceComparaFlux2}
         {@render comparada(faceComparaFlux2, 'FLUX.2 [dev]', 'flux2-faceid', '')}
