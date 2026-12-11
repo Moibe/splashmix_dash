@@ -196,6 +196,24 @@ export const BANDERAS = [
   {
     grupo: 'secciones',
     documento: 'avisos',
+    campo: 'faceid_pulid',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Face ID: comparar con PuLID-FLUX (solo administradores)',
+    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con PuLID para FLUX (yanze/PuLID-FLUX, sobre FLUX.1 Krea [dev]). PuLID solo toma la identidad de la foto de la cara: la foto de la pose no la usa. Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
+  },
+  {
+    grupo: 'secciones',
+    documento: 'avisos',
+    campo: 'faceid_flux2',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Face ID: comparar con FLUX.2 (solo administradores)',
+    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.2 [dev], que recibe las dos fotos como imágenes de referencia y, después de tu prompt, la indicación «Use the face and identity of the person in image 1, in the pose of the person in image 2.». Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
+  },
+  {
+    grupo: 'secciones',
+    documento: 'avisos',
     campo: 'comparar_flux3_pro',
     tipo: 'si-no',
     porOmision: false,

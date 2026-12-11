@@ -70,9 +70,16 @@
   // La tercera (bandera «Comparar también con FLUX.3 Image»): FLUX.3 Image por fal.ai, de pago.
   let comparacionPro = $state(null)
   let segundosFlux2 = $state(null)
-  // Cuál se ve en grande: null, 'klein' o 'pro'.
+  // Comparación de Face ID (banderas «Face ID: comparar con …», solo administradores): la misma
+  // petición con PuLID-FLUX y con FLUX.2, junto a la de InstantID. null = no se está comparando.
+  let faceComparaPulid = $state(null)
+  let faceComparaFlux2 = $state(null)
+  let segundosInstantid = $state(null)
+  // Cuál se ve en grande: null, 'klein', 'pro', 'pulid' o 'flux2-faceid'.
   let ampliadaComparada = $state(null)
-  let urlAmpliada = $derived(ampliadaComparada === 'klein' ? comparacion?.url : ampliadaComparada === 'pro' ? comparacionPro?.url : null)
+  let urlAmpliada = $derived(
+    ({ klein: comparacion, pro: comparacionPro, pulid: faceComparaPulid, 'flux2-faceid': faceComparaFlux2 })[ampliadaComparada]?.url ?? null
+  )
 
   let name = 'Svelte Moibe'
   let textContent = $state('')
@@ -620,6 +627,13 @@
     empezarAvance(20)
     isLoading = true
     error = null
+    // Con sus banderas prendidas, un administrador ve además la misma imagen con PuLID y con FLUX.2.
+    const compararPulid = esAdmin && avisos.faceid_pulid === true
+    const compararFlux2 = esAdmin && avisos.faceid_flux2 === true
+    faceComparaPulid = null
+    faceComparaFlux2 = null
+    segundosInstantid = null
+    ampliadaComparada = null
 
     try {
       // Como en «Imagen»: si ya le toca la oferta de compra, se le enseña en vez de generar.
@@ -673,7 +687,12 @@
           formData.append("prompt", textContent.trim())
           formData.append("proveedor", selectedProvider)
 
+          // Las de la comparación salen a la par, una sola vez aunque InstantID reintente.
+          if (compararPulid && !faceComparaPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), selectedProvider)
+          if (compararFlux2 && !faceComparaFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), selectedProvider)
+          const inicioInstantid = Date.now()
           const result = await postForm("/faceid", formData)
+          segundosInstantid = (Date.now() - inicioInstantid) / 1000
           imageUrl = result?.url || null
 
           if (!imageUrl) {
@@ -770,6 +789,21 @@
 
   function lanzarFlux3Pro(pedido) {
     lanzarComparada('FLUX.3 Image', () => generarImagenFlux3Pro(pedido), pedido.modo, () => comparacionPro, (v) => (comparacionPro = v))
+  }
+
+  // Face ID: la misma petición con otro modelo ('pulid' o 'flux2'), con las mismas fotos y cuenta.
+  function lanzarFaceidComparada(modelo, cara, pose, prompt, proveedor) {
+    const llamada = () => {
+      const datos = new FormData()
+      datos.append('cara', cara, 'face.png')
+      datos.append('pose', pose, 'pose.png')
+      datos.append('prompt', prompt)
+      datos.append('proveedor', proveedor)
+      datos.append('modelo', modelo)
+      return postForm('/faceid-comparar', datos)
+    }
+    if (modelo === 'pulid') lanzarComparada('PuLID-FLUX', llamada, null, () => faceComparaPulid, (v) => (faceComparaPulid = v))
+    else lanzarComparada('FLUX.2 (Face ID)', llamada, null, () => faceComparaFlux2, (v) => (faceComparaFlux2 = v))
   }
 
   function descargarComparada(url, nombre) {
@@ -2713,6 +2747,35 @@
 {/if}
 
 <main>
+  <!-- Un recuadro de las comparaciones de modelos (Imagen y Face ID, solo administradores). -->
+  {#snippet comparada(c, titulo, clave, resumenPrompt)}
+  <figure class="comparada">
+    <figcaption>
+      <strong>{titulo}</strong>
+      {#if c.segundos !== null}<span>{c.segundos.toFixed(1)} s</span>{/if}
+    </figcaption>
+    {#if c.estado === 'lista'}
+      <div class="image-wrapper">
+        <img src={c.url} alt="Imagen de {titulo}" ondblclick={() => ampliadaComparada = clave} />
+        <div class="image-actions">
+          <button class="action-btn" onclick={() => ampliadaComparada = clave} title="Ver en grande" aria-label="Ver en grande la imagen de {titulo}">⤢</button>
+          <button class="action-btn" onclick={() => descargarComparada(c.url, clave)} title="Descargar imagen" aria-label="Descargar la imagen de {titulo}">⬇️</button>
+        </div>
+      </div>
+      {#if c.prompt}
+        <details class="comparada-prompt">
+          <summary>{resumenPrompt}</summary>
+          <p>{c.prompt}</p>
+        </details>
+      {/if}
+    {:else if c.estado === 'generando'}
+      <div class="comparada-espera" role="status"><span class="comparada-giro"></span>Generando…</div>
+    {:else}
+      <p class="comparada-nota">{c.error}</p>
+    {/if}
+  </figure>
+  {/snippet}
+
   <FondoCristal bind:this={fondo} bind:activo={fondoAnimado} cargando={isLoading || arrancando} />
   <!-- La cabecera (logo, idioma, cuenta) sale solo con la sesión de Google iniciada. -->
   {#if $user}
@@ -2936,33 +2999,6 @@
         <p class="comparada-nota">No salió: el motivo está arriba.</p>
       {/if}
     </figure>
-    {#snippet comparada(c, titulo, clave, resumenPrompt)}
-    <figure class="comparada">
-      <figcaption>
-        <strong>{titulo}</strong>
-        {#if c.segundos !== null}<span>{c.segundos.toFixed(1)} s</span>{/if}
-      </figcaption>
-      {#if c.estado === 'lista'}
-        <div class="image-wrapper">
-          <img src={c.url} alt="Imagen de {titulo}" ondblclick={() => ampliadaComparada = clave} />
-          <div class="image-actions">
-            <button class="action-btn" onclick={() => ampliadaComparada = clave} title="Ver en grande" aria-label="Ver en grande la imagen de {titulo}">⤢</button>
-            <button class="action-btn" onclick={() => descargarComparada(c.url, clave)} title="Descargar imagen" aria-label="Descargar la imagen de {titulo}">⬇️</button>
-          </div>
-        </div>
-        {#if c.prompt}
-          <details class="comparada-prompt">
-            <summary>{resumenPrompt}</summary>
-            <p>{c.prompt}</p>
-          </details>
-        {/if}
-      {:else if c.estado === 'generando'}
-        <div class="comparada-espera" role="status"><span class="comparada-giro"></span>Generando…</div>
-      {:else}
-        <p class="comparada-nota">{c.error}</p>
-      {/if}
-    </figure>
-    {/snippet}
     {@render comparada(comparacion, 'FLUX.3 Klein', 'klein', comparacion.modo === 'tal_cual' ? 'Lo que recibió (tu prompt y la caja que evita que lo reescriba)' : 'Cómo quedó el prompt reescrito')}
     {#if comparacionPro}
       {@render comparada(comparacionPro, 'FLUX.3 Image', 'pro', 'Cómo quedó el prompt expandido')}
@@ -3089,9 +3125,42 @@
         <div class="progress-fill" style="width: {progress}%"></div>
       </div>
     {/if}
+
+    {#if (faceComparaPulid || faceComparaFlux2) && !isLoading}
+    <!-- Comparación de Face ID (solo administradores): las mismas fotos y prompt con otros modelos. -->
+    <div class="comparacion" class:tres={faceComparaPulid !== null && faceComparaFlux2 !== null}>
+      <p class="comparacion-modo">
+        {faceComparaPulid ? 'PuLID solo usa la foto de la cara.' : ''}
+        {faceComparaFlux2 ? 'FLUX.2 recibe las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
+      </p>
+      <figure class="comparada">
+        <figcaption>
+          <strong>InstantID (el actual)</strong>
+          {#if segundosInstantid !== null}<span>{segundosInstantid.toFixed(1)} s</span>{/if}
+        </figcaption>
+        {#if faceIDGeneratedImage}
+          <div class="image-wrapper">
+            <img src={faceIDGeneratedImage} alt="Imagen de InstantID" ondblclick={() => showFullFaceIDImage = true} />
+            <div class="image-actions">
+              <button class="action-btn" onclick={() => showFullFaceIDImage = true} title="Ver en grande" aria-label="Ver en grande la imagen de InstantID">⤢</button>
+              <button class="action-btn" onclick={downloadFaceIDImage} title="Descargar imagen" aria-label="Descargar la imagen de InstantID">⬇️</button>
+            </div>
+          </div>
+        {:else}
+          <p class="comparada-nota">No salió: el motivo salió en el aviso de arriba.</p>
+        {/if}
+      </figure>
+      {#if faceComparaPulid}
+        {@render comparada(faceComparaPulid, 'PuLID-FLUX', 'pulid', '')}
+      {/if}
+      {#if faceComparaFlux2}
+        {@render comparada(faceComparaFlux2, 'FLUX.2 [dev]', 'flux2-faceid', '')}
+      {/if}
+    </div>
+    {/if}
   </div>
   {/if}
-  
+
   <!-- Ventanas que pueden salir desde cualquiera de las dos pestañas (Imagen y Face ID). -->
   {#if showLoginPrompt}
     <div class="login-prompt-backdrop" onclick={() => showLoginPrompt = false}></div>

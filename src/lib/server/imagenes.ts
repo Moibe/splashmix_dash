@@ -1,6 +1,6 @@
 // Llamadas a los Spaces de imagen con el token de Hugging Face del proveedor elegido.
 import { Client, handle_file } from '@gradio/client';
-import { FACEID_SPACE, FLUX3_SPACE, FLUX_SPACE } from './config';
+import { FACEID_SPACE, FLUX3_SPACE, FLUX_SPACE, PULID_SPACE } from './config';
 
 // El proveedor se quedó sin cuota de GPU: la página marca su cuota en 0 y prueba con otro.
 export class CuotaAgotada extends Error {}
@@ -104,6 +104,60 @@ export async function generarFlux3(prompt: string, seed: number, randomizeSeed: 
 	const url = urlDeArchivo(datos?.[0], base);
 	if (!url) throw new Error('El Space no devolvió una imagen');
 	return { url, seed: datos[1], prompt: typeof datos[2] === 'string' ? datos[2] : null };
+}
+
+// Comparación de Face ID (administradores): la misma petición con PuLID para FLUX. Solo usa la foto
+// de la cara; la pose no. Si su filtro NSFW la rechaza, no devuelve imagen sino un texto que lo dice.
+export async function faceidPulid(cara: Blob, prompt: string, token?: string) {
+	const src = PULID_SPACE();
+	const datos = await predecir(src, token, '/generate_image', {
+		prompt,
+		id_image: handle_file(cara),
+		start_step: 0,
+		guidance: 4,
+		seed: '-1',
+		true_cfg: 1,
+		width: 1024,
+		height: 1024,
+		num_steps: 20,
+		id_weight: 1,
+		neg_prompt: 'bad quality, worst quality, text, signature, watermark, extra limbs',
+		timestep_to_start_cfg: 1,
+		max_sequence_length: 128
+	});
+	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
+	const url = urlDeArchivo(datos?.[0], base);
+	if (!url) {
+		const aviso = typeof datos?.[1] === 'string' ? datos[1] : '';
+		throw new Error(aviso || 'El Space no devolvió una imagen');
+	}
+	return { url };
+}
+
+// La indicación que acompaña a las dos fotos en FLUX.2: de la primera la persona, de la segunda la pose.
+export const INDICACION_FLUX2_FACEID =
+	'Use the face and identity of the person in image 1, in the pose of the person in image 2.';
+
+// Comparación de Face ID (administradores): FLUX.2 con las dos fotos como imágenes de referencia.
+export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token?: string) {
+	const src = FLUX_SPACE();
+	const datos = await predecir(src, token, '/infer', {
+		prompt: `${prompt}\n\n${INDICACION_FLUX2_FACEID}`,
+		input_images: [
+			{ image: handle_file(cara), caption: null },
+			{ image: handle_file(pose), caption: null }
+		],
+		seed: 0,
+		randomize_seed: true,
+		width: 1024,
+		height: 1024,
+		num_inference_steps: 30,
+		guidance_scale: 4,
+		prompt_upsampling: false
+	});
+	const url = urlDeArchivo(datos?.[0], src);
+	if (!url) throw new Error('El Space no devolvió una imagen');
+	return { url };
 }
 
 // Imagen con la cara de una foto y la pose de otra (InstantID). Devuelve la imagen como data URL,

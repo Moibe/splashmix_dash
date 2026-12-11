@@ -20,6 +20,10 @@ export const FACEID_SPACE = () => env.FACEID_SPACE || 'moibe/instantid2';
 // El de la comparación FLUX.2 vs FLUX.3 que ven los administradores (bandera «Comparar con FLUX.3»).
 export const FLUX3_SPACE = () => env.FLUX3_SPACE || 'black-forest-labs/flux-3-image-klein';
 
+// Comparación de Face ID que ven los administradores: PuLID para FLUX (solo usa la foto de la cara).
+// FLUX.2, el otro de esa comparación, usa FLUX_SPACE con las dos fotos como referencia.
+export const PULID_SPACE = () => env.PULID_SPACE || 'yanze/PuLID-FLUX';
+
 // fal.ai, para la tercera imagen de esa comparación: FLUX.3 Image, que no tiene pesos abiertos y solo
 // se usa por API de pago. Sin FAL_KEY, su recuadro dice que falta la llave y lo demás sigue igual.
 export const FAL_KEY = () => (env.FAL_KEY || '').trim();
