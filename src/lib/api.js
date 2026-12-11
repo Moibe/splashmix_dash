@@ -80,3 +80,9 @@ export function generarImagen({ prompt, seed, randomize_seed, proveedor, reescri
 export function generarImagenFlux3({ prompt, seed, randomize_seed, proveedor, modo }) {
   return postJSON('/comparar', { prompt, seed, randomize_seed, proveedor, modo })
 }
+
+// La tercera imagen de la comparación: FLUX.3 Image por fal.ai (de pago; solo administradores).
+// Devuelve { url, modelo, prompt }.
+export function generarImagenFlux3Pro({ prompt, modo }) {
+  return postJSON('/comparar-pro', { prompt, modo })
+}

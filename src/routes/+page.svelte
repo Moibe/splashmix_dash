@@ -11,7 +11,7 @@
   import { auth } from '$lib/firebase'
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
-  import { generarImagen, generarImagenFlux3, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
+  import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
   import { onMount, tick, untrack } from 'svelte'
@@ -67,8 +67,12 @@
   // La imagen de FLUX.3 de la última generación: { estado: 'generando' | 'lista' | 'error', url,
   // segundos, prompt (el que reescribió su Space), error }. null = no se está comparando.
   let comparacion = $state(null)
+  // La tercera (bandera «Comparar también con FLUX.3 Image»): FLUX.3 Image por fal.ai, de pago.
+  let comparacionPro = $state(null)
   let segundosFlux2 = $state(null)
-  let ampliadaFlux3 = $state(false)
+  // Cuál se ve en grande: null, 'klein' o 'pro'.
+  let ampliadaComparada = $state(null)
+  let urlAmpliada = $derived(ampliadaComparada === 'klein' ? comparacion?.url : ampliadaComparada === 'pro' ? comparacionPro?.url : null)
 
   let name = 'Svelte Moibe'
   let textContent = $state('')
@@ -346,8 +350,8 @@
     if (event.key === 'Escape') {
       if (showFullImage) {
         showFullImage = false
-      } else if (ampliadaFlux3) {
-        ampliadaFlux3 = false
+      } else if (ampliadaComparada) {
+        ampliadaComparada = null
       } else if (showFullFaceIDImage) {
         showFullFaceIDImage = false
       } else if (showActionCallModal && !loadingPayment) {
@@ -738,41 +742,51 @@
 
   // La imagen de FLUX.3 para comparar. Va por su lado: si falla, solo su recuadro lo dice y la de
   // FLUX.2 sigue igual. Si mientras tanto empezó otra generación, su resultado ya no se muestra.
-  let vueltaFlux3 = 0
-  function lanzarFlux3(pedido) {
-    const vuelta = ++vueltaFlux3
-    const modo = pedido.modo
-    comparacion = { vuelta, modo, estado: 'generando', url: null, segundos: null, prompt: null, error: null }
+  // Una imagen de la comparación: `llamada` la pide, `leer`/`poner` son su estado (comparacion o
+  // comparacionPro). Si mientras tanto empezó otra generación, su resultado ya no se muestra.
+  let vueltaComparadas = 0
+  function lanzarComparada(nombre, llamada, modo, leer, poner) {
+    const vuelta = ++vueltaComparadas
+    poner({ vuelta, modo, estado: 'generando', url: null, segundos: null, prompt: null, error: null })
     const inicio = Date.now()
-    const vigente = () => comparacion?.vuelta === vuelta
-    generarImagenFlux3(pedido)
+    const vigente = () => leer()?.vuelta === vuelta
+    llamada()
       .then((r) => {
-        if (!r?.url) throw new Error('El Space no devolvió una imagen')
+        if (!r?.url) throw new Error('No llegó la imagen')
         if (!vigente()) return
-        comparacion = { vuelta, modo, estado: 'lista', url: r.url, prompt: r.prompt ?? null, error: null, segundos: (Date.now() - inicio) / 1000 }
+        poner({ vuelta, modo, estado: 'lista', url: r.url, prompt: r.prompt ?? null, error: null, segundos: (Date.now() - inicio) / 1000 })
       })
       .catch((err) => {
-        console.warn('⚠️ FLUX.3 no generó:', err?.message)
+        console.warn(`⚠️ ${nombre} no generó:`, err?.message)
         if (!vigente()) return
-        comparacion = { vuelta, modo, estado: 'error', url: null, prompt: null, error: $t(`errores.${casoDeError(err)}`), segundos: (Date.now() - inicio) / 1000 }
+        const texto = err?.motivo === 'sin_fal' ? 'Falta la llave FAL_KEY en el .env del servidor.' : $t(`errores.${casoDeError(err)}`)
+        poner({ vuelta, modo, estado: 'error', url: null, prompt: null, error: texto, segundos: (Date.now() - inicio) / 1000 })
       })
   }
 
-  function descargarFlux3() {
-    if (!comparacion?.url) return
-    fetch(comparacion.url)
+  function lanzarFlux3(pedido) {
+    lanzarComparada('FLUX.3 Klein', () => generarImagenFlux3(pedido), pedido.modo, () => comparacion, (v) => (comparacion = v))
+  }
+
+  function lanzarFlux3Pro(pedido) {
+    lanzarComparada('FLUX.3 Image', () => generarImagenFlux3Pro(pedido), pedido.modo, () => comparacionPro, (v) => (comparacionPro = v))
+  }
+
+  function descargarComparada(url, nombre) {
+    if (!url) return
+    fetch(url)
       .then((res) => res.blob())
       .then((blob) => {
-        const url = URL.createObjectURL(blob)
+        const enlace = URL.createObjectURL(blob)
         const link = document.createElement('a')
-        link.href = url
-        link.download = `splashmix-flux3-${Date.now()}.png`
+        link.href = enlace
+        link.download = `splashmix-${nombre}-${Date.now()}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
-        URL.revokeObjectURL(url)
+        URL.revokeObjectURL(enlace)
       })
-      .catch((err) => console.error('❌ Error descargando la imagen de FLUX.3:', err))
+      .catch((err) => console.error(`❌ Error descargando la imagen de ${nombre}:`, err))
   }
 
   // Con la imagen ya en pantalla se va la galaxia; lo que falta (créditos, cuota, bitácora) sigue
@@ -838,9 +852,12 @@
     // 'tal_cual' (los dos reciben el prompt sin reescribir) o 'reescrito' (cada Space lo enriquece).
     const modoComparar = avisos.comparar_flux3 === 'tal_cual' || avisos.comparar_flux3 === 'reescrito' ? avisos.comparar_flux3 : null
     const comparar = !sinCuenta && esAdmin && modoComparar !== null
+    // La tercera, FLUX.3 Image por fal.ai (de pago), solo si además está prendida su bandera.
+    const compararPro = comparar && avisos.comparar_flux3_pro === true
     comparacion = null
+    comparacionPro = null
     segundosFlux2 = null
-    ampliadaFlux3 = false
+    ampliadaComparada = null
     // Fuera del try: el catch también lo usa, para anotar el error en la bitácora.
     let cleanedPrompt = ''
 
@@ -976,6 +993,7 @@
           }
           // FLUX.3 sale a la par con el mismo prompt, semilla y cuenta; una sola vez aunque FLUX.2 reintente.
           if (comparar && !comparacion) lanzarFlux3({ ...pedido, modo: modoComparar })
+          if (compararPro && !comparacionPro) lanzarFlux3Pro({ prompt: pedido.prompt, modo: modoComparar })
           const inicioFlux2 = Date.now()
           const result = await generarImagen({ ...pedido, reescribir: comparar && modoComparar === 'reescrito' })
           segundosFlux2 = (Date.now() - inicioFlux2) / 1000
@@ -1730,8 +1748,20 @@
     align-items: start;
   }
 
+  .comparacion.tres {
+    max-width: 1400px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @media (max-width: 1000px) {
+    .comparacion.tres {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   @media (max-width: 720px) {
-    .comparacion {
+    .comparacion,
+    .comparacion.tres {
       grid-template-columns: 1fr;
     }
   }
@@ -2882,9 +2912,9 @@
   <!-- El recuadro de la imagen sale hasta que hay imagen; mientras, el prompt queda al centro. -->
   {#if comparacion && !isLoading}
   <!-- Comparación (solo administradores): la misma petición con FLUX.2 y con FLUX.3, lado a lado. -->
-  <div class="comparacion">
+  <div class="comparacion" class:tres={comparacionPro !== null}>
     <p class="comparacion-modo">
-      {comparacion.modo === 'tal_cual' ? 'Los dos recibieron tu prompt tal cual.' : 'Cada uno reescribió tu prompt con su propio modelo antes de generar.'}
+      {comparacion.modo === 'tal_cual' ? `${comparacionPro ? 'Los tres' : 'Los dos'} recibieron tu prompt tal cual.` : 'Cada uno reescribió tu prompt con su propio modelo antes de generar.'}
     </p>
     <figure class="comparada">
       <figcaption>
@@ -2906,31 +2936,37 @@
         <p class="comparada-nota">No salió: el motivo está arriba.</p>
       {/if}
     </figure>
+    {#snippet comparada(c, titulo, clave, resumenPrompt)}
     <figure class="comparada">
       <figcaption>
-        <strong>FLUX.3 Klein</strong>
-        {#if comparacion.segundos !== null}<span>{comparacion.segundos.toFixed(1)} s</span>{/if}
+        <strong>{titulo}</strong>
+        {#if c.segundos !== null}<span>{c.segundos.toFixed(1)} s</span>{/if}
       </figcaption>
-      {#if comparacion.estado === 'lista'}
+      {#if c.estado === 'lista'}
         <div class="image-wrapper">
-          <img src={comparacion.url} alt="Imagen de FLUX.3" ondblclick={() => ampliadaFlux3 = true} />
+          <img src={c.url} alt="Imagen de {titulo}" ondblclick={() => ampliadaComparada = clave} />
           <div class="image-actions">
-            <button class="action-btn" onclick={() => ampliadaFlux3 = true} title="Ver en grande" aria-label="Ver en grande la imagen de FLUX.3">⤢</button>
-            <button class="action-btn" onclick={descargarFlux3} title="Descargar imagen" aria-label="Descargar la imagen de FLUX.3">⬇️</button>
+            <button class="action-btn" onclick={() => ampliadaComparada = clave} title="Ver en grande" aria-label="Ver en grande la imagen de {titulo}">⤢</button>
+            <button class="action-btn" onclick={() => descargarComparada(c.url, clave)} title="Descargar imagen" aria-label="Descargar la imagen de {titulo}">⬇️</button>
           </div>
         </div>
-        {#if comparacion.prompt}
+        {#if c.prompt}
           <details class="comparada-prompt">
-            <summary>{comparacion.modo === 'tal_cual' ? 'Lo que recibió (tu prompt y la caja que evita que lo reescriba)' : 'Cómo quedó el prompt reescrito'}</summary>
-            <p>{comparacion.prompt}</p>
+            <summary>{resumenPrompt}</summary>
+            <p>{c.prompt}</p>
           </details>
         {/if}
-      {:else if comparacion.estado === 'generando'}
+      {:else if c.estado === 'generando'}
         <div class="comparada-espera" role="status"><span class="comparada-giro"></span>Generando…</div>
       {:else}
-        <p class="comparada-nota">{comparacion.error}</p>
+        <p class="comparada-nota">{c.error}</p>
       {/if}
     </figure>
+    {/snippet}
+    {@render comparada(comparacion, 'FLUX.3 Klein', 'klein', comparacion.modo === 'tal_cual' ? 'Lo que recibió (tu prompt y la caja que evita que lo reescriba)' : 'Cómo quedó el prompt reescrito')}
+    {#if comparacionPro}
+      {@render comparada(comparacionPro, 'FLUX.3 Image', 'pro', 'Cómo quedó el prompt expandido')}
+    {/if}
   </div>
   {:else if generatedImage}
   <div class="image-container">
@@ -3114,11 +3150,11 @@
     </div>
   {/if}
   
-  {#if ampliadaFlux3 && comparacion?.url}
-    <div class="fullscreen-backdrop" onclick={() => ampliadaFlux3 = false}></div>
+  {#if urlAmpliada}
+    <div class="fullscreen-backdrop" onclick={() => ampliadaComparada = null}></div>
     <div class="fullscreen-modal">
-      <img src={comparacion.url} alt="Imagen de FLUX.3 ampliada" ondblclick={() => ampliadaFlux3 = false} />
-      <button class="close-fullscreen" onclick={() => ampliadaFlux3 = false} title={$t('buttons.close')} aria-label={$t('buttons.close')}>
+      <img src={urlAmpliada} alt="Imagen de la comparación ampliada" ondblclick={() => ampliadaComparada = null} />
+      <button class="close-fullscreen" onclick={() => ampliadaComparada = null} title={$t('buttons.close')} aria-label={$t('buttons.close')}>
         ✕
       </button>
     </div>

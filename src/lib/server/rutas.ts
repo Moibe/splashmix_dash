@@ -55,6 +55,8 @@ export function motivoDeSpace(mensaje: string): string {
 	const m = mensaje.toLowerCase();
 	if (m.includes('blocked by our content filter')) return 'filtro';
 	if (m.includes('content filter is busy') || m.includes('content filter is unavailable')) return 'filtro_ocupado';
+	// fal.ai (FLUX.3 Image de la comparación): su moderación habla de política de contenido / NSFW.
+	if (/content (policy|moderation)|nsfw|flagged/.test(m)) return 'filtro';
 	if (m.includes('face in the reference image')) return 'sin_cara_pose';
 	if (m.includes('detect a face') || m.includes('input face image')) return 'sin_cara';
 	if (/gpu task aborted|zerogpu|cuda|out of memory|worker error|gpu.*(timeout|timed out|duration)/.test(m)) return 'gpu';

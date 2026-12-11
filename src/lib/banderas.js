@@ -191,7 +191,16 @@ export const BANDERAS = [
     porOmision: 'no',
     titulo: 'Comparar con FLUX.3 (solo administradores)',
     descripcion: 'En «Imagen», cada prompt de un administrador se genera a la vez con FLUX.2 [dev] y con FLUX.3 Image Klein, y las dos imágenes salen lado a lado, cada una con lo que tardó. Nadie más lo ve: los demás siguen con una sola imagen de FLUX.2. Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las dos.',
-    detalle: 'El Space de FLUX.3 siempre reescribe el prompt (más largo y en inglés), salvo que termine en una tabla de cajas. «Tu prompt tal cual»: a FLUX.3 se le agrega una caja que cubre el centro de la imagen con tu mismo texto, así recibe tu prompt sin reescribir; FLUX.2 lo recibe tal cual. «Los dos lo reescriben»: FLUX.3 con su reescritor y FLUX.2 con el suyo (prompt upsampling de su Space, que no dice cómo quedó).'
+    detalle: 'El Space de FLUX.3 Klein siempre reescribe el prompt (más largo y en inglés), salvo que termine en una tabla de cajas. «Tu prompt tal cual»: a FLUX.3 se le agrega una caja que cubre el centro de la imagen con tu mismo texto, así recibe tu prompt sin reescribir; FLUX.2 lo recibe tal cual. «Los dos lo reescriben»: FLUX.3 con su reescritor y FLUX.2 con el suyo (prompt upsampling de su Space, que no dice cómo quedó).'
+  },
+  {
+    grupo: 'secciones',
+    documento: 'avisos',
+    campo: 'comparar_flux3_pro',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Comparar también con FLUX.3 Image (de pago)',
+    descripcion: 'Con la comparación de arriba prendida, sale una tercera imagen: FLUX.3 Image, el modelo grande de FLUX.3, que no tiene pesos abiertos y solo se usa por API. La genera fal.ai con la llave FAL_KEY del .env del servidor y cuesta dinero de esa cuenta (unos 3 centavos de dólar por imagen con FLUX.3.1 a 1K), no cuota de Hugging Face. Sigue el modo de arriba: «Tu prompt tal cual» la pide sin expandir el prompt, «Los dos lo reescriben» con la expansión de fal.ai.'
   },
   {
     grupo: 'avisos',

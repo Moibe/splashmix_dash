@@ -20,6 +20,11 @@ export const FACEID_SPACE = () => env.FACEID_SPACE || 'moibe/instantid2';
 // El de la comparación FLUX.2 vs FLUX.3 que ven los administradores (bandera «Comparar con FLUX.3»).
 export const FLUX3_SPACE = () => env.FLUX3_SPACE || 'black-forest-labs/flux-3-image-klein';
 
+// fal.ai, para la tercera imagen de esa comparación: FLUX.3 Image, que no tiene pesos abiertos y solo
+// se usa por API de pago. Sin FAL_KEY, su recuadro dice que falta la llave y lo demás sigue igual.
+export const FAL_KEY = () => (env.FAL_KEY || '').trim();
+export const FAL_FLUX3_MODELO = () => env.FAL_FLUX3_MODELO || 'fal-ai/flux-3.1-image';
+
 // Solicitudes por minuto que puede hacer un mismo usuario, sumando todas las rutas.
 // Una generación usa unas 6 (clasificar, estilos, generar, registrar, calificación, action)
 // más los reintentos por cuota.
