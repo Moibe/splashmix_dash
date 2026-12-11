@@ -131,7 +131,8 @@ export async function faceidPulid(cara: Blob, prompt: string, token?: string) {
 		const aviso = typeof datos?.[1] === 'string' ? datos[1] : '';
 		throw new Error(aviso || 'El Space no devolvió una imagen');
 	}
-	return { url };
+	// Tiene 4 réplicas: el navegador casi nunca daría con la que guardó la imagen.
+	return { url: await comoDataUrl(url, token) };
 }
 
 // La indicación que acompaña a las dos fotos en FLUX.2: de la primera la persona, de la segunda la pose.
@@ -185,11 +186,28 @@ export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: numbe
 	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
 	const url = urlDeArchivo(datos?.[0], base);
 	if (!url) throw new Error('El Space no devolvió una imagen');
-	const r = await fetch(url, {
-		headers: token ? { Authorization: `Bearer ${token}` } : {},
-		signal: AbortSignal.timeout(60_000)
-	});
-	if (!r.ok) throw new Error(`No se pudo descargar la imagen del Space: HTTP ${r.status}`);
-	const tipo = (r.headers.get('content-type') || 'image/png').split(';')[0];
-	return { url: `data:${tipo};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}` };
+	return { url: await comoDataUrl(url, token) };
+}
+
+// Baja la imagen que dejó el Space y la devuelve como data URL, para que el navegador no tenga que
+// pedírsela al Space. Hace falta cuando el Space es privado (sus archivos no se ven sin token) y
+// cuando tiene varias réplicas (PuLID-FLUX tiene 4): el archivo solo está en la que generó, y cada
+// petición cae en cualquiera. Las otras contestan 403 «File not allowed» (o 404), así que con esas
+// se reintenta.
+async function comoDataUrl(url: string, token?: string, intentos = 12): Promise<string> {
+	let ultimo = 0;
+	for (let i = 0; i < intentos; i++) {
+		const r = await fetch(url, {
+			headers: token ? { Authorization: `Bearer ${token}` } : {},
+			signal: AbortSignal.timeout(60_000)
+		});
+		if (r.ok) {
+			const tipo = (r.headers.get('content-type') || 'image/png').split(';')[0];
+			return `data:${tipo};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`;
+		}
+		ultimo = r.status;
+		await r.body?.cancel();
+		if (r.status !== 403 && r.status !== 404) break;
+	}
+	throw new Error(`No se pudo descargar la imagen del Space: HTTP ${ultimo}`);
 }
