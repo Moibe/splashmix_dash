@@ -58,6 +58,9 @@
   let textareaElement = $state(null) // Referencia al textarea del DOM
   let generatedImage = $state(null)
   let isLoading = $state(false)
+  // La imagen ya llegó (la galaxia se fue) pero aún se anotan créditos, cuota y bitácora: el botón
+  // espera a que eso acabe para no empezar otra generación encima.
+  let anotando = $state(false)
   // El fondo animado hace de indicador de carga (remolino de cristales y destello al llegar la
   // imagen); si no se está animando, se usa la barra de progreso.
   let fondo = $state()
@@ -115,7 +118,7 @@
   function handleTextareaKeydown(event) {
     if (event.key === 'Enter') {
       event.preventDefault()
-      if (event.isComposing || event.repeat || isLoading || preparando) return
+      if (event.isComposing || event.repeat || isLoading || anotando || preparando) return
       if (activeTab === 'generate') generateImage()
       else handleFaceIDGeneration()
     }
@@ -686,6 +689,7 @@
       progress = 100
       faceIDGeneratedImage = imageUrl
       fondo?.zaz()
+      terminarGalaxia()
       console.log('✅ Imagen Face ID generada:', imageUrl)
 
       toastMessage = $t('toasts.faceIdGenerated')
@@ -708,10 +712,19 @@
     } finally {
       clearInterval(progressInterval)
       isLoading = false
+      anotando = false
       progress = 0
     }
   }
-  
+
+  // Con la imagen ya en pantalla se va la galaxia; lo que falta (créditos, cuota, bitácora) sigue
+  // detrás, con el botón bloqueado hasta que termine.
+  function terminarGalaxia() {
+    clearInterval(progressInterval)
+    isLoading = false
+    anotando = true
+  }
+
   async function generateImage() {
     // Leer el valor directamente del textarea en el DOM
     if (textareaElement) {
@@ -931,6 +944,7 @@
 
       generatedImage = imageUrl
       fondo?.zaz()
+      terminarGalaxia()
       showFullImage = false
       showRating = PEDIR_CALIFICACION // Mostrar componente de calificación (si está prendido)
       showAdvice = MOSTRAR_CONSEJO // Mostrar recuadro de consejos (si está prendido)
@@ -1054,6 +1068,7 @@
     } finally {
       clearInterval(progressInterval)
       isLoading = false
+      anotando = false
       progress = 0
       // Ocultar toast unos segundos después de terminar
       setTimeout(() => { showToast = false }, 2500)
@@ -2576,7 +2591,7 @@
       {:else}
         <!-- Sin cuenta, mientras se prepara (verificación anti-robots sin casilla, sesión), el botón ya
              dice que está generando. -->
-        <button class="create-button" disabled={isLoading || preparando} onclick={generateImage}>
+        <button class="create-button" disabled={isLoading || anotando || preparando} onclick={generateImage}>
           {isLoading || arrancando ? $t('buttons.generating') : $t('buttons.create')}
         </button>
       {/if}
@@ -2791,7 +2806,7 @@
         <div class="vortice-ancla" bind:this={anclaVortice} role="status" aria-label={$t('buttons.generating')}></div>
         <Vortice ancla={anclaVortice} progreso={progress} />
       {:else}
-        <button class="create-button" onclick={handleFaceIDGeneration} disabled={isLoading}>
+        <button class="create-button" onclick={handleFaceIDGeneration} disabled={isLoading || anotando}>
           {isLoading ? $t('buttons.generating') : $t('buttons.create')}
         </button>
       {/if}
