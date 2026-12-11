@@ -1,6 +1,6 @@
-// Laboratorio de InstantID (solo administradores): varias «casillas», cada una un duplicado de
-// Moibe/InstantID2-Models con su propio modelo base (variables BASE_MODEL y BASE_MODEL_VARIANT del
-// Space). En Face ID todas generan en la misma vuelta, con las mismas fotos, prompt y semilla.
+// Laboratorio de InstantID (solo administradores): varias «casillas», cada una un Space con el mismo
+// código (Lab2 es la antigua Moibe/InstantID2-Models; las demás son duplicados) y su propio modelo base
+// (variables BASE_MODEL y BASE_MODEL_VARIANT del Space). En Face ID todas generan en la misma vuelta, con las mismas fotos, prompt y semilla.
 // Desde /admin se cambia el modelo de cada casilla con la API de Hugging Face: al cambiarle una
 // variable, el Space se reinicia solo y baja el modelo nuevo (tarda unos minutos).
 import { Client } from '@gradio/client';
@@ -118,7 +118,7 @@ export function estadoLaboratorio() {
 // Si la casilla no puede generar ahora, un mensaje que diga por qué (para su recuadro en Face ID).
 export async function porQueNoGenera(space: string): Promise<string | null> {
 	const rt = await runtime(space);
-	if (!rt.existe) return `No existe el Space ${space}: duplica Moibe/InstantID2-Models con ese nombre (ZeroGPU, público).`;
+	if (!rt.existe) return `No existe el Space ${space}: duplica otra casilla del laboratorio con ese nombre (ZeroGPU, público).`;
 	if (!rt.etapa || LLAMABLE.has(rt.etapa)) return null;
 	if (ARRANCANDO.has(rt.etapa)) return `${space} se está reiniciando (${rt.etapa}): espera a que termine de cargar su modelo.`;
 	if (rt.etapa.endsWith('ERROR')) return `${space} no arrancó (${rt.etapa}): revisa su modelo en /admin → Laboratorio.`;
@@ -163,7 +163,7 @@ export async function cambiarModelo(casilla: unknown, entrada: unknown) {
 	}
 
 	const rt = await runtime(space);
-	if (!rt.existe) error(404, { message: `No existe el Space ${space}: duplica primero Moibe/InstantID2-Models con ese nombre.`, motivo: 'lab' });
+	if (!rt.existe) error(404, { message: `No existe el Space ${space}: primero duplica otra casilla del laboratorio con ese nombre.`, motivo: 'lab' });
 	const antes = await variables(space);
 
 	let cambios = 0;

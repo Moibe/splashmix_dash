@@ -23,12 +23,13 @@ export const FLUX3_SPACE = () => env.FLUX3_SPACE || 'black-forest-labs/flux-3-im
 // Comparación de Face ID que ven los administradores: PuLID para FLUX (solo usa la foto de la cara).
 // FLUX.2, el otro de esa comparación, usa FLUX_SPACE con las dos fotos como referencia.
 export const PULID_SPACE = () => env.PULID_SPACE || 'yanze/PuLID-FLUX';
-// El mismo InstantID con otro modelo base (RealVisXL V5.0 en vez de YamerMIX): un duplicado de
-// Moibe/InstantID2-Models con la variable BASE_MODEL del Space.
+// El mismo InstantID con otro modelo base (RealVisXL V5.0 en vez de YamerMIX): el código de las
+// casillas del laboratorio con la variable BASE_MODEL del Space.
 export const FACEID_REALVIS_SPACE = () => env.FACEID_REALVIS_SPACE || 'Moibe/InstantID2-RealVis';
-// Laboratorio de InstantID (bandera «Face ID: comparar con el laboratorio»): más duplicados de
-// Moibe/InstantID2-Models, uno por casilla, separados por comas. Todas salen en la misma vuelta, cada
-// una con el modelo base que tenga su variable BASE_MODEL, y ese modelo se cambia desde /admin.
+// Laboratorio de InstantID (bandera «Face ID: comparar con el laboratorio»): un Space por casilla,
+// separados por comas, todos con el mismo código (Lab2 es la antigua Moibe/InstantID2-Models; para una
+// casilla nueva se duplica cualquiera de ellos). Todas salen en la misma vuelta, cada una con el modelo
+// base que tenga su variable BASE_MODEL, y ese modelo se cambia desde /admin.
 export const FACEID_LAB_SPACES = () =>
 	(env.FACEID_LAB_SPACES || 'Moibe/InstantID2-Lab1,Moibe/InstantID2-Lab2,Moibe/InstantID2-Lab3')
 		.split(',')

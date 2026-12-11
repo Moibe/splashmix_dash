@@ -147,7 +147,7 @@
         <a class="ruta" href="https://huggingface.co/spaces/{c.space}" target="_blank" rel="noopener noreferrer">{c.space}</a>
         {#if !c.existe}
           <p class="descripcion">
-            Todavía no existe. Duplica <code>Moibe/InstantID2-Models</code> con este nombre (público, ZeroGPU) y dale acceso
+            Todavía no existe. Duplica otra casilla con este nombre (público, ZeroGPU) y dale acceso
             a <code>HF_LAB_TOKEN</code>.
           </p>
         {:else}
