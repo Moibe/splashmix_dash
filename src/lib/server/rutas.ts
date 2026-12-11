@@ -45,5 +45,19 @@ export function errorDeSpace(e: unknown, tarea: string, proveedor: unknown): nev
 		error(429, { message: mensaje, motivo: 'cuota_gpu' });
 	}
 	console.warn(`[${tarea}] falló con ${proveedor}: ${mensaje.slice(0, 200)}`);
-	error(502, { message: mensaje, motivo: 'space' });
+	error(502, { message: mensaje, motivo: motivoDeSpace(mensaje) });
+}
+
+// Qué pasó de verdad, según el texto con que respondió el Space. Los textos vienen de su código:
+// el filtro de contenido de Black Forest Labs (FLUX.2, bfl_moderation.py), los gr.Error de InstantID
+// y los de ZeroGPU / Gradio. Lo que no se reconoce queda como 'space' (falla genérica del generador).
+export function motivoDeSpace(mensaje: string): string {
+	const m = mensaje.toLowerCase();
+	if (m.includes('blocked by our content filter')) return 'filtro';
+	if (m.includes('content filter is busy') || m.includes('content filter is unavailable')) return 'filtro_ocupado';
+	if (m.includes('face in the reference image')) return 'sin_cara_pose';
+	if (m.includes('detect a face') || m.includes('input face image')) return 'sin_cara';
+	if (/gpu task aborted|zerogpu|cuda|out of memory|worker error|gpu.*(timeout|timed out|duration)/.test(m)) return 'gpu';
+	if (/could not resolve app config|space (is )?(sleeping|paused|building)|runtime error|connection|fetch failed|econn|503|queue (is )?full|too many requests/.test(m)) return 'no_disponible';
+	return 'space';
 }

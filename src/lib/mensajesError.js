@@ -20,12 +20,19 @@ export function casoDeError(err) {
   if (motivo === 'limite') return 'limite'
   if (motivo === 'prompt') return 'prompt'
   if (motivo === 'imagen') return err?.status === 413 ? 'imagenGrande' : 'imagenFalta'
+  // Lo que el servidor reconoció en la respuesta del generador (motivoDeSpace en rutas.ts).
+  if (motivo === 'filtro') return 'filtro'
+  if (motivo === 'filtro_ocupado') return 'filtroOcupado'
+  if (motivo === 'sin_cara') return 'sinCara'
+  if (motivo === 'sin_cara_pose') return 'sinCaraPose'
+  if (motivo === 'gpu') return 'gpu'
+  if (motivo === 'no_disponible') return 'noDisponible'
   if (motivo === 'space' || motivo === 'proveedor') return 'generador'
   return 'generico'
 }
 
 /** Los casos en que volver a intentar tal cual puede funcionar. */
-export const SE_PUEDE_REINTENTAR = new Set(['capacidad', 'generador', 'actualizando', 'demora', 'red', 'limite', 'generico'])
+export const SE_PUEDE_REINTENTAR = new Set(['capacidad', 'generador', 'actualizando', 'demora', 'red', 'limite', 'generico', 'filtroOcupado', 'gpu', 'noDisponible'])
 
 /** Los casos que no son una falla sino que hace falta una cuenta: en vez del error rojo, la invitación a entrar. */
 export const PIDEN_CUENTA = new Set(['gratisAgotado', 'gratisHoy', 'gratisCapacidad', 'cuenta', 'reto'])
