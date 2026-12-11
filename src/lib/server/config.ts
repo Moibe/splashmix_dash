@@ -17,6 +17,8 @@ export const TURNSTILE_SECRET_KEY = () => (env.TURNSTILE_SECRET_KEY || '').trim(
 // Spaces de imagen que usa la app.
 export const FLUX_SPACE = () => env.FLUX_SPACE || 'https://black-forest-labs-flux-2-dev.hf.space';
 export const FACEID_SPACE = () => env.FACEID_SPACE || 'moibe/instantid2';
+// El de la comparación FLUX.2 vs FLUX.3 que ven los administradores (bandera «Comparar con FLUX.3»).
+export const FLUX3_SPACE = () => env.FLUX3_SPACE || 'black-forest-labs/flux-3-image-klein';
 
 // Solicitudes por minuto que puede hacer un mismo usuario, sumando todas las rutas.
 // Una generación usa unas 6 (clasificar, estilos, generar, registrar, calificación, action)

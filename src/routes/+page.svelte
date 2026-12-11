@@ -11,7 +11,7 @@
   import { auth } from '$lib/firebase'
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
-  import { generarImagen, postForm, postJSON, getJSONPublico } from '$lib/api'
+  import { generarImagen, generarImagenFlux3, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
   import { onMount, tick, untrack } from 'svelte'
@@ -53,6 +53,23 @@
     })
   )
   
+  // Comparación FLUX.2 vs FLUX.3 (bandera «Comparar con FLUX.3»): solo para quien el servidor reconoce
+  // como administrador; el servidor lo vuelve a revisar en /api/comparar.
+  let esAdmin = $state(false)
+  $effect(() => {
+    const uid = $user?.uid
+    esAdmin = false
+    if (!uid) return
+    getJSON('/admin/yo')
+      .then((r) => { if ($user?.uid === uid) esAdmin = r?.admin === true })
+      .catch(() => {})
+  })
+  // La imagen de FLUX.3 de la última generación: { estado: 'generando' | 'lista' | 'error', url,
+  // segundos, prompt (el que reescribió su Space), error }. null = no se está comparando.
+  let comparacion = $state(null)
+  let segundosFlux2 = $state(null)
+  let ampliadaFlux3 = $state(false)
+
   let name = 'Svelte Moibe'
   let textContent = $state('')
   let textareaElement = $state(null) // Referencia al textarea del DOM
@@ -329,6 +346,8 @@
     if (event.key === 'Escape') {
       if (showFullImage) {
         showFullImage = false
+      } else if (ampliadaFlux3) {
+        ampliadaFlux3 = false
       } else if (showFullFaceIDImage) {
         showFullFaceIDImage = false
       } else if (showActionCallModal && !loadingPayment) {
@@ -717,6 +736,44 @@
     }
   }
 
+  // La imagen de FLUX.3 para comparar. Va por su lado: si falla, solo su recuadro lo dice y la de
+  // FLUX.2 sigue igual. Si mientras tanto empezó otra generación, su resultado ya no se muestra.
+  let vueltaFlux3 = 0
+  function lanzarFlux3(pedido) {
+    const vuelta = ++vueltaFlux3
+    comparacion = { vuelta, estado: 'generando', url: null, segundos: null, prompt: null, error: null }
+    const inicio = Date.now()
+    const vigente = () => comparacion?.vuelta === vuelta
+    generarImagenFlux3(pedido)
+      .then((r) => {
+        if (!r?.url) throw new Error('El Space no devolvió una imagen')
+        if (!vigente()) return
+        comparacion = { vuelta, estado: 'lista', url: r.url, prompt: r.prompt ?? null, error: null, segundos: (Date.now() - inicio) / 1000 }
+      })
+      .catch((err) => {
+        console.warn('⚠️ FLUX.3 no generó:', err?.message)
+        if (!vigente()) return
+        comparacion = { vuelta, estado: 'error', url: null, prompt: null, error: $t(`errores.${casoDeError(err)}`), segundos: (Date.now() - inicio) / 1000 }
+      })
+  }
+
+  function descargarFlux3() {
+    if (!comparacion?.url) return
+    fetch(comparacion.url)
+      .then((res) => res.blob())
+      .then((blob) => {
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `splashmix-flux3-${Date.now()}.png`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        URL.revokeObjectURL(url)
+      })
+      .catch((err) => console.error('❌ Error descargando la imagen de FLUX.3:', err))
+  }
+
   // Con la imagen ya en pantalla se va la galaxia; lo que falta (créditos, cuota, bitácora) sigue
   // detrás, con el botón bloqueado hasta que termine.
   function terminarGalaxia() {
@@ -776,6 +833,11 @@
     // La imagen anterior se va: queda solo el prompt, al centro, sobre el remolino.
     generatedImage = null
     showFullImage = false
+    // Con la bandera prendida, un administrador ve además la misma imagen hecha con FLUX.3.
+    const comparar = !sinCuenta && esAdmin && avisos.comparar_flux3
+    comparacion = null
+    segundosFlux2 = null
+    ampliadaFlux3 = false
     // Fuera del try: el catch también lo usa, para anotar el error en la bitácora.
     let cleanedPrompt = ''
 
@@ -903,12 +965,17 @@
 
         try {
           // El servidor intermedio llama al Space con el token del proveedor; este sitio no tiene tokens.
-          const result = await generarImagen({
+          const pedido = {
             prompt: cleanedPrompt,
             seed: useRandom ? 0 : explicitSeed,
             randomize_seed: useRandom,
             proveedor: selectedProvider
-          })
+          }
+          // FLUX.3 sale a la par con el mismo prompt, semilla y cuenta; una sola vez aunque FLUX.2 reintente.
+          if (comparar && !comparacion) lanzarFlux3(pedido)
+          const inicioFlux2 = Date.now()
+          const result = await generarImagen(pedido)
+          segundosFlux2 = (Date.now() - inicioFlux2) / 1000
 
           console.log('📦 Respuesta del servidor:', result)
           imageUrl = result?.url || null
@@ -1646,6 +1713,106 @@
     max-height: 100%;
     border-radius: 8px;
     object-fit: contain;
+  }
+
+  /* Comparación FLUX.2 / FLUX.3: dos recuadros como el de la imagen, lado a lado (uno sobre otro en
+     el teléfono). */
+  .comparacion {
+    margin-top: 3rem;
+    width: 100%;
+    max-width: 1100px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  @media (max-width: 720px) {
+    .comparacion {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .comparada {
+    margin: 0;
+    padding: 1rem;
+    border: 2px dashed rgba(255, 255, 255, 0.3);
+    border-radius: 12px;
+    background: var(--vidrio);
+    color: rgba(255, 255, 255, 0.85);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 200px;
+  }
+
+  .comparada figcaption {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: 0.95rem;
+  }
+
+  .comparada figcaption span {
+    color: rgba(255, 255, 255, 0.65);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .comparada img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+  }
+
+  .comparada-nota {
+    margin: auto 0;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .comparada-espera {
+    margin: auto 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    color: rgba(255, 255, 255, 0.75);
+    aspect-ratio: 1;
+  }
+
+  .comparada-giro {
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-top-color: rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    animation: comparada-gira 0.9s linear infinite;
+  }
+
+  @keyframes comparada-gira {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .comparada-giro {
+      animation-duration: 3s;
+    }
+  }
+
+  .comparada-prompt {
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .comparada-prompt summary {
+    cursor: pointer;
+  }
+
+  .comparada-prompt p {
+    margin: 0.5rem 0 0;
+    line-height: 1.45;
   }
 
   .image-wrapper {
@@ -2696,7 +2863,53 @@
   {/if}
   
   <!-- El recuadro de la imagen sale hasta que hay imagen; mientras, el prompt queda al centro. -->
-  {#if generatedImage}
+  {#if comparacion && !isLoading}
+  <!-- Comparación (solo administradores): la misma petición con FLUX.2 y con FLUX.3, lado a lado. -->
+  <div class="comparacion">
+    <figure class="comparada">
+      <figcaption>
+        <strong>FLUX.2 [dev]</strong>
+        {#if segundosFlux2 !== null}<span>{segundosFlux2.toFixed(1)} s</span>{/if}
+      </figcaption>
+      {#if generatedImage}
+        <div class="image-wrapper">
+          <img src={generatedImage} alt="Imagen de FLUX.2" ondblclick={() => showFullImage = true} />
+          <div class="image-actions">
+            <button class="action-btn" onclick={() => showFullImage = true} title="Ver en grande" aria-label="Ver en grande la imagen de FLUX.2">⤢</button>
+            <button class="action-btn" onclick={downloadImage} title="Descargar imagen" aria-label="Descargar la imagen de FLUX.2">⬇️</button>
+          </div>
+        </div>
+      {:else}
+        <p class="comparada-nota">No salió: el motivo está arriba.</p>
+      {/if}
+    </figure>
+    <figure class="comparada">
+      <figcaption>
+        <strong>FLUX.3 Klein</strong>
+        {#if comparacion.segundos !== null}<span>{comparacion.segundos.toFixed(1)} s</span>{/if}
+      </figcaption>
+      {#if comparacion.estado === 'lista'}
+        <div class="image-wrapper">
+          <img src={comparacion.url} alt="Imagen de FLUX.3" ondblclick={() => ampliadaFlux3 = true} />
+          <div class="image-actions">
+            <button class="action-btn" onclick={() => ampliadaFlux3 = true} title="Ver en grande" aria-label="Ver en grande la imagen de FLUX.3">⤢</button>
+            <button class="action-btn" onclick={descargarFlux3} title="Descargar imagen" aria-label="Descargar la imagen de FLUX.3">⬇️</button>
+          </div>
+        </div>
+        {#if comparacion.prompt}
+          <details class="comparada-prompt">
+            <summary>El prompt que usó (su Space lo reescribe)</summary>
+            <p>{comparacion.prompt}</p>
+          </details>
+        {/if}
+      {:else if comparacion.estado === 'generando'}
+        <div class="comparada-espera" role="status"><span class="comparada-giro"></span>Generando…</div>
+      {:else}
+        <p class="comparada-nota">{comparacion.error}</p>
+      {/if}
+    </figure>
+  </div>
+  {:else if generatedImage}
   <div class="image-container">
     <div class="image-display">
       {#key generatedImage}
@@ -2878,6 +3091,16 @@
     </div>
   {/if}
   
+  {#if ampliadaFlux3 && comparacion?.url}
+    <div class="fullscreen-backdrop" onclick={() => ampliadaFlux3 = false}></div>
+    <div class="fullscreen-modal">
+      <img src={comparacion.url} alt="Imagen de FLUX.3 ampliada" ondblclick={() => ampliadaFlux3 = false} />
+      <button class="close-fullscreen" onclick={() => ampliadaFlux3 = false} title={$t('buttons.close')} aria-label={$t('buttons.close')}>
+        ✕
+      </button>
+    </div>
+  {/if}
+
   {#if showFullFaceIDImage && faceIDGeneratedImage}
     <div class="fullscreen-backdrop" onclick={() => showFullFaceIDImage = false}></div>
     <div class="fullscreen-modal">

@@ -72,3 +72,9 @@ export async function postForm(ruta, formData) {
 export function generarImagen({ prompt, seed, randomize_seed, proveedor }) {
   return postJSON('/generar', { prompt, seed, randomize_seed, proveedor })
 }
+
+// La misma imagen con FLUX.3 Image Klein, para compararla (solo administradores).
+// Devuelve { url, seed, prompt }, donde prompt es el que el Space usó de verdad (lo reescribe).
+export function generarImagenFlux3({ prompt, seed, randomize_seed, proveedor }) {
+  return postJSON('/comparar', { prompt, seed, randomize_seed, proveedor })
+}

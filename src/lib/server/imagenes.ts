@@ -1,6 +1,6 @@
 // Llamadas a los Spaces de imagen con el token de Hugging Face del proveedor elegido.
 import { Client, handle_file } from '@gradio/client';
-import { FACEID_SPACE, FLUX_SPACE } from './config';
+import { FACEID_SPACE, FLUX3_SPACE, FLUX_SPACE } from './config';
 
 // El proveedor se quedó sin cuota de GPU: la página marca su cuota en 0 y prueba con otro.
 export class CuotaAgotada extends Error {}
@@ -73,6 +73,28 @@ export async function generar(prompt: string, seed: number, randomizeSeed: boole
 	const url = urlDeArchivo(datos?.[0], FLUX_SPACE());
 	if (!url) throw new Error('El Space no devolvió una imagen');
 	return { url, seed: datos[1] };
+}
+
+// Texto a imagen con FLUX.3 Image Klein, para comparar con FLUX.2. Su Space reescribe el prompt
+// (más detallado y en inglés) aunque se le pida que no: el que usó de verdad regresa en `prompt`.
+export async function generarFlux3(prompt: string, seed: number, randomizeSeed: boolean, token?: string) {
+	const src = FLUX3_SPACE();
+	const datos = await predecir(src, token, '/generate', {
+		prompt,
+		input_images: [],
+		mode_choice: 'Distilled (16 steps)',
+		seed,
+		randomize_seed: randomizeSeed,
+		width: 1024,
+		height: 1024,
+		num_inference_steps: 16,
+		guidance_scale: 1,
+		prompt_upsampling: false
+	});
+	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
+	const url = urlDeArchivo(datos?.[0], base);
+	if (!url) throw new Error('El Space no devolvió una imagen');
+	return { url, seed: datos[1], prompt: typeof datos[2] === 'string' ? datos[2] : null };
 }
 
 // Imagen con la cara de una foto y la pose de otra (InstantID). Devuelve la imagen como data URL,

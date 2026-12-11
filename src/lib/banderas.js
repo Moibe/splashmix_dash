@@ -179,6 +179,15 @@ export const BANDERAS = [
     descripcion: 'Junto a «Imagen» sale la pestaña «Face ID»: con una foto de la cara, otra con la pose y el prompt, crea una imagen de esa persona en esa pose (InstantID). Pide entrar con Google y gasta un crédito por imagen, como las demás; si a la cuenta ya le toca la oferta de compra, se la enseña en vez de generar. Apagada, solo se ve «Imagen».'
   },
   {
+    grupo: 'secciones',
+    documento: 'avisos',
+    campo: 'comparar_flux3',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Comparar con FLUX.3 (solo administradores)',
+    descripcion: 'En «Imagen», cada prompt de un administrador se genera a la vez con FLUX.2 [dev] y con FLUX.3 Image Klein, y las dos imágenes salen lado a lado, cada una con lo que tardó. Nadie más lo ve: los demás siguen con una sola imagen de FLUX.2. Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las dos.'
+  },
+  {
     grupo: 'avisos',
     documento: 'avisos',
     campo: 'bienvenida',

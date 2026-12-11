@@ -5,7 +5,7 @@ import { usoToken } from './db/schema';
 
 export function registrarUso(
 	proveedor: unknown,
-	tarea: 'generar' | 'faceid',
+	tarea: 'generar' | 'faceid' | 'flux3',
 	resultado: 'ok' | 'cuota' | 'error',
 	uid: string,
 	segundos: number
