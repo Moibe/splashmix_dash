@@ -1,7 +1,9 @@
 // Cuentas de Hugging Face que se turnan la cuota de GPU, en orden de uso.
 // Aquí solo van los nombres: los tokens viven en el .env del servidor (HF_TOKEN_<PROVEEDOR>)
 // y solo los lee src/lib/server, nunca el navegador.
-export const proveedores = ['moibe', 'irina', 'sosa', 'buzzword', 'sun', 'servidoria', 'desarrolloia']
+// moibe va al final porque es la dueña de los Spaces de Face ID: si una cuenta PRO se pasa de su cuota diaria
+// y tiene créditos, Hugging Face los gasta sin dar error, y al acabarse pausa sus Spaces (pasó el 2026-12-16).
+export const proveedores = ['servidoria', 'irina', 'sosa', 'buzzword', 'sun', 'desarrolloia', 'moibe']
 
 // Segundos de GPU que cuesta una imagen, margen para el encendido preventivo y costo del crédito "costo".
 export const process_cost = 12
