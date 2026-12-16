@@ -2214,8 +2214,8 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    max-width: 90vw;
-    max-height: 90vh;
+    /* Mide lo que la imagen: con left al 50 %, si no, solo disponía de media pantalla de ancho. */
+    width: max-content;
     z-index: 2001;
     display: flex;
     align-items: center;
@@ -2223,8 +2223,9 @@
   }
 
   .fullscreen-modal img {
-    max-width: 100%;
-    max-height: 100%;
+    /* Contra la pantalla y no en %: la caja no tiene alto propio, y las verticales salían cortadas. */
+    max-width: 90vw;
+    max-height: 90vh;
     border-radius: 12px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   }
@@ -2786,6 +2787,15 @@
     max-width: 100%;
     box-sizing: border-box;
     padding: 0.75rem;
+  }
+
+  /* El max-height de la imagen va en % y se mide contra esta caja: sin un alto propio no limitaba nada,
+     y las imágenes verticales se salían del recuadro. Así queda como las fotos de cara y pose. */
+  .three-column-layout .image-wrapper {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .three-column-layout .button-container {
