@@ -15,7 +15,7 @@
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
   import { onMount, tick, untrack } from 'svelte'
-  import { revisorCuotas, actualizarCuotaDespuesDeGenerar, marcarProveedorSinCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
+  import { revisorCuotas, actualizarCuotaDespuesDeGenerar, descontarCuota, marcarProveedorSinCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
   import { detectarEstilos } from '$lib/openaiStyleDetector'
   import { getRandomAdvice } from '$lib/adviceTexts'
   import { t, locale } from 'svelte-i18n'
@@ -883,7 +883,11 @@
       datos.append('modelo', modelo)
       if (extra.seed) datos.append('seed', extra.seed)
       if (extra.casilla) datos.append('casilla', String(extra.casilla))
-      return postForm('/faceid-comparar', datos)
+      // Cada imagen de la comparación que sí sale descuenta del contador de la cuenta, como la principal.
+      return postForm('/faceid-comparar', datos).then((r) => {
+        if (r?.url) descontarCuota(proveedor)
+        return r
+      })
     }
     if (modelo === 'pulid') lanzarComparada('PuLID-FLUX', llamada, null, () => faceComparaPulid, (v) => (faceComparaPulid = v))
     else if (modelo === 'realvis') lanzarComparada('InstantID + RealVisXL', llamada, null, () => faceComparaRealvis, (v) => (faceComparaRealvis = v))
