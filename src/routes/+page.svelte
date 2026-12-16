@@ -82,6 +82,8 @@
   let faceComparaPulid = $state(null)
   let faceComparaFlux2 = $state(null)
   let faceComparaKlein = $state(null)
+  // FLUX.3 Image por fal.ai, de pago (bandera «Face ID: comparar con FLUX.3 Image»).
+  let faceComparaPro = $state(null)
   // El mismo InstantID con RealVisXL de modelo base (bandera «Face ID: comparar con InstantID + RealVisXL»).
   let faceComparaRealvis = $state(null)
   // Una por casilla del laboratorio, en orden; además de lo de las otras lleva `modelo`, el modelo base
@@ -107,8 +109,9 @@
     )
   )
   // Cuántos recuadros lleva la comparación de Face ID (InstantID más los que se prendieron).
-  let tarjetaKlein = $derived(faceComparaKlein ?? (esAdmin && avisos.faceid_klein === true ? hueco() : null))
-  let recuadrosFaceid = $derived(1 + [tarjetaPulid, tarjetaFlux2, tarjetaKlein, tarjetaRealvis].filter(Boolean).length + tarjetasLab.length)
+  let tarjetaKlein = $derived(faceComparaKlein ?? (esAdmin && avisos.faceid_klein_2k === true ? hueco() : null))
+  let tarjetaPro = $derived(faceComparaPro ?? (esAdmin && avisos.faceid_flux3_pro === true ? hueco() : null))
+  let recuadrosFaceid = $derived(1 + [tarjetaPulid, tarjetaFlux2, tarjetaKlein, tarjetaPro, tarjetaRealvis].filter(Boolean).length + tarjetasLab.length)
   // Los modelos y cuántas casillas hay se vuelven a leer al regresar a la página, por si se cambiaron en
   // /admin o se suspendió alguna.
   let hayLab = $derived(casillasLab > 0)
@@ -140,6 +143,7 @@
       pulid: faceComparaPulid,
       'flux2-faceid': faceComparaFlux2,
       'klein-faceid': faceComparaKlein,
+      'pro-faceid': faceComparaPro,
       realvis: faceComparaRealvis,
       ...Object.fromEntries(faceComparaLab.map((c, i) => [`lab${i + 1}`, c]))
     })[ampliadaComparada]?.url ?? null
@@ -694,7 +698,8 @@
     // Con sus banderas prendidas, un administrador ve además la misma imagen con PuLID y con FLUX.2.
     const compararPulid = esAdmin && avisos.faceid_pulid === true
     const compararFlux2 = esAdmin && avisos.faceid_flux2 === true
-    const compararKlein = esAdmin && avisos.faceid_klein === true
+    const compararKlein = esAdmin && avisos.faceid_klein_2k === true
+    const compararPro = esAdmin && avisos.faceid_flux3_pro === true
     const compararRealvis = esAdmin && avisos.faceid_realvis === true
     const compararLab = esAdmin && avisos.faceid_lab === true && casillasLab > 0
     // Los InstantID de la comparación usan la misma semilla que la imagen principal: así lo único
@@ -703,6 +708,7 @@
     faceComparaPulid = null
     faceComparaFlux2 = null
     faceComparaKlein = null
+    faceComparaPro = null
     faceComparaRealvis = null
     faceComparaLab = []
     segundosInstantid = null
@@ -737,9 +743,9 @@
       console.log(`✅ Blob facial creado: ${faceBlob.size} bytes (${faceBlob.type})`)
       console.log(`✅ Blob de pose creado: ${poseBlob.size} bytes (${poseBlob.type})`)
 
-      // FLUX.3 Klein no toma el encuadre de la foto de pose por su cuenta: se le dice su proporción.
+      // Los FLUX.3 no toman el encuadre de la foto de pose por su cuenta: se les dice su proporción.
       let proporcionPose = null
-      if (compararKlein) {
+      if (compararKlein || compararPro) {
         try {
           const medida = await createImageBitmap(poseBlob)
           proporcionPose = medida.width / medida.height
@@ -779,6 +785,7 @@
           const principal = postForm("/faceid", formData)
 
           // Las de la comparación salen a la par, una sola vez aunque InstantID reintente.
+          if (compararPro && !faceComparaPro) lanzarFaceidComparada('pro', faceBlob, poseBlob, textContent.trim(), selectedProvider, { proporcion: proporcionPose })
           if (compararPulid && !faceComparaPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), selectedProvider)
           if (compararFlux2 && !faceComparaFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), selectedProvider)
           if (compararKlein && !faceComparaKlein) lanzarFaceidComparada('klein', faceBlob, poseBlob, textContent.trim(), selectedProvider, { proporcion: proporcionPose })
@@ -901,7 +908,7 @@
   const VECES_KLEIN = 3 // a 2K gasta alrededor de 3 imágenes normales (estimado con la fórmula de su Space)
 
   // Face ID: la misma petición con otro modelo ('pulid', 'flux2', 'realvis' o 'lab'), con las mismas
-  // fotos y cuenta. `extra`: la semilla compartida de los InstantID; para 'lab', la casilla (desde 1); para 'klein', la proporción de la pose.
+  // fotos y cuenta. `extra`: la semilla compartida de los InstantID; para 'lab', la casilla (desde 1); para 'klein' y 'pro', la proporción de la pose.
   function lanzarFaceidComparada(modelo, cara, pose, prompt, proveedor, extra = {}) {
     const llamada = () => {
       const datos = new FormData()
@@ -915,7 +922,8 @@
       if (extra.proporcion) datos.append('proporcion', String(extra.proporcion))
       // Cada imagen de la comparación que sí sale descuenta del contador de la cuenta, como la principal.
       return postForm('/faceid-comparar', datos).then((r) => {
-        if (r?.url) descontarCuota(proveedor, modelo === 'klein' ? VECES_KLEIN : 1)
+        // La de FLUX.3 Image la paga fal.ai: no toca la cuota.
+        if (r?.url && modelo !== 'pro') descontarCuota(proveedor, modelo === 'klein' ? VECES_KLEIN : 1)
         return r
       })
     }
@@ -925,6 +933,7 @@
       const i = extra.casilla - 1
       lanzarComparada(`Laboratorio ${extra.casilla}`, llamada, null, () => faceComparaLab[i], (v) => (faceComparaLab[i] = v))
     }
+    else if (modelo === 'pro') lanzarComparada('FLUX.3 Image (Face ID)', llamada, null, () => faceComparaPro, (v) => (faceComparaPro = v))
     else if (modelo === 'klein') lanzarComparada('FLUX.3 Klein (Face ID)', llamada, null, () => faceComparaKlein, (v) => (faceComparaKlein = v))
     else lanzarComparada('FLUX.2 (Face ID)', llamada, null, () => faceComparaFlux2, (v) => (faceComparaFlux2 = v))
   }
@@ -3280,7 +3289,7 @@
     <div class="comparacion" class:tres={recuadrosFaceid === 3 || recuadrosFaceid >= 5} class:cuatro={recuadrosFaceid === 4}>
       <p class="comparacion-modo">
         {tarjetaPulid ? 'PuLID solo usa la foto de la cara.' : ''}
-        {tarjetaFlux2 || tarjetaKlein ? 'FLUX.2 y FLUX.3 Klein reciben las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
+        {tarjetaFlux2 || tarjetaKlein || tarjetaPro ? 'Los FLUX.2 y FLUX.3 reciben las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
         {tarjetaRealvis ? 'InstantID + RealVisXL es el mismo InstantID con otro modelo base.' : ''}
         {tarjetasLab.length ? 'Cada «Lab» es el mismo InstantID con el modelo base de su casilla.' : ''}
         {tarjetaRealvis || tarjetasLab.length ? 'Todos los InstantID usan la misma semilla.' : ''}
@@ -3320,6 +3329,9 @@
       {/if}
       {#if tarjetaKlein}
         {@render comparada(tarjetaKlein, 'FLUX.3 Klein', 'klein-faceid', '')}
+      {/if}
+      {#if tarjetaPro}
+        {@render comparada(tarjetaPro, 'FLUX.3 Image (fal.ai)', 'pro-faceid', '')}
       {/if}
     </div>
     {/if}

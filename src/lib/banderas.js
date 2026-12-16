@@ -205,11 +205,22 @@ export const BANDERAS = [
   {
     grupo: 'secciones',
     documento: 'avisos',
-    campo: 'faceid_klein',
+    // Se llamaba 'faceid_klein' y estaba prendida; con otro nombre vuelve a empezar apagada (2026-12-16:
+    // a 2K gasta como 3 imágenes y no mejoraba el parecido).
+    campo: 'faceid_klein_2k',
     tipo: 'si-no',
     porOmision: false,
     titulo: 'Face ID: comparar con FLUX.3 Klein (solo administradores)',
-    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.3 Klein, que recibe las dos fotos como imágenes de referencia y la misma indicación que FLUX.2. Corre en un Space de Hugging Face (no cuesta en fal.ai). Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
+    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.3 Klein, que recibe las dos fotos como imágenes de referencia y genera a 2K. Corre en un Space de Hugging Face (no cuesta en fal.ai), pero gasta cuota de GPU como unas 3 imágenes normales y pide que a la cuenta le queden unos 130 segundos. Nadie más lo ve.'
+  },
+  {
+    grupo: 'secciones',
+    documento: 'avisos',
+    campo: 'faceid_flux3_pro',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Face ID: comparar con FLUX.3 Image (de pago, solo administradores)',
+    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.3 Image, el modelo grande de FLUX.3, que recibe las dos fotos y genera a 2K. Las fotos van a fal.ai, que la genera con la llave FAL_KEY del .env del servidor y cobra unos 6 centavos de dólar por imagen; no usa cuota de Hugging Face. Nadie más lo ve.'
   },
   {
     grupo: 'secciones',

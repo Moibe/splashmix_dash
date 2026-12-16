@@ -43,6 +43,8 @@ export const HF_LAB_TOKEN = () => (env.HF_LAB_TOKEN || '').trim();
 // se usa por API de pago. Sin FAL_KEY, su recuadro dice que falta la llave y lo demás sigue igual.
 export const FAL_KEY = () => (env.FAL_KEY || '').trim();
 export const FAL_FLUX3_MODELO = () => env.FAL_FLUX3_MODELO || 'fal-ai/flux-3.1-image';
+// El mismo, con fotos de referencia: para la comparación de Face ID.
+export const FAL_FLUX3_EDICION = () => env.FAL_FLUX3_EDICION || 'fal-ai/flux-3.1-image/edit';
 
 // Solicitudes por minuto que puede hacer un mismo usuario, sumando todas las rutas.
 // Una generación usa unas 6 (clasificar, estilos, generar, registrar, calificación, action)
