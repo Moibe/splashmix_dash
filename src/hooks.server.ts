@@ -1,4 +1,11 @@
-import { redirect, type Handle } from '@sveltejs/kit';
+import { redirect, type Handle, type ServerInit } from '@sveltejs/kit';
+import { building, dev } from '$app/environment';
+import { mantenerDespiertos } from '$lib/server/serviciosPago';
+
+// Al arrancar el servidor. Ni al construir ni en `npm run dev`, donde no hace falta.
+export const init: ServerInit = () => {
+	if (!building && !dev) mantenerDespiertos();
+};
 
 // La app es una página más /admin. Antes nginx contestaba cualquier ruta con index.html; ahora cualquier
 // otra ruta que no sea /api se manda a la raíz conservando la query (?payment=..., ?session_id=...).
