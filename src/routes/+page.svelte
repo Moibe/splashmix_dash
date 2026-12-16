@@ -89,6 +89,8 @@
   let segundosInstantid = $state(null)
   // En qué va la imagen de InstantID: 'vacio' (todavía no se pide), 'generando', 'lista' o 'error'.
   let estadoFaceid = $state('vacio')
+  // Por qué no salió la imagen de InstantID (el mismo texto del aviso, que se va a los segundos).
+  let errorFaceid = $state(null)
   // El modelo de cada casilla del laboratorio, para titular su recuadro desde antes de generar.
   let modelosLab = $state([])
   // Los recuadros de la comparación salen desde que se abre Face ID: mientras no haya resultado, cada
@@ -705,6 +707,7 @@
       }
       faceIDGeneratedImage = null
       estadoFaceid = 'generando'
+      errorFaceid = null
 
       console.log('🎭 Iniciando generación Face ID...')
       console.log('📝 Prompt:', textContent.trim())
@@ -820,6 +823,7 @@
       console.error('❌ Error generando Face ID:', error)
       estadoFaceid = 'error'
       toastMessage = $t(`errores.${casoDeError(error)}`)
+      errorFaceid = toastMessage
       if (casoDeError(error) === 'sesion') pedirCuenta()
       showToast = true
       setTimeout(() => { showToast = false }, 5000)
@@ -3200,7 +3204,7 @@
                 </div>
               </div>
             {:else}
-              <p>{$t('messages.imageAppears')}</p>
+              <p>{estadoFaceid === 'error' && errorFaceid ? errorFaceid : $t('messages.imageAppears')}</p>
             {/if}
           </div>
         </div>
@@ -3252,7 +3256,7 @@
         {:else if estadoFaceid === 'generando'}
           <div class="comparada-espera" role="status"><span class="comparada-giro"></span>Generando…</div>
         {:else if estadoFaceid === 'error'}
-          <p class="comparada-nota">No salió: el motivo salió en el aviso de arriba.</p>
+          <p class="comparada-nota">No salió: {errorFaceid ?? 'hubo un error.'}</p>
         {:else}
           <div class="comparada-espera">{$t('messages.imageAppears')}</div>
         {/if}
