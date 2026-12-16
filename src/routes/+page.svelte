@@ -737,6 +737,16 @@
       console.log(`✅ Blob facial creado: ${faceBlob.size} bytes (${faceBlob.type})`)
       console.log(`✅ Blob de pose creado: ${poseBlob.size} bytes (${poseBlob.type})`)
 
+      // FLUX.3 Klein no toma el encuadre de la foto de pose por su cuenta: se le dice su proporción.
+      let proporcionPose = null
+      if (compararKlein) {
+        try {
+          const medida = await createImageBitmap(poseBlob)
+          proporcionPose = medida.width / medida.height
+          medida.close()
+        } catch {}
+      }
+
       let attempt = 0;
       const maxAttempts = 8;
       let generationSuccess = false;
@@ -771,7 +781,7 @@
           // Las de la comparación salen a la par, una sola vez aunque InstantID reintente.
           if (compararPulid && !faceComparaPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), selectedProvider)
           if (compararFlux2 && !faceComparaFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), selectedProvider)
-          if (compararKlein && !faceComparaKlein) lanzarFaceidComparada('klein', faceBlob, poseBlob, textContent.trim(), selectedProvider)
+          if (compararKlein && !faceComparaKlein) lanzarFaceidComparada('klein', faceBlob, poseBlob, textContent.trim(), selectedProvider, { proporcion: proporcionPose })
           if (compararRealvis && !faceComparaRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), selectedProvider, { seed: semilla })
           if (compararLab && faceComparaLab.length === 0) {
             for (let casilla = 1; casilla <= casillasLab; casilla++) {
@@ -889,7 +899,7 @@
   }
 
   // Face ID: la misma petición con otro modelo ('pulid', 'flux2', 'realvis' o 'lab'), con las mismas
-  // fotos y cuenta. `extra`: la semilla compartida de los InstantID y, para 'lab', la casilla (desde 1).
+  // fotos y cuenta. `extra`: la semilla compartida de los InstantID; para 'lab', la casilla (desde 1); para 'klein', la proporción de la pose.
   function lanzarFaceidComparada(modelo, cara, pose, prompt, proveedor, extra = {}) {
     const llamada = () => {
       const datos = new FormData()
@@ -900,6 +910,7 @@
       datos.append('modelo', modelo)
       if (extra.seed) datos.append('seed', extra.seed)
       if (extra.casilla) datos.append('casilla', String(extra.casilla))
+      if (extra.proporcion) datos.append('proporcion', String(extra.proporcion))
       // Cada imagen de la comparación que sí sale descuenta del contador de la cuenta, como la principal.
       return postForm('/faceid-comparar', datos).then((r) => {
         if (r?.url) descontarCuota(proveedor)

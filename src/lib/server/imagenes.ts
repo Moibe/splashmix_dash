@@ -161,12 +161,37 @@ export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token?
 	return { url };
 }
 
-// Comparación de Face ID (administradores): FLUX.3 Klein con las dos fotos como imágenes de referencia
-// y la misma indicación que FLUX.2. No reescribe el prompt.
-export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token?: string) {
+// Lo que recibe FLUX.3 Klein con las dos fotos: el prompt, qué tomar de cada una y, al final, la tabla
+// de cajas sin la cual su Space lo reescribe (ver conCajaTalCual) y describe a la persona con palabras
+// en vez de mandar tomar su cara.
+export function promptFaceidKlein(prompt: string): string {
+	const persona =
+		'The person <person_1> is the person from the first image, with exactly the same face: same face shape, eyes, eyebrows, nose, mouth, skin tone and facial marks, and the same hair unless described otherwise. The likeness must stay clearly recognizable in any art style.';
+	const papeles =
+		'From the first image take only the identity, not the clothes or the background. From the second image take only the body pose and the framing, not the face, hair or clothes of the person in it.';
+	const caja = {
+		id: 'person_1',
+		from: 'target',
+		src_bbox: null,
+		tgt_bbox: [50, 50, 950, 950],
+		desc: `The person from the first image, same face and identity, in the body pose of the second image. ${prompt}`
+	};
+	return `${prompt.replace(/[.\s]+$/, '')}. ${persona} ${papeles} ${JSON.stringify([caja])}`;
+}
+
+// Ancho y alto de alrededor de 1 megapixel con esa proporción (ancho / alto), en múltiplos de 16.
+export function medidas(proporcion: number): { width: number; height: number } {
+	const p = Number.isFinite(proporcion) && proporcion > 0 ? Math.min(2.5, Math.max(0.4, proporcion)) : 1;
+	const lado = (n: number) => Math.round(n / 16) * 16;
+	return { width: lado(1024 * Math.sqrt(p)), height: lado(1024 / Math.sqrt(p)) };
+}
+
+// Comparación de Face ID (administradores): FLUX.3 Klein con las dos fotos como imágenes de referencia.
+// `proporcion`: la de la foto de pose, para que la imagen salga con el mismo encuadre.
+export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token?: string, proporcion = 1) {
 	const src = FLUX3_SPACE();
 	const datos = await predecir(src, token, '/generate', {
-		prompt: `${prompt}\n\n${INDICACION_FLUX2_FACEID}`,
+		prompt: promptFaceidKlein(prompt),
 		input_images: [
 			{ image: handle_file(cara), caption: null },
 			{ image: handle_file(pose), caption: null }
@@ -174,8 +199,7 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token?
 		mode_choice: 'Distilled (16 steps)',
 		seed: 0,
 		randomize_seed: true,
-		width: 1024,
-		height: 1024,
+		...medidas(proporcion),
 		num_inference_steps: 16,
 		guidance_scale: 1,
 		prompt_upsampling: false

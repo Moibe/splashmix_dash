@@ -8,7 +8,8 @@ import { registrarUso } from '$lib/server/uso';
 
 // Comparación de Face ID (solo administradores; banderas «Face ID: comparar con …»).
 // multipart cara, pose, prompt, proveedor, modelo ('pulid' | 'flux2' | 'klein' | 'realvis' | 'lab') → { url, segundos }.
-// PuLID solo usa la cara; FLUX.2 recibe las dos fotos como referencia; 'realvis' es el mismo
+// PuLID solo usa la cara; FLUX.2 y Klein reciben las dos fotos como referencia (Klein, además, la
+// `proporcion` ancho/alto de la de pose, para su encuadre); 'realvis' es el mismo
 // InstantID con RealVisXL de modelo base (FACEID_REALVIS_SPACE); 'lab' es una casilla del laboratorio
 // (campo `casilla`, desde 1) y además devuelve `modelo`, el modelo base que dice tener cargado.
 // Los InstantID usan la `seed` que mande la página (la misma que la imagen principal), para que lo
@@ -51,7 +52,7 @@ export async function POST({ request }) {
 		let resultado: { url: string; modelo?: string | null };
 		if (modelo === 'pulid') resultado = await faceidPulid(cara, prompt, token);
 		else if (modelo === 'flux2') resultado = await faceidFlux2(cara, pose, prompt, token);
-		else if (modelo === 'klein') resultado = await faceidKlein(cara, pose, prompt, token);
+		else if (modelo === 'klein') resultado = await faceidKlein(cara, pose, prompt, token, Number(form.get('proporcion')));
 		else if (modelo === 'realvis') resultado = await faceid(cara, pose, prompt, seed, token, FACEID_REALVIS_SPACE());
 		else {
 			// El modelo se pregunta a la par: no usa GPU ni cola.
