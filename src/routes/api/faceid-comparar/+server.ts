@@ -1,20 +1,20 @@
 import { error, json } from '@sveltejs/kit';
 import { FACEID_REALVIS_SPACE, MAX_IMAGEN_BYTES } from '$lib/server/config';
-import { CuotaAgotada, faceid, faceidFlux2, faceidPulid } from '$lib/server/imagenes';
+import { CuotaAgotada, faceid, faceidFlux2, faceidKlein, faceidPulid } from '$lib/server/imagenes';
 import { modeloCargado, porQueNoGenera, spaceDeCasilla } from '$lib/server/laboratorio';
 import { errorDeSpace, semillaDe, tokenDe, validarPrompt } from '$lib/server/rutas';
 import { exigirAdmin } from '$lib/server/sesion';
 import { registrarUso } from '$lib/server/uso';
 
 // Comparación de Face ID (solo administradores; banderas «Face ID: comparar con …»).
-// multipart cara, pose, prompt, proveedor, modelo ('pulid' | 'flux2' | 'realvis' | 'lab') → { url }.
+// multipart cara, pose, prompt, proveedor, modelo ('pulid' | 'flux2' | 'klein' | 'realvis' | 'lab') → { url }.
 // PuLID solo usa la cara; FLUX.2 recibe las dos fotos como referencia; 'realvis' es el mismo
 // InstantID con RealVisXL de modelo base (FACEID_REALVIS_SPACE); 'lab' es una casilla del laboratorio
 // (campo `casilla`, desde 1) y además devuelve `modelo`, el modelo base que dice tener cargado.
 // Los InstantID usan la `seed` que mande la página (la misma que la imagen principal), para que lo
 // único distinto entre ellos sea el modelo base. Usan la cuota de GPU de la misma cuenta de Hugging
 // Face que la imagen de InstantID, pero no gastan crédito del usuario.
-const TAREAS = { pulid: 'faceid_pulid', flux2: 'faceid_flux2', realvis: 'faceid_realvis', lab: 'faceid_lab' } as const;
+const TAREAS = { pulid: 'faceid_pulid', flux2: 'faceid_flux2', klein: 'faceid_klein', realvis: 'faceid_realvis', lab: 'faceid_lab' } as const;
 
 export async function POST({ request }) {
 	const { uid } = await exigirAdmin(request);
@@ -51,6 +51,7 @@ export async function POST({ request }) {
 		let resultado: { url: string; modelo?: string | null };
 		if (modelo === 'pulid') resultado = await faceidPulid(cara, prompt, token);
 		else if (modelo === 'flux2') resultado = await faceidFlux2(cara, pose, prompt, token);
+		else if (modelo === 'klein') resultado = await faceidKlein(cara, pose, prompt, token);
 		else if (modelo === 'realvis') resultado = await faceid(cara, pose, prompt, seed, token, FACEID_REALVIS_SPACE());
 		else {
 			// El modelo se pregunta a la par: no usa GPU ni cola.

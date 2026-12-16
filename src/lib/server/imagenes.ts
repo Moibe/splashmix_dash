@@ -161,6 +161,31 @@ export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token?
 	return { url };
 }
 
+// Comparación de Face ID (administradores): FLUX.3 Klein con las dos fotos como imágenes de referencia
+// y la misma indicación que FLUX.2. No reescribe el prompt.
+export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token?: string) {
+	const src = FLUX3_SPACE();
+	const datos = await predecir(src, token, '/generate', {
+		prompt: `${prompt}\n\n${INDICACION_FLUX2_FACEID}`,
+		input_images: [
+			{ image: handle_file(cara), caption: null },
+			{ image: handle_file(pose), caption: null }
+		],
+		mode_choice: 'Distilled (16 steps)',
+		seed: 0,
+		randomize_seed: true,
+		width: 1024,
+		height: 1024,
+		num_inference_steps: 16,
+		guidance_scale: 1,
+		prompt_upsampling: false
+	});
+	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
+	const url = urlDeArchivo(datos?.[0], base);
+	if (!url) throw new Error('El Space no devolvió una imagen');
+	return { url };
+}
+
 // Imagen con la cara de una foto y la pose de otra (InstantID). Devuelve la imagen como data URL,
 // porque el Space puede ser privado y sus archivos no se ven sin token.
 // `src`: otro Space de InstantID con el mismo código (el de la comparación con otro modelo base).

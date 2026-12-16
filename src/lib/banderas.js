@@ -205,6 +205,15 @@ export const BANDERAS = [
   {
     grupo: 'secciones',
     documento: 'avisos',
+    campo: 'faceid_klein',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Face ID: comparar con FLUX.3 Klein (solo administradores)',
+    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.3 Klein, que recibe las dos fotos como imágenes de referencia y la misma indicación que FLUX.2. Corre en un Space de Hugging Face (no cuesta en fal.ai). Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
+  },
+  {
+    grupo: 'secciones',
+    documento: 'avisos',
     campo: 'faceid_flux2',
     tipo: 'si-no',
     porOmision: false,
