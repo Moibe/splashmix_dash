@@ -322,14 +322,14 @@
 <main>
   <div class="header-top">
     <div class="header-left">
-      <a href="/" class="logo">
+      <a href="/" class="logo" data-sveltekit-reload>
         <span>splashmix.ink</span>
         <span>🐙</span>
       </a>
       <span class="seccion">Administración</span>
     </div>
     <div class="header-right">
-      <a href="/" class="volver">← Volver a la app</a>
+      <a href="/" class="volver" data-sveltekit-reload>← Volver a la app</a>
       <LoginButton />
     </div>
   </div>
@@ -346,7 +346,7 @@
       <div class="aviso">
         <h2>Sin acceso</h2>
         <p>La cuenta <strong>{$user.email}</strong> no es administradora de este sitio.</p>
-        <a href="/" class="boton">Volver a la app</a>
+        <a href="/" class="boton" data-sveltekit-reload>Volver a la app</a>
       </div>
     {:else if estado === 'error'}
       <div class="aviso">

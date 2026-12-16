@@ -324,7 +324,7 @@
         <div class="dropdown-menu">
           <div class="menu-correo">{$user.email}</div>
           {#if esAdmin}
-            <a class="menu-link" href="/admin" onclick={() => (dropdownOpen = false)}>🗂️ Administración</a>
+            <a class="menu-link" href="/admin" data-sveltekit-reload onclick={() => (dropdownOpen = false)}>🗂️ Administración</a>
           {/if}
           <button class="logout-button-menu" onclick={handleLogout}>🚪 {$t('login.logout')}</button>
         </div>

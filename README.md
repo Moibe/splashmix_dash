@@ -46,6 +46,22 @@ npm run check          # svelte-check
 
 SQLite + Drizzle ([src/lib/server/db/schema.ts](src/lib/server/db/schema.ts)), archivo `local.db` junto a la app (o `DATABASE_URL`). Guarda bitácoras y, desde las imágenes gratis, lo que la app sí consulta para decidir: lo que gastó cada visitante sin cuenta (`uso_gratis`) y los ajustes de las imágenes gratis (`ajuste`). `npm run db:generate` crea una migración tras cambiar el esquema, `npm run db:migrate` la aplica y `npm run db:studio` abre un visor. Sustituye al MariaDB de Opalstack (cuenta cerrada en 2026).
 
+## Analítica
+
+Google Analytics (GA4, `G-V2L2EG9LPZ`) entra por el contenedor de Tag Manager `GTM-585LHZXF`, que carga [src/app.html](src/app.html) solo en `splashmix.ink`: ni en localhost ni en `/admin`, donde salen los correos de los usuarios. La etiqueta de Google del contenedor cuenta las visitas. Los eventos los manda la página desde [src/lib/analitica.js](src/lib/analitica.js), directo a esa etiqueta, así que uno nuevo no necesita nada en Tag Manager; una etiqueta que ahí se dispare con todos los eventos también los recibe. Nunca llevan datos personales: ni correo, ni uid, ni el texto del prompt.
+
+| Evento | Cuándo sale |
+|---|---|
+| `imagen_gratis` | Queda lista una imagen de quien no tiene cuenta. |
+| `user_signup` | Se crea una cuenta: el primer ingreso con Google. |
+| `imagen_creada` | Queda lista una imagen de quien tiene cuenta. |
+| `faceid_creada` | Queda lista la imagen principal de Face ID. |
+| `view_item` | Se abre la ventana de compra, con el precio y la moneda que le tocan a la persona. |
+| `begin_checkout` | Clic en comprar, antes de ir a Stripe. |
+| `purchase` | La compra: monto, moneda y, como `transaction_id`, el `cs_live_…` con el que se busca en Stripe. |
+
+Stripe regresa a la misma dirección a quien paga y a quien cancela. Por eso, al irse a pagar, la compra queda apuntada en el navegador, y `purchase` sale una sola vez, cuando la cuenta ya tiene `lifetime` (lo escribe el aviso de Stripe al cobrarse); si el aviso tarda más que la visita, sale en la siguiente, hasta 7 días después. A Stripe Kraken `gaCliente` va vacío para que el servicio de avisos no mande la misma compra otra vez. Con el Stripe de pruebas no se mide nada de la compra.
+
 ## Deploy
 
 Push a `main` → GitHub Actions entra al droplet, aplica migraciones, construye y reinicia pm2 (`splashmix-dash`). El deploy se niega a arrancar si encuentra algo con forma de clave en el JS del navegador. Corre uno a la vez: si llega otro mientras tanto, espera a que termine el que va. nginx (repo `nx-routes`) manda el dominio a `127.0.0.1:5100`.

@@ -4,12 +4,22 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>Splashmix Dash</title>
-		<!-- Google Tag Manager -->
-		<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+		<!-- Google Tag Manager. Solo en splashmix.ink y nunca en /admin, donde salen los correos de los
+		     usuarios; por eso los enlaces entre la página y /admin llevan data-sveltekit-reload. -->
+		<script>
+		if (/(^|\.)splashmix\.ink$/.test(location.hostname) && !location.pathname.startsWith('/admin')) {
+		// Quien vuelve de pagar no llegó «desde Stripe»: su compra se acredita a lo que lo trajo al sitio.
+		if (document.referrer.startsWith('https://checkout.stripe.com/')) {
+			window.dataLayer = window.dataLayer || [];
+			(function(){dataLayer.push(arguments)})('set', 'ignore_referrer', true);
+		}
+		(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 		new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 		j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 		'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-		})(window,document,'script','dataLayer','GTM-585LHZXF');</script>
+		})(window,document,'script','dataLayer','GTM-585LHZXF');
+		}
+		</script>
 		<!-- End Google Tag Manager -->
 		%sveltekit.head%
 	</head>

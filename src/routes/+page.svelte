@@ -11,11 +11,12 @@
   import { auth } from '$lib/firebase'
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
+  import { medir, medirOferta, medirCompra, compraPorConfirmar } from '$lib/analitica'
   import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
   import { onMount, tick, untrack } from 'svelte'
-  import { cuentaSugerida, descontarCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
+  import { cuentaSugerida, descontarCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, escucharAccesoDePorVida, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
   import { detectarEstilos } from '$lib/openaiStyleDetector'
   import { getRandomAdvice } from '$lib/adviceTexts'
   import { t, locale } from 'svelte-i18n'
@@ -789,6 +790,7 @@
       progress = 100
       faceIDGeneratedImage = imageUrl
       estadoFaceid = 'lista'
+      medir('faceid_creada')
       fondo?.zaz()
       terminarGalaxia()
       console.log('✅ Imagen Face ID generada:', imageUrl)
@@ -1115,6 +1117,7 @@
       const seed = result.seed ?? null
 
       generatedImage = imageUrl
+      medir(sinCuenta ? 'imagen_gratis' : 'imagen_creada')
       fondo?.zaz()
       terminarGalaxia()
       showFullImage = false
@@ -1267,8 +1270,16 @@
         if (priceInfo) {
           modalPrice = priceInfo
         }
+        if (!priceInfo?.prueba) medirOferta(priceInfo)
       })
     }
+  });
+  // Quien se fue a pagar y volvió: su compra se mide cuando la cuenta ya tiene el acceso (analitica.js).
+  // Si el aviso de Stripe tarda más que la visita, se mide en la siguiente.
+  $effect(() => {
+    const uid = $user?.uid
+    if (!uid || !compraPorConfirmar(uid)) return
+    return escucharAccesoDePorVida(uid, () => medirCompra(uid))
   });
   $effect.pre(() => {
     if (!welcomeShownInSession && !sessionStorage.getItem('welcomeShown')) {

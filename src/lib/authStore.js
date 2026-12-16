@@ -1,6 +1,7 @@
 import { writable } from 'svelte/store'
 import { auth } from './firebase'
 import { registrarNuevoUsuario } from './firebase'
+import { medir } from './analitica'
 import { onAuthStateChanged } from 'firebase/auth'
 
 // `user`: la cuenta de Google con la que se entró, o null. Una sesión anónima (la de las imágenes
@@ -15,7 +16,9 @@ export const loading = writable(true)
 export function publicarSesion(currentUser) {
   if (currentUser && !currentUser.isAnonymous) {
     // Registrar si es nuevo usuario
-    registrarNuevoUsuario(currentUser)
+    registrarNuevoUsuario(currentUser).then((esNuevo) => {
+      if (esNuevo) medir('user_signup')
+    })
     user.set(currentUser)
     anonimo.set(null)
   } else {

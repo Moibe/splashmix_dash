@@ -3,6 +3,7 @@ import { getAuth } from 'firebase/auth'
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, increment, query, where, getDocs, deleteField, onSnapshot } from 'firebase/firestore'
 import { dbQuota } from './firebaseQuota'
 import { precioDePais } from './precios'
+import { apuntarCompra, medirIrAPagar } from './analitica'
 import { proveedores, process_cost } from './proveedores'
 
 const firebaseConfig = {
@@ -1215,7 +1216,6 @@ export async function crearSesionPago(userUid) {
     
     const userData = userDocSnap.data()
     const userEmail = userData.email || 'unknown@email.com'
-    const gaClient = userData.gaClient || null
     
     // Obtener el ID del documento (timestamp-correo)
     const documentId = userDocRef.id
@@ -1228,7 +1228,6 @@ export async function crearSesionPago(userUid) {
       email: userEmail,
       documentId: documentId,
       uid: userUid,
-      gaClient: gaClient,
       country: userCountry
     })
     
@@ -1268,7 +1267,8 @@ export async function crearSesionPago(userUid) {
       amount: amount,
       price_id: priceId
     })
-    
+    if (!USE_STRIPE_DEV) medirIrAPagar({ amount, currency })
+
     // Preparar payload para Stripe Kraken - usar URLSearchParams
     const params = new URLSearchParams()
     params.append('price_id', priceId)
@@ -1278,7 +1278,9 @@ export async function crearSesionPago(userUid) {
     params.append('unidades', '9999')
     params.append('mode', 'payment')
     params.append('app', 'imagen')
-    params.append('gaCliente', gaClient || '')
+    // Vacío a propósito: la compra la mide la página (analitica.js). Con un identificador aquí, el servicio
+    // de avisos de Stripe también la mandaría a Analytics y saldría dos veces.
+    params.append('gaCliente', '')
     params.append('sitio', 'crea-imagen')
     
     console.log('📤 Enviando a Stripe Kraken (URLEncoded):', {
@@ -1288,7 +1290,6 @@ export async function crearSesionPago(userUid) {
       unidades: '9999',
       mode: 'payment',
       app: 'imagen',
-      gaCliente: gaClient,
       sitio: 'crea-imagen'
     })
     
@@ -1300,7 +1301,6 @@ export async function crearSesionPago(userUid) {
       unidades: '9999',
       mode: 'payment',
       app: 'imagen',
-      gaCliente: gaClient,
       sitio: 'crea-imagen',
       timestamp: new Date().toISOString()
     }))
@@ -1352,6 +1352,7 @@ export async function crearSesionPago(userUid) {
       
       console.log('✅ URL detectada directamente en respuesta')
       console.log('🔗 Link de pago obtenido:', paymentLink)
+      apuntarCompra(userUid, paymentLink, { amount, currency })
       return paymentLink
     }
     
@@ -1386,12 +1387,37 @@ export async function crearSesionPago(userUid) {
     }
     
     console.log('🔗 Link de pago obtenido:', paymentLink)
+    apuntarCompra(userUid, paymentLink, { amount, currency })
     return paymentLink
-    
+
   } catch (error) {
     console.error('❌ Error creando sesión de pago:', error)
     return null
   }
+}
+
+// Llama a `alTenerlo` en cuanto la cuenta tenga el acceso de por vida (`lifetime`, que escribe el aviso de
+// Stripe al cobrarse el pago). Devuelve la función para dejar de escuchar.
+export function escucharAccesoDePorVida(userUid, alTenerlo) {
+  let terminado = false
+  let soltar = () => {}
+  const parar = () => {
+    terminado = true
+    soltar()
+  }
+  getUserDocRefByUid(userUid).then((userDocRef) => {
+    if (!userDocRef || terminado) return
+    soltar = onSnapshot(
+      userDocRef,
+      (snap) => {
+        if (terminado || snap.data()?.lifetime !== true) return
+        parar()
+        alTenerlo()
+      },
+      (error) => console.warn('⚠️ No se pudo seguir el acceso de por vida:', error)
+    )
+  })
+  return parar
 }
 
 // Función para obtener el precio actual del usuario basado en su país
@@ -1419,7 +1445,8 @@ export async function obtenerPrecioActual(userUid) {
       return {
         amount: 1,
         currency: 'USD',
-        country: userCountry
+        country: userCountry,
+        prueba: true
       }
     }
     
