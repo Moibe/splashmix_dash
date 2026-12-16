@@ -31,7 +31,7 @@ export const FACEID_REALVIS_SPACE = () => env.FACEID_REALVIS_SPACE || 'Moibe/Ins
 // casilla nueva se duplica cualquiera de ellos). Todas salen en la misma vuelta, cada una con el modelo
 // base que tenga su variable BASE_MODEL, y ese modelo se cambia desde /admin.
 export const FACEID_LAB_SPACES = () =>
-	(env.FACEID_LAB_SPACES || [1, 2, 3, 4, 5, 6].map((n) => `Moibe/InstantID2-Lab${n}`).join(','))
+	(env.FACEID_LAB_SPACES || [1, 2, 3, 4, 5].map((n) => `Moibe/InstantID2-Lab${n}`).join(','))
 		.split(',')
 		.map((s) => s.trim())
 		.filter(Boolean);
