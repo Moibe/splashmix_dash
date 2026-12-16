@@ -109,14 +109,18 @@
   // Cuántos recuadros lleva la comparación de Face ID (InstantID más los que se prendieron).
   let tarjetaKlein = $derived(faceComparaKlein ?? (esAdmin && avisos.faceid_klein === true ? hueco() : null))
   let recuadrosFaceid = $derived(1 + [tarjetaPulid, tarjetaFlux2, tarjetaKlein, tarjetaRealvis].filter(Boolean).length + tarjetasLab.length)
-  // Los modelos se vuelven a leer al regresar a la página, por si se cambiaron en /admin.
+  // Los modelos y cuántas casillas hay se vuelven a leer al regresar a la página, por si se cambiaron en
+  // /admin o se suspendió alguna.
+  let hayLab = $derived(casillasLab > 0)
   $effect(() => {
-    if (activeTab !== 'newTab' || !esAdmin || avisos.faceid_lab !== true || casillasLab === 0) return
+    if (activeTab !== 'newTab' || !esAdmin || avisos.faceid_lab !== true || !hayLab) return
     let vigente = true
     const leer = () =>
       getJSON('/admin/laboratorio')
         .then((r) => {
-          if (vigente && Array.isArray(r?.casillas)) modelosLab = r.casillas.map((c) => (c.cargado ?? c.pedido)?.modelo ?? null)
+          if (!vigente || !Array.isArray(r?.casillas)) return
+          modelosLab = r.casillas.map((c) => (c.cargado ?? c.pedido)?.modelo ?? null)
+          casillasLab = r.casillas.length
         })
         .catch(() => {})
     const alVolver = () => { if (document.visibilityState === 'visible') leer() }
@@ -759,6 +763,11 @@
           formData.append("proveedor", selectedProvider)
           if (semilla) formData.append("seed", semilla)
 
+          // La principal sale primero: el navegador solo manda 6 peticiones a la vez y, si no, se queda
+          // formada detrás de las de la comparación.
+          const inicioInstantid = Date.now()
+          const principal = postForm("/faceid", formData)
+
           // Las de la comparación salen a la par, una sola vez aunque InstantID reintente.
           if (compararPulid && !faceComparaPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), selectedProvider)
           if (compararFlux2 && !faceComparaFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), selectedProvider)
@@ -769,9 +778,8 @@
               lanzarFaceidComparada('lab', faceBlob, poseBlob, textContent.trim(), selectedProvider, { seed: semilla, casilla })
             }
           }
-          const inicioInstantid = Date.now()
-          const result = await postForm("/faceid", formData)
-          segundosInstantid = (Date.now() - inicioInstantid) / 1000
+          const result = await principal
+          segundosInstantid = result?.segundos ?? (Date.now() - inicioInstantid) / 1000
           imageUrl = result?.url || null
 
           if (!imageUrl) {
@@ -849,23 +857,26 @@
   function lanzarComparada(nombre, llamada, modo, leer, poner) {
     const vuelta = ++vueltaComparadas
     poner({ vuelta, modo, estado: 'generando', url: null, segundos: null, prompt: null, error: null })
+    // Los segundos son los que midió el servidor, si los manda: los de aquí incluyen lo que la petición
+    // esperó su turno en el navegador.
     const inicio = Date.now()
     const vigente = () => leer()?.vuelta === vuelta
     llamada()
       .then((r) => {
         if (!r?.url) throw new Error('No llegó la imagen')
         if (!vigente()) return
-        poner({ vuelta, modo, estado: 'lista', url: r.url, prompt: r.prompt ?? null, modelo: r.modelo ?? null, error: null, segundos: (Date.now() - inicio) / 1000 })
+        poner({ vuelta, modo, estado: 'lista', url: r.url, prompt: r.prompt ?? null, modelo: r.modelo ?? null, error: null, segundos: r.segundos ?? (Date.now() - inicio) / 1000 })
       })
       .catch((err) => {
         console.warn(`⚠️ ${nombre} no generó:`, err?.message)
         if (!vigente()) return
-        // Las del laboratorio traen del servidor un motivo ya escrito (no existe el Space, se está reiniciando…).
+        // Las del laboratorio traen del servidor un motivo ya escrito (suspendida, el Space se está reiniciando…).
         const texto =
           err?.motivo === 'sin_fal' ? 'Falta la llave FAL_KEY en el .env del servidor.'
           : err?.motivo === 'lab' && err?.message ? err.message
           : $t(`errores.${casoDeError(err)}`)
-        poner({ vuelta, modo, estado: 'error', url: null, prompt: null, error: texto, segundos: (Date.now() - inicio) / 1000 })
+        // Esas no llegaron a generar: no hay segundos que decir.
+        poner({ vuelta, modo, estado: 'error', url: null, prompt: null, error: texto, segundos: err?.motivo === 'lab' ? null : (Date.now() - inicio) / 1000 })
       })
   }
 

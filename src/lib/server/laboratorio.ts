@@ -38,8 +38,10 @@ export function casillas(): string[] {
 export function spaceDeCasilla(casilla: unknown): string {
 	const n = Number(casilla);
 	const lista = casillas();
-	if (!Number.isInteger(n) || n < 1 || n > lista.length) {
-		error(400, { message: 'Casilla desconocida', motivo: 'formato' });
+	if (!Number.isInteger(n) || n < 1) error(400, { message: 'Casilla desconocida', motivo: 'formato' });
+	// Una página abierta desde antes de que se quitara la casilla la sigue pidiendo: no es una falla.
+	if (n > lista.length) {
+		error(410, { message: 'Suspendida: esta casilla ya no entra a las pruebas. Recarga la página y deja de salir.', motivo: 'lab' });
 	}
 	return lista[n - 1];
 }

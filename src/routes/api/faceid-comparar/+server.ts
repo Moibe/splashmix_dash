@@ -7,7 +7,7 @@ import { exigirAdmin } from '$lib/server/sesion';
 import { registrarUso } from '$lib/server/uso';
 
 // Comparación de Face ID (solo administradores; banderas «Face ID: comparar con …»).
-// multipart cara, pose, prompt, proveedor, modelo ('pulid' | 'flux2' | 'klein' | 'realvis' | 'lab') → { url }.
+// multipart cara, pose, prompt, proveedor, modelo ('pulid' | 'flux2' | 'klein' | 'realvis' | 'lab') → { url, segundos }.
 // PuLID solo usa la cara; FLUX.2 recibe las dos fotos como referencia; 'realvis' es el mismo
 // InstantID con RealVisXL de modelo base (FACEID_REALVIS_SPACE); 'lab' es una casilla del laboratorio
 // (campo `casilla`, desde 1) y además devuelve `modelo`, el modelo base que dice tener cargado.
@@ -61,7 +61,7 @@ export async function POST({ request }) {
 		const segundos = (Date.now() - inicio) / 1000;
 		console.info(`[${tarea}] ok con ${proveedor} en ${segundos.toFixed(1)}s${space ? ` (${space})` : ''}`);
 		registrarUso(proveedor, tarea, 'ok', uid, segundos);
-		return json(resultado);
+		return json({ ...resultado, segundos });
 	} catch (e) {
 		registrarUso(proveedor, tarea, e instanceof CuotaAgotada ? 'cuota' : 'error', uid, (Date.now() - inicio) / 1000);
 		errorDeSpace(e, tarea, proveedor);
