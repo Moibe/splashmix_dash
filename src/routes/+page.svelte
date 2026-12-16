@@ -87,8 +87,42 @@
   // que dijo tener cargado su Space. [] = no se está comparando.
   let faceComparaLab = $state([])
   let segundosInstantid = $state(null)
+  // En qué va la imagen de InstantID: 'vacio' (todavía no se pide), 'generando', 'lista' o 'error'.
+  let estadoFaceid = $state('vacio')
+  // El modelo de cada casilla del laboratorio, para titular su recuadro desde antes de generar.
+  let modelosLab = $state([])
+  // Los recuadros de la comparación salen desde que se abre Face ID: mientras no haya resultado, cada
+  // bandera prendida deja el suyo vacío.
+  const hueco = () => ({ estado: estadoFaceid === 'generando' ? 'generando' : 'vacio', url: null, segundos: null, prompt: null, modelo: null, error: null })
+  let tarjetaPulid = $derived(faceComparaPulid ?? (esAdmin && avisos.faceid_pulid === true ? hueco() : null))
+  let tarjetaFlux2 = $derived(faceComparaFlux2 ?? (esAdmin && avisos.faceid_flux2 === true ? hueco() : null))
+  let tarjetaRealvis = $derived(faceComparaRealvis ?? (esAdmin && avisos.faceid_realvis === true ? hueco() : null))
+  let tarjetasLab = $derived(
+    Array.from(
+      { length: Math.max(faceComparaLab.length, esAdmin && avisos.faceid_lab === true ? casillasLab : 0) },
+      (_, i) => faceComparaLab[i] ?? hueco()
+    )
+  )
   // Cuántos recuadros lleva la comparación de Face ID (InstantID más los que se prendieron).
-  let recuadrosFaceid = $derived(1 + [faceComparaPulid, faceComparaFlux2, faceComparaRealvis].filter(Boolean).length + faceComparaLab.length)
+  let recuadrosFaceid = $derived(1 + [tarjetaPulid, tarjetaFlux2, tarjetaRealvis].filter(Boolean).length + tarjetasLab.length)
+  // Los modelos se vuelven a leer al regresar a la página, por si se cambiaron en /admin.
+  $effect(() => {
+    if (activeTab !== 'newTab' || !esAdmin || avisos.faceid_lab !== true || casillasLab === 0) return
+    let vigente = true
+    const leer = () =>
+      getJSON('/admin/laboratorio')
+        .then((r) => {
+          if (vigente && Array.isArray(r?.casillas)) modelosLab = r.casillas.map((c) => (c.cargado ?? c.pedido)?.modelo ?? null)
+        })
+        .catch(() => {})
+    const alVolver = () => { if (document.visibilityState === 'visible') leer() }
+    leer()
+    document.addEventListener('visibilitychange', alVolver)
+    return () => {
+      vigente = false
+      document.removeEventListener('visibilitychange', alVolver)
+    }
+  })
   // Cuál se ve en grande: null, 'klein', 'pro', 'pulid', 'flux2-faceid', 'realvis' o 'lab1', 'lab2'…
   let ampliadaComparada = $state(null)
   let urlAmpliada = $derived(
@@ -670,6 +704,7 @@
         return
       }
       faceIDGeneratedImage = null
+      estadoFaceid = 'generando'
 
       console.log('🎭 Iniciando generación Face ID...')
       console.log('📝 Prompt:', textContent.trim())
@@ -765,6 +800,7 @@
       // Mostrar imagen generada
       progress = 100
       faceIDGeneratedImage = imageUrl
+      estadoFaceid = 'lista'
       fondo?.zaz()
       terminarGalaxia()
       console.log('✅ Imagen Face ID generada:', imageUrl)
@@ -782,6 +818,7 @@
 
     } catch (error) {
       console.error('❌ Error generando Face ID:', error)
+      estadoFaceid = 'error'
       toastMessage = $t(`errores.${casoDeError(error)}`)
       if (casoDeError(error) === 'sesion') pedirCuenta()
       showToast = true
@@ -853,8 +890,12 @@
     else lanzarComparada('FLUX.2 (Face ID)', llamada, null, () => faceComparaFlux2, (v) => (faceComparaFlux2 = v))
   }
 
-  // El título del recuadro de una casilla: con el modelo que dijo tener cargado, sin el usuario del repo.
-  const tituloLab = (c, i) => `Lab ${i + 1}${c.modelo ? ` · InstantID + ${c.modelo.split('/').pop()}` : ''}`
+  // El título del recuadro de una casilla: con el modelo que dijo tener cargado (antes de generar, el que
+  // dice /admin/laboratorio), sin el usuario del repo.
+  const tituloLab = (c, i) => {
+    const modelo = c.modelo ?? modelosLab[i]
+    return `Lab ${i + 1}${modelo ? ` · InstantID + ${modelo.split('/').pop()}` : ''}`
+  }
 
   function descargarComparada(url, nombre) {
     if (!url) return
@@ -2825,6 +2866,8 @@
       {/if}
     {:else if c.estado === 'generando'}
       <div class="comparada-espera" role="status"><span class="comparada-giro"></span>Generando…</div>
+    {:else if c.estado === 'vacio'}
+      <div class="comparada-espera">{$t('messages.imageAppears')}</div>
     {:else}
       <p class="comparada-nota">{c.error}</p>
     {/if}
@@ -3181,16 +3224,17 @@
       </div>
     {/if}
 
-    {#if recuadrosFaceid > 1 && !isLoading}
-    <!-- Comparación de Face ID (solo administradores): las mismas fotos y prompt con otros modelos. -->
+    {#if recuadrosFaceid > 1}
+    <!-- Comparación de Face ID (solo administradores): las mismas fotos y prompt con otros modelos. Los
+         recuadros están desde antes de generar, vacíos. -->
     <!-- Tres columnas desde 5 recuadros; con 4, dos filas de dos. -->
     <div class="comparacion" class:tres={recuadrosFaceid === 3 || recuadrosFaceid >= 5} class:cuatro={recuadrosFaceid === 4}>
       <p class="comparacion-modo">
-        {faceComparaPulid ? 'PuLID solo usa la foto de la cara.' : ''}
-        {faceComparaFlux2 ? 'FLUX.2 recibe las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
-        {faceComparaRealvis ? 'InstantID + RealVisXL es el mismo InstantID con otro modelo base.' : ''}
-        {faceComparaLab.length ? 'Cada «Lab» es el mismo InstantID con el modelo base de su casilla.' : ''}
-        {faceComparaRealvis || faceComparaLab.length ? 'Todos los InstantID usan la misma semilla.' : ''}
+        {tarjetaPulid ? 'PuLID solo usa la foto de la cara.' : ''}
+        {tarjetaFlux2 ? 'FLUX.2 recibe las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
+        {tarjetaRealvis ? 'InstantID + RealVisXL es el mismo InstantID con otro modelo base.' : ''}
+        {tarjetasLab.length ? 'Cada «Lab» es el mismo InstantID con el modelo base de su casilla.' : ''}
+        {tarjetaRealvis || tarjetasLab.length ? 'Todos los InstantID usan la misma semilla.' : ''}
       </p>
       <figure class="comparada">
         <figcaption>
@@ -3205,21 +3249,25 @@
               <button class="action-btn" onclick={downloadFaceIDImage} title="Descargar imagen" aria-label="Descargar la imagen de InstantID">⬇️</button>
             </div>
           </div>
-        {:else}
+        {:else if estadoFaceid === 'generando'}
+          <div class="comparada-espera" role="status"><span class="comparada-giro"></span>Generando…</div>
+        {:else if estadoFaceid === 'error'}
           <p class="comparada-nota">No salió: el motivo salió en el aviso de arriba.</p>
+        {:else}
+          <div class="comparada-espera">{$t('messages.imageAppears')}</div>
         {/if}
       </figure>
-      {#if faceComparaPulid}
-        {@render comparada(faceComparaPulid, 'PuLID-FLUX', 'pulid', '')}
+      {#if tarjetaPulid}
+        {@render comparada(tarjetaPulid, 'PuLID-FLUX', 'pulid', '')}
       {/if}
-      {#if faceComparaRealvis}
-        {@render comparada(faceComparaRealvis, 'InstantID + RealVisXL', 'realvis', '')}
+      {#if tarjetaRealvis}
+        {@render comparada(tarjetaRealvis, 'InstantID + RealVisXL', 'realvis', '')}
       {/if}
-      {#each faceComparaLab as c, i (i)}
+      {#each tarjetasLab as c, i (i)}
         {@render comparada(c, tituloLab(c, i), `lab${i + 1}`, '')}
       {/each}
-      {#if faceComparaFlux2}
-        {@render comparada(faceComparaFlux2, 'FLUX.2 [dev]', 'flux2-faceid', '')}
+      {#if tarjetaFlux2}
+        {@render comparada(tarjetaFlux2, 'FLUX.2 [dev]', 'flux2-faceid', '')}
       {/if}
     </div>
     {/if}
