@@ -17,6 +17,8 @@
     umbrales, // async () => los umbrales de la oferta de compra, para la ficha
     uidPropio = null, // el uid de quien tiene la sesión: solo su ficha lleva el interruptor de exención
     fijarExencion, // async (usuario, exento) => los campos que cambió en su documento
+    fijarOferta, // async (usuario, poner) => igual, para probar la compra (también solo en su ficha)
+    ambienteCobro, // async () => 'prod' | 'dev': en qué Stripe cobra la página
     ocupado = $bindable(false) // true mientras lee, para no recargarlo a medias
   } = $props()
 
@@ -122,18 +124,23 @@
     abierto = usuario
   }
 
-  // Cambia la exención en Firestore y refleja el cambio en la fila y en la ficha abierta.
+  // Lo que ya se guardó en el documento de un usuario, reflejado en su fila y en la ficha abierta.
+  function reflejar(actual, valores, cambios) {
+    const nuevo = { ...actual, ...valores, campos: { ...actual.campos, ...cambios } }
+    usuarios = usuarios.map((u) => (u.id === nuevo.id ? nuevo : u))
+    if (abierto?.id === nuevo.id) abierto = nuevo
+  }
+
   async function cambiarExencion(exento) {
     const actual = abierto
     const cambios = await fijarExencion(actual, exento)
-    const nuevo = {
-      ...actual,
-      exento,
-      ofertaCompra: exento ? false : actual.ofertaCompra,
-      campos: { ...actual.campos, ...cambios }
-    }
-    usuarios = usuarios.map((u) => (u.id === nuevo.id ? nuevo : u))
-    if (abierto?.id === nuevo.id) abierto = nuevo
+    reflejar(actual, { exento, ofertaCompra: exento ? false : actual.ofertaCompra }, cambios)
+  }
+
+  async function cambiarOferta(poner) {
+    const actual = abierto
+    const cambios = await fijarOferta(actual, poner)
+    reflejar(actual, { ofertaCompra: poner, lifetime: poner ? false : actual.lifetime }, cambios)
   }
 
   function cerrarDetalle() {
@@ -268,6 +275,8 @@
     {detalle}
     {umbrales}
     cambiarExencion={fijarExencion && abierto.uid === uidPropio ? cambiarExencion : null}
+    cambiarOferta={fijarOferta && abierto.uid === uidPropio ? cambiarOferta : null}
+    {ambienteCobro}
     cerrar={cerrarDetalle}
   />
 {/if}

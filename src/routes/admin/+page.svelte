@@ -8,8 +8,8 @@
   import PanelBanderas from '$lib/PanelBanderas.svelte'
   import PanelUsuarios from '$lib/PanelUsuarios.svelte'
   import PanelLaboratorio from '$lib/PanelLaboratorio.svelte'
-  import { leerBanderas, guardarBandera, leerUmbralesOferta } from '$lib/banderas'
-  import { contarUsuarios, listarUsuarios, buscarUsuarios, fijarExencionOferta } from '$lib/usuarios'
+  import { leerBanderas, guardarBandera, leerUmbralesOferta, leerAmbienteCobro } from '$lib/banderas'
+  import { contarUsuarios, listarUsuarios, buscarUsuarios, fijarExencionOferta, fijarOferta } from '$lib/usuarios'
   import { user, loading } from '$lib/authStore'
   import { getJSON, postJSON } from '$lib/api'
   import { leerCuotaHf, guardarCuotaHf, escucharCuotaHf } from '$lib/firebase'
@@ -538,6 +538,8 @@
                 umbrales={leerUmbralesOferta}
                 uidPropio={$user.uid}
                 fijarExencion={fijarExencionOferta}
+                {fijarOferta}
+                ambienteCobro={leerAmbienteCobro}
                 bind:ocupado={panelOcupado}
               />
             {/key}

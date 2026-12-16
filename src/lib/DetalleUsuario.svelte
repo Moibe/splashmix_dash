@@ -9,6 +9,8 @@
     detalle, // async (uid) => { desde, actividad, generaciones, compras, oferta }
     umbrales, // async () => { ritmo, streak, explicit, esta_hora }: los umbrales de la oferta de compra
     cambiarExencion = null, // async (exento): solo viene en la ficha de quien tiene la sesión
+    cambiarOferta = null, // async (poner): igual, para probar la compra
+    ambienteCobro = null, // async () => 'prod' | 'dev': en qué Stripe cobra la página
     cerrar
   } = $props()
 
@@ -25,6 +27,24 @@
       falloExencion = `No se guardó: ${motivoFallo(err)}.`
     } finally {
       guardandoExencion = false
+    }
+  }
+
+  let guardandoOferta = $state(false)
+  let falloOferta = $state('')
+  // 'prod' | 'dev', para decir si la compra de prueba se cobraría de verdad. Vacío = no se pudo leer.
+  let ambiente = $state('')
+
+  async function alternarOferta() {
+    guardandoOferta = true
+    falloOferta = ''
+    try {
+      await cambiarOferta(!usuario.ofertaCompra)
+    } catch (err) {
+      console.error('No se pudo cambiar la oferta de prueba:', err)
+      falloOferta = `No se guardó: ${motivoFallo(err)}.`
+    } finally {
+      guardandoOferta = false
     }
   }
 
@@ -118,6 +138,11 @@
     umbrales?.()
       .then((u) => (limites = u))
       .catch((err) => console.error('No se pudieron leer los umbrales de la oferta:', err))
+    if (cambiarOferta) {
+      ambienteCobro?.()
+        .then((a) => (ambiente = a))
+        .catch((err) => console.error('No se pudo leer el ambiente de cobro:', err))
+    }
     return () => {
       document.body.style.overflow = antes
     }
@@ -203,6 +228,32 @@
             >
               <span class="riel" aria-hidden="true"><span class="perilla"></span></span>
               <span class="estado-interruptor">{guardandoExencion ? 'Guardando…' : usuario.exento ? 'Encendido' : 'Apagado'}</span>
+            </button>
+          </div>
+        {/if}
+        {#if cambiarOferta}
+          <div class="exencion">
+            <div>
+              <strong>Probar la compra</strong>
+              <div id="nota-oferta">
+                <p>
+                  {#if usuario.ofertaCompra}
+                    Ya tienes la oferta puesta: en la página, escribe algo y pica «Crear», y sale la ventana de compra en vez de la imagen.
+                  {:else}
+                    Te pone la oferta sin esperar a los umbrales: en la página, tu siguiente «Crear» abre la ventana de compra en vez de generar.
+                    {#if usuario.lifetime}También te quita Lifetime, para que puedas repetir la prueba.{/if}
+                  {/if}
+                </p>
+                {#if ambiente === 'dev'}
+                  <p>El cobro está en «Pruebas»: paga con la tarjeta 4242 4242 4242 4242, cualquier fecha futura y cualquier CVC. Al terminar, regrésalo a «Producción» en Banderas.</p>
+                {:else if ambiente === 'prod'}
+                  <p class="ojo">El cobro está en «Producción»: lo que pagues se cobra de verdad. Para probar sin dinero, cámbialo antes a «Pruebas» en Banderas.</p>
+                {/if}
+              </div>
+              {#if falloOferta}<p class="falla" role="alert">{falloOferta}</p>{/if}
+            </div>
+            <button type="button" class="boton secundario fijo" aria-describedby="nota-oferta" disabled={guardandoOferta} onclick={alternarOferta}>
+              {guardandoOferta ? 'Guardando…' : usuario.ofertaCompra ? 'Quitarme la oferta' : 'Ponerme la oferta'}
             </button>
           </div>
         {/if}
@@ -489,6 +540,10 @@
     color: #b91c1c;
   }
 
+  .exencion .ojo {
+    color: #92400e;
+  }
+
   /* El mismo interruptor de «Banderas». */
   .interruptor {
     display: inline-flex;
@@ -698,6 +753,15 @@
   .boton.secundario:hover {
     background: #eff6ff;
     border-color: #4a90e2;
+  }
+
+  .boton.fijo {
+    flex-shrink: 0;
+  }
+
+  .boton:disabled {
+    cursor: default;
+    opacity: 0.55;
   }
 
   .boton.chico {

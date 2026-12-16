@@ -71,6 +71,19 @@ export async function fijarExencionOferta(usuario, exento) {
   return cambios
 }
 
+/**
+ * Para probar la compra sin esperar a los umbrales: le pone a un usuario la marca de la oferta y le quita el
+ * acceso de por vida, que si no la taparía (así la prueba se puede repetir). Con `poner` en false solo le
+ * quita la marca. Solo toca esos campos de su documento. Lanza si Firestore no lo acepta.
+ */
+export async function fijarOferta(usuario, poner) {
+  const cambios = poner
+    ? { action_call: true, open_use: false, lifetime: false }
+    : { action_call: false, open_use: true }
+  await conLimite(setDoc(doc(db, COLECCION, usuario.id), cambios, { merge: true }))
+  return cambios
+}
+
 const masReciente = (a, b) => (b.registro ?? -Infinity) - (a.registro ?? -Infinity)
 
 /** Cuántos documentos tiene la colección (una consulta de conteo: cuesta una lectura por cada mil). */

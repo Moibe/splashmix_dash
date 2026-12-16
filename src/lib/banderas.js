@@ -467,6 +467,13 @@ export async function leerUmbralesOferta() {
   return Object.fromEntries(UMBRALES.map((b) => [b.campo, interpretar(b, datos[b.campo]).valor]))
 }
 
+/** En qué Stripe cobra la página: 'prod' o 'dev' («Pruebas»). Lanza si Firestore no se puede leer. */
+export async function leerAmbienteCobro() {
+  const bandera = BANDERAS.find((b) => b.campo === 'amb_stripe')
+  const snap = await conLimite(getDoc(doc(db, COLECCION, bandera.documento)))
+  return interpretar(bandera, snap.exists() ? snap.data()[bandera.campo] : undefined).valor
+}
+
 /** Avisa cada vez que cambian los avisos en Firestore, con todos sus valores. Devuelve con qué dejar de escuchar. */
 export function escucharAvisos(alCambiar) {
   return onSnapshot(
