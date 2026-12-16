@@ -179,15 +179,18 @@ export function promptFaceidKlein(prompt: string): string {
 	return `${prompt.replace(/[.\s]+$/, '')}. ${persona} ${papeles} ${JSON.stringify([caja])}`;
 }
 
-// Ancho y alto de alrededor de 1 megapixel con esa proporción (ancho / alto), en múltiplos de 16.
-export function medidas(proporcion: number): { width: number; height: number } {
+// Ancho y alto con esa proporción (ancho / alto) y el área de un cuadrado de `base` px por lado, en
+// múltiplos de 16.
+export function medidas(proporcion: number, base = 1024): { width: number; height: number } {
 	const p = Number.isFinite(proporcion) && proporcion > 0 ? Math.min(2.5, Math.max(0.4, proporcion)) : 1;
 	const lado = (n: number) => Math.round(n / 16) * 16;
-	return { width: lado(1024 * Math.sqrt(p)), height: lado(1024 / Math.sqrt(p)) };
+	return { width: lado(base * Math.sqrt(p)), height: lado(base / Math.sqrt(p)) };
 }
 
 // Comparación de Face ID (administradores): FLUX.3 Klein con las dos fotos como imágenes de referencia.
-// `proporcion`: la de la foto de pose, para que la imagen salga con el mismo encuadre.
+// `proporcion`: la de la foto de pose, para que la imagen salga con el mismo encuadre. Va a 2K para que
+// la cara tenga más detalle: ocupa unas 3 veces la GPU de 1K (VECES_KLEIN en la página) y su Space pide
+// que a la cuenta le queden unos 130 s de cuota.
 export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token?: string, proporcion = 1) {
 	const src = FLUX3_SPACE();
 	const datos = await predecir(src, token, '/generate', {
@@ -199,7 +202,7 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token?
 		mode_choice: 'Distilled (16 steps)',
 		seed: 0,
 		randomize_seed: true,
-		...medidas(proporcion),
+		...medidas(proporcion, 2048),
 		num_inference_steps: 16,
 		guidance_scale: 1,
 		prompt_upsampling: false

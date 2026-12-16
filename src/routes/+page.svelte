@@ -898,6 +898,8 @@
     lanzarComparada('FLUX.3 Image', () => generarImagenFlux3Pro(pedido), pedido.modo, () => comparacionPro, (v) => (comparacionPro = v))
   }
 
+  const VECES_KLEIN = 3 // a 2K gasta alrededor de 3 imágenes normales (estimado con la fórmula de su Space)
+
   // Face ID: la misma petición con otro modelo ('pulid', 'flux2', 'realvis' o 'lab'), con las mismas
   // fotos y cuenta. `extra`: la semilla compartida de los InstantID; para 'lab', la casilla (desde 1); para 'klein', la proporción de la pose.
   function lanzarFaceidComparada(modelo, cara, pose, prompt, proveedor, extra = {}) {
@@ -913,7 +915,7 @@
       if (extra.proporcion) datos.append('proporcion', String(extra.proporcion))
       // Cada imagen de la comparación que sí sale descuenta del contador de la cuenta, como la principal.
       return postForm('/faceid-comparar', datos).then((r) => {
-        if (r?.url) descontarCuota(proveedor)
+        if (r?.url) descontarCuota(proveedor, modelo === 'klein' ? VECES_KLEIN : 1)
         return r
       })
     }

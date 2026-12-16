@@ -246,10 +246,10 @@ export async function actualizarCuotaDespuesDeGenerar(proveedor, quotaDisponible
 
 // Le resta al contador de la cuenta lo que cuesta una imagen. Es una resta, no un valor fijo: en una
 // comparación salen varias imágenes a la vez con la misma cuenta y cada una descuenta la suya.
-export async function descontarCuota(proveedor) {
+export async function descontarCuota(proveedor, veces = 1) {
   if (!proveedor || proveedor === 'costo') return
   try {
-    await setDoc(doc(dbQuota, 'power', proveedor), { segundos: increment(-process_cost) }, { merge: true })
+    await setDoc(doc(dbQuota, 'power', proveedor), { segundos: increment(-process_cost * veces) }, { merge: true })
   } catch (error) {
     console.error(`Error al descontar cuota de ${proveedor}:`, error)
   }
