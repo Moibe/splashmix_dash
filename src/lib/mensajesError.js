@@ -8,11 +8,10 @@ export function casoDeError(err) {
   // Sin cuenta: se acabaron las imágenes gratis, o algo que solo es para quien entró con Google.
   if (motivo === 'gratis_agotado') return 'gratisAgotado'
   if (motivo === 'gratis_hoy') return 'gratisHoy'
-  if (motivo === 'gratis_capacidad') return 'gratisCapacidad'
   if (motivo === 'cuenta') return 'cuenta'
   // Sin cuenta, no pasó (o le falta) la verificación anti-robots.
   if (motivo === 'reto') return 'reto'
-  if (motivo === 'cuota_gpu') return 'capacidad'
+  if (motivo === 'sin_gpu') return 'capacidad'
   if (motivo === 'red') return 'red'
   if (motivo === 'servidor') return 'actualizando'
   if (motivo === 'espera') return 'demora'
@@ -27,7 +26,7 @@ export function casoDeError(err) {
   if (motivo === 'sin_cara_pose') return 'sinCaraPose'
   if (motivo === 'gpu') return 'gpu'
   if (motivo === 'no_disponible') return 'noDisponible'
-  if (motivo === 'space' || motivo === 'proveedor') return 'generador'
+  if (motivo === 'space') return 'generador'
   return 'generico'
 }
 
@@ -35,4 +34,4 @@ export function casoDeError(err) {
 export const SE_PUEDE_REINTENTAR = new Set(['capacidad', 'generador', 'actualizando', 'demora', 'red', 'limite', 'generico', 'filtroOcupado', 'gpu', 'noDisponible'])
 
 /** Los casos que no son una falla sino que hace falta una cuenta: en vez del error rojo, la invitación a entrar. */
-export const PIDEN_CUENTA = new Set(['gratisAgotado', 'gratisHoy', 'gratisCapacidad', 'cuenta', 'reto'])
+export const PIDEN_CUENTA = new Set(['gratisAgotado', 'gratisHoy', 'cuenta', 'reto'])

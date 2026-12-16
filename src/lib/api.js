@@ -4,11 +4,12 @@
 import { auth } from './firebase'
 
 export class ApiError extends Error {
-  constructor(mensaje, status, motivo) {
+  constructor(mensaje, status, motivo, proveedor) {
     super(mensaje)
     this.name = 'ApiError'
     this.status = status
     this.motivo = motivo
+    this.proveedor = proveedor // la cuenta de Hugging Face con la que falló, si se llegó a usar alguna
   }
 }
 
@@ -37,8 +38,8 @@ async function enviar(ruta, opciones) {
   let datos = null
   try { datos = await res.json() } catch {}
   if (!res.ok) {
-    // Los errores de SvelteKit llegan como { message, motivo }.
-    if (datos?.message) throw new ApiError(datos.message, res.status, datos.motivo)
+    // Los errores de SvelteKit llegan como { message, motivo, proveedor }.
+    if (datos?.message) throw new ApiError(datos.message, res.status, datos.motivo, datos.proveedor)
     const [mensaje, motivo] = SIN_LA_APP[res.status] ?? ['El servidor respondió con un error', undefined]
     throw new ApiError(`${mensaje} (HTTP ${res.status}).`, res.status, motivo)
   }
@@ -67,8 +68,9 @@ export async function postForm(ruta, formData) {
   return enviar(ruta, { method: 'POST', headers: await cabeceraAuth(), body: formData })
 }
 
-// Genera con FLUX.2 usando el token del proveedor elegido. Devuelve { url, seed }.
-// Si ese proveedor se quedó sin GPU lanza ApiError con motivo 'cuota_gpu'.
+// Genera con FLUX.2. `proveedor` es la cuenta de Hugging Face por la que se sugiere empezar ('' = la que
+// sea). Devuelve { url, seed, proveedor }, con la cuenta que se usó.
+// Si a ninguna cuenta le alcanza la cuota de GPU lanza ApiError con motivo 'sin_gpu'.
 // `reescribir` (solo lo atiende para un administrador): que el Space enriquezca el prompt antes.
 export function generarImagen({ prompt, seed, randomize_seed, proveedor, reescribir = false }) {
   return postJSON('/generar', { prompt, seed, randomize_seed, proveedor, ...(reescribir ? { reescribir: true } : {}) })

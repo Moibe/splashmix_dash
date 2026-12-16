@@ -211,7 +211,7 @@ export const BANDERAS = [
     tipo: 'si-no',
     porOmision: false,
     titulo: 'Face ID: comparar con FLUX.3 Klein (solo administradores)',
-    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.3 Klein, que recibe las dos fotos como imágenes de referencia y genera a 2K. Corre en un Space de Hugging Face (no cuesta en fal.ai), pero gasta cuota de GPU como unas 3 imágenes normales y pide que a la cuenta le queden unos 130 segundos. Nadie más lo ve.'
+    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.3 Klein, que recibe las dos fotos como imágenes de referencia y genera a 2K. Corre en un Space de Hugging Face (no cuesta en fal.ai), pero gasta cuota de GPU como unas 3 imágenes normales y mientras corre aparta unos 190 segundos de la cuenta. Nadie más lo ve.'
   },
   {
     grupo: 'secciones',

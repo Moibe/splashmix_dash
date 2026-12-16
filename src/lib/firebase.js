@@ -3,7 +3,7 @@ import { getAuth } from 'firebase/auth'
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, increment, query, where, getDocs, deleteField, onSnapshot } from 'firebase/firestore'
 import { dbQuota } from './firebaseQuota'
 import { precioDePais } from './precios'
-import { proveedores, process_cost, process_margin, api_cost } from './proveedores'
+import { proveedores, process_cost } from './proveedores'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -150,16 +150,6 @@ export async function guardarCuotaHf(proveedor, { segundos, recarga } = {}) {
   await setDoc(doc(dbQuota, 'power', proveedor), cambios, { merge: true })
 }
 
-// Función para actualizar la cuota de un proveedor (en flux-ia-182)
-async function updateQuotaForProvider(proveedor, segundosRestantes) {
-  try {
-    const quotaDocRef = doc(dbQuota, 'power', proveedor)
-    await setDoc(quotaDocRef, { segundos: segundosRestantes }, { merge: true })
-  } catch (error) {
-    console.error(`Error al actualizar cuota de ${proveedor}:`, error)
-  }
-}
-
 // Cuentas que tienen token en el servidor (GET /api/proveedores), en el orden de proveedores.js.
 // Así nunca se elige una cuenta sin token, y al agregar su HF_TOKEN_<NOMBRE> al .env entra sola.
 // Si la consulta falla se usan todas y se vuelve a preguntar en la siguiente generación.
@@ -173,7 +163,7 @@ function proveedoresActivos() {
       })
       .then((datos) => {
         if (!Array.isArray(datos?.proveedores)) throw new Error('respuesta sin lista de proveedores')
-        console.log(`🔑 Proveedores con token: ${datos.proveedores.join(', ') || 'ninguno'}${datos.costo ? ' (+ costo)' : ''}`)
+        console.log(`🔑 Proveedores con token: ${datos.proveedores.join(', ') || 'ninguno'}`)
         return proveedores.filter((p) => datos.proveedores.includes(p))
       })
       .catch((err) => {
@@ -185,82 +175,24 @@ function proveedoresActivos() {
   return proveedoresActivosPromesa
 }
 
-// Función revisor de cuotas (similar a Python)
-export async function revisorCuotas() {
-  console.log('🔍 Revisando cuotas de proveedores...')
-
-  const activos = await proveedoresActivos()
-  const totalElementos = activos.length
-
-  for (let indice = 0; indice < activos.length; indice++) {
-    const proveedor = activos[indice]
-    console.log(`📊 Revisando: ${proveedor}`)
-    
-    const quotaDisponible = await getQuotaForProvider(proveedor)
-    console.log(`   Servidor ${proveedor}: ${quotaDisponible} segundos disponibles`)
-    
-    if (quotaDisponible > process_cost) {
-      console.log(`✅ Servidor seleccionado: ${proveedor} (${quotaDisponible} segundos)`)
-      
-      // Si es el último elemento, revisar si necesita encendido preventivo
-      if (indice === totalElementos - 1) {
-        console.log('⚠️  Último elemento - verificando encendido preventivo')
-        const quotasRestantes = quotaDisponible - process_cost
-        console.log(`   Cuota después del proceso: ${quotasRestantes}`)
-        
-        if (quotasRestantes < process_margin) {
-          console.log('🔥 Activando encendido preventivo (crédito costo)')
-          // Aquí iría la lógica para activar un nuevo crédito
-          // Por ahora solo lo registramos
-        }
-      }
-      
-      // NO actualizar cuota aquí - se hará DESPUÉS de que se genere la imagen exitosamente
-      return {
-        proveedor: proveedor,
-        quotaDisponible: quotaDisponible,
-        quotaUsada: process_cost
-      }
-    }
+// La cuenta de Hugging Face por la que conviene empezar: la primera a la que su contador todavía le da
+// para una imagen ('' si ninguna). Solo es una sugerencia: cuál se usa lo decide el servidor, con la
+// cuota que Hugging Face dice que les queda de verdad (conCuenta en src/lib/server/rutas.ts).
+export async function cuentaSugerida() {
+  for (const proveedor of await proveedoresActivos()) {
+    if ((await getQuotaForProvider(proveedor)) > process_cost) return proveedor
   }
-  
-  // Si llegó aquí, ninguno tiene cuota suficiente
-  console.log('❌ Ningún proveedor tiene cuota suficiente - usando crédito COSTO')
-  return {
-    proveedor: 'costo',
-    quotaDisponible: 0,
-    quotaUsada: api_cost
-  }
-}
-
-// Exportar función para actualizar cuota (se llamará después de generar imagen)
-export async function actualizarCuotaDespuesDeGenerar(proveedor, quotaDisponible) {
-  if (proveedor === 'costo') {
-    console.log('⏭️  No se actualiza cuota para proveedor "costo"')
-    return
-  }
-  
-  console.log(`💾 Actualizando cuota de ${proveedor}: ${quotaDisponible} → ${quotaDisponible - process_cost}`)
-  await descontarCuota(proveedor)
+  return ''
 }
 
 // Le resta al contador de la cuenta lo que cuesta una imagen. Es una resta, no un valor fijo: en una
 // comparación salen varias imágenes a la vez con la misma cuenta y cada una descuenta la suya.
 export async function descontarCuota(proveedor, veces = 1) {
-  if (!proveedor || proveedor === 'costo') return
   try {
     await setDoc(doc(dbQuota, 'power', proveedor), { segundos: increment(-process_cost * veces) }, { merge: true })
   } catch (error) {
     console.error(`Error al descontar cuota de ${proveedor}:`, error)
   }
-}
-
-export async function marcarProveedorSinCuota(proveedor) {
-  if (!proveedor || proveedor === 'costo') {
-    return
-  }
-  console.log(`🚫 Marcando proveedor sin cuota: ${proveedor}`)
-  await updateQuotaForProvider(proveedor, 0)
 }
 
 // Función para detectar país por IP

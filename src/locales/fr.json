@@ -96,7 +96,7 @@
     "googleButton": "🔐 Se connecter avec Google"
   },
   "errores": {
-    "capacidad": "Nous sommes au maximum de notre capacité. Réessaie dans quelques minutes.",
+    "capacidad": "Nous sommes au maximum de notre capacité. Réessaie plus tard.",
     "generador": "Le générateur d'images a rencontré un problème. Réessaie ; si cela continue, essaie un autre prompt.",
     "actualizando": "Nous mettons le service à jour. Réessaie dans quelques secondes.",
     "demora": "La demande est forte et l'image a mis trop de temps. Réessaie.",
@@ -116,7 +116,6 @@
     "reintentar": "Réessayer",
     "gratisAgotado": "{n, plural, one {Tu as déjà utilisé ton image gratuite. Connecte-toi avec Google pour continuer à créer.} other {Tu as déjà utilisé tes # images gratuites. Connecte-toi avec Google pour continuer à créer.}}",
     "gratisHoy": "Les images gratuites sont épuisées pour aujourd'hui. Connecte-toi avec Google pour continuer à créer.",
-    "gratisCapacidad": "Nous sommes au maximum de notre capacité. Connecte-toi pour continuer à créer.",
     "reto": "Nous n'avons pas pu vérifier que tu n'es pas un robot. Réessaie ou connecte-toi avec Google.",
     "cuenta": "Connecte-toi avec Google pour utiliser cette fonction."
   },

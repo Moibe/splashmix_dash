@@ -1,17 +1,29 @@
-// Llamadas a los Spaces de imagen con el token de Hugging Face del proveedor elegido.
+// Llamadas a los Spaces de imagen con el token de una cuenta de Hugging Face (la elige conCuenta, en
+// rutas.ts). Todas pasan por el freno de los créditos prepagados (freno.ts) antes de salir.
 import { Client, handle_file } from '@gradio/client';
 import { FACEID_SPACE, FLUX3_SPACE, FLUX_SPACE, PULID_SPACE } from './config';
+import { apartar, CuotaAgotada, type Aparta } from './freno';
 
-// El proveedor se quedó sin cuota de GPU: la página marca su cuota en 0 y prueba con otro.
-export class CuotaAgotada extends Error {}
+// Lo que aparta de la cuota una llamada a cada Space, según la duración que pide su código (@spaces.GPU):
+// los de GPU «large» se multiplican por 1.5; los de «xlarge», por 2, y además gastan el doble por segundo.
+// Si un Space cambia su código, aquí hay que cambiarlo también.
+export const APARTA = {
+	instantid: { segundos: 90, gasta: 1 },
+	pulid: { segundos: 90, gasta: 1 },
+	flux2: { segundos: 150, gasta: 2 },
+	flux2Fotos: { segundos: 196, gasta: 2 },
+	klein: { segundos: 50, gasta: 1 },
+	// A 2K con dos fotos, en la proporción que más tarda.
+	kleinFotos: { segundos: 191, gasta: 1 }
+} satisfies Record<string, Aparta>;
 
 const clientes = new Map<string, Promise<Client>>();
 
-function cliente(src: string, token: string | undefined): Promise<Client> {
-	const clave = `${src}\n${token || ''}`;
+function cliente(src: string, token: string): Promise<Client> {
+	const clave = `${src}\n${token}`;
 	let c = clientes.get(clave);
 	if (!c) {
-		c = Client.connect(src, token ? { token: token as `hf_${string}` } : {});
+		c = Client.connect(src, { token: token as `hf_${string}` });
 		// Si la conexión falla, que el siguiente intento vuelva a probar.
 		c.catch(() => clientes.delete(clave));
 		clientes.set(clave, c);
@@ -20,9 +32,10 @@ function cliente(src: string, token: string | undefined): Promise<Client> {
 }
 
 // Hugging Face ha usado varias redacciones: "You have exceeded your free GPU quota",
-// "...Pro GPU quota" y (2026-12) "You have exceeded your ZeroGPU runs limit".
+// "...Pro GPU quota" y (2026-12) "You have exceeded your ZeroGPU runs limit". También "You have too many
+// ZeroGPU credits allocated to running tasks".
 export function esCuota(mensaje: string): boolean {
-	return /gpu quota|zerogpu\b.*\b(limit|quota)/i.test(mensaje);
+	return /gpu quota|zerogpu\b.*\b(limit|quota|credits)/i.test(mensaje);
 }
 
 export function mensajeDe(e: unknown): string {
@@ -31,7 +44,8 @@ export function mensajeDe(e: unknown): string {
 	return String(e);
 }
 
-async function predecir(src: string, token: string | undefined, endpoint: string, datos: unknown) {
+async function predecir(src: string, token: string, endpoint: string, datos: unknown, aparta: Aparta) {
+	const soltar = await apartar(token, aparta);
 	try {
 		const c = await cliente(src, token);
 		return (await c.predict(endpoint, datos as Record<string, unknown>)).data as unknown[];
@@ -39,8 +53,10 @@ async function predecir(src: string, token: string | undefined, endpoint: string
 		const mensaje = mensajeDe(e);
 		if (esCuota(mensaje)) throw new CuotaAgotada(mensaje);
 		// Por si el Space se reinició: el siguiente intento reconecta.
-		clientes.delete(`${src}\n${token || ''}`);
+		clientes.delete(`${src}\n${token}`);
 		throw new Error(mensaje);
+	} finally {
+		soltar();
 	}
 }
 
@@ -60,7 +76,7 @@ export function urlDeArchivo(resultado: unknown, base: string): string | null {
 // Texto a imagen con FLUX.2. Devuelve la URL pública de la imagen y la semilla usada.
 // Con `reescribir`, el Space primero enriquece el prompt con su propio modelo (prompt upsampling, con
 // el token del Space: no gasta cuota de la cuenta); no dice cómo quedó.
-export async function generar(prompt: string, seed: number, randomizeSeed: boolean, token?: string, reescribir = false) {
+export async function generar(prompt: string, seed: number, randomizeSeed: boolean, token: string, reescribir = false) {
 	const datos = await predecir(FLUX_SPACE(), token, '/infer', {
 		prompt,
 		input_images: [],
@@ -71,7 +87,7 @@ export async function generar(prompt: string, seed: number, randomizeSeed: boole
 		num_inference_steps: 30,
 		guidance_scale: 4,
 		prompt_upsampling: reescribir
-	});
+	}, APARTA.flux2);
 	const url = urlDeArchivo(datos?.[0], FLUX_SPACE());
 	if (!url) throw new Error('El Space no devolvió una imagen');
 	return { url, seed: datos[1] };
@@ -86,7 +102,7 @@ export function conCajaTalCual(prompt: string): string {
 	return `${prompt} ${JSON.stringify([{ id: 'escena_1', bbox: [50, 50, 950, 950], desc: prompt }])}`;
 }
 
-export async function generarFlux3(prompt: string, seed: number, randomizeSeed: boolean, token?: string, talCual = false) {
+export async function generarFlux3(prompt: string, seed: number, randomizeSeed: boolean, token: string, talCual = false) {
 	const src = FLUX3_SPACE();
 	const datos = await predecir(src, token, '/generate', {
 		prompt: talCual ? conCajaTalCual(prompt) : prompt,
@@ -99,7 +115,7 @@ export async function generarFlux3(prompt: string, seed: number, randomizeSeed: 
 		num_inference_steps: 16,
 		guidance_scale: 1,
 		prompt_upsampling: false
-	});
+	}, APARTA.klein);
 	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
 	const url = urlDeArchivo(datos?.[0], base);
 	if (!url) throw new Error('El Space no devolvió una imagen');
@@ -108,7 +124,7 @@ export async function generarFlux3(prompt: string, seed: number, randomizeSeed: 
 
 // Comparación de Face ID (administradores): la misma petición con PuLID para FLUX. Solo usa la foto
 // de la cara; la pose no. Si su filtro NSFW la rechaza, no devuelve imagen sino un texto que lo dice.
-export async function faceidPulid(cara: Blob, prompt: string, token?: string) {
+export async function faceidPulid(cara: Blob, prompt: string, token: string) {
 	const src = PULID_SPACE();
 	const datos = await predecir(src, token, '/generate_image', {
 		prompt,
@@ -124,7 +140,7 @@ export async function faceidPulid(cara: Blob, prompt: string, token?: string) {
 		neg_prompt: 'bad quality, worst quality, text, signature, watermark, extra limbs',
 		timestep_to_start_cfg: 1,
 		max_sequence_length: 128
-	});
+	}, APARTA.pulid);
 	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
 	const url = urlDeArchivo(datos?.[0], base);
 	if (!url) {
@@ -140,7 +156,7 @@ export const INDICACION_FLUX2_FACEID =
 	'Use the face and identity of the person in image 1, in the pose of the person in image 2.';
 
 // Comparación de Face ID (administradores): FLUX.2 con las dos fotos como imágenes de referencia.
-export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token?: string) {
+export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token: string) {
 	const src = FLUX_SPACE();
 	const datos = await predecir(src, token, '/infer', {
 		prompt: `${prompt}\n\n${INDICACION_FLUX2_FACEID}`,
@@ -155,7 +171,7 @@ export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token?
 		num_inference_steps: 30,
 		guidance_scale: 4,
 		prompt_upsampling: false
-	});
+	}, APARTA.flux2Fotos);
 	const url = urlDeArchivo(datos?.[0], src);
 	if (!url) throw new Error('El Space no devolvió una imagen');
 	return { url };
@@ -189,9 +205,8 @@ export function medidas(proporcion: number, base = 1024): { width: number; heigh
 
 // Comparación de Face ID (administradores): FLUX.3 Klein con las dos fotos como imágenes de referencia.
 // `proporcion`: la de la foto de pose, para que la imagen salga con el mismo encuadre. Va a 2K para que
-// la cara tenga más detalle: ocupa unas 3 veces la GPU de 1K (VECES_KLEIN en la página) y su Space pide
-// que a la cuenta le queden unos 130 s de cuota.
-export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token?: string, proporcion = 1) {
+// la cara tenga más detalle: ocupa unas 3 veces la GPU de 1K (VECES_KLEIN en la página).
+export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token: string, proporcion = 1) {
 	const src = FLUX3_SPACE();
 	const datos = await predecir(src, token, '/generate', {
 		prompt: promptFaceidKlein(prompt),
@@ -206,7 +221,7 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token?
 		num_inference_steps: 16,
 		guidance_scale: 1,
 		prompt_upsampling: false
-	});
+	}, APARTA.kleinFotos);
 	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
 	const url = urlDeArchivo(datos?.[0], base);
 	if (!url) throw new Error('El Space no devolvió una imagen');
@@ -216,7 +231,7 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token?
 // Imagen con la cara de una foto y la pose de otra (InstantID). Devuelve la imagen como data URL,
 // porque el Space puede ser privado y sus archivos no se ven sin token.
 // `src`: otro Space de InstantID con el mismo código (el de la comparación con otro modelo base).
-export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: number, token?: string, src = FACEID_SPACE()) {
+export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: number, token: string, src = FACEID_SPACE()) {
 	const datos = await predecir(src, token, '/generate_image', [
 		handle_file(cara),
 		handle_file(pose),
@@ -234,7 +249,7 @@ export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: numbe
 		'EulerDiscreteScheduler',
 		false, // enable_LCM
 		true // enhance_face_region
-	]);
+	], APARTA.instantid);
 	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
 	const url = urlDeArchivo(datos?.[0], base);
 	if (!url) throw new Error('El Space no devolvió una imagen');
@@ -246,11 +261,11 @@ export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: numbe
 // cuando tiene varias réplicas (PuLID-FLUX tiene 4): el archivo solo está en la que generó, y cada
 // petición cae en cualquiera. Las otras contestan 403 «File not allowed» (o 404), así que con esas
 // se reintenta.
-async function comoDataUrl(url: string, token?: string, intentos = 12): Promise<string> {
+async function comoDataUrl(url: string, token: string, intentos = 12): Promise<string> {
 	let ultimo = 0;
 	for (let i = 0; i < intentos; i++) {
 		const r = await fetch(url, {
-			headers: token ? { Authorization: `Bearer ${token}` } : {},
+			headers: { Authorization: `Bearer ${token}` },
 			signal: AbortSignal.timeout(60_000)
 		});
 		if (r.ok) {

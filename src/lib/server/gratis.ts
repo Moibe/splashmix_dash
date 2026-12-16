@@ -36,13 +36,12 @@ const CLAVE_TOPE = 'gratis.tope_diario';
 const CLAVE_POR_VISITANTE = 'gratis.por_visitante';
 const CLAVE_RETO = 'gratis.reto';
 
-export type MotivoGratis = 'gratis_agotado' | 'gratis_hoy' | 'gratis_capacidad';
+export type MotivoGratis = 'gratis_agotado' | 'gratis_hoy';
 
 // Lo que dice el servidor; la página muestra su propio texto según el motivo.
 const MENSAJES: Record<MotivoGratis, string> = {
 	gratis_agotado: 'Ya usaste tus imágenes gratis. Inicia sesión con Google para seguir creando.',
-	gratis_hoy: 'Por hoy se terminaron las imágenes gratis. Inicia sesión con Google para seguir creando.',
-	gratis_capacidad: 'Estamos al máximo de capacidad. Inicia sesión para seguir creando.'
+	gratis_hoy: 'Por hoy se terminaron las imágenes gratis. Inicia sesión con Google para seguir creando.'
 };
 
 export function rechazarGratis(motivo: MotivoGratis): never {
@@ -194,7 +193,7 @@ export type Cupo = {
 	porVisitante: number;
 	usadas: number; // las que ya usó este visitante (0 si todavía no tiene sesión)
 	quedan: number; // las que puede crear ahora mismo
-	motivo: Exclude<MotivoGratis, 'gratis_capacidad'> | null; // por qué quedan = 0
+	motivo: MotivoGratis | null; // por qué quedan = 0
 };
 
 /** Cuántas imágenes gratis le quedan a un visitante (uid anónimo, o null si aún no tiene sesión). */

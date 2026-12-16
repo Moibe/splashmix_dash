@@ -96,7 +96,7 @@
     "googleButton": "🔐 Conecta con Google"
   },
   "errores": {
-    "capacidad": "Estamos al máximo de capacidad. Intenta de nuevo en unos minutos.",
+    "capacidad": "Estamos al máximo de capacidad. Intenta de nuevo más tarde.",
     "generador": "El generador de imágenes tuvo un problema. Intenta de nuevo; si sigue, prueba con otro prompt.",
     "actualizando": "Estamos actualizando el servicio. Intenta de nuevo en unos segundos.",
     "demora": "Hay mucha demanda y la imagen tardó demasiado. Intenta de nuevo.",
@@ -116,7 +116,6 @@
     "reintentar": "Reintentar",
     "gratisAgotado": "{n, plural, one {Ya usaste tu imagen gratis. Inicia sesión con Google para seguir creando.} other {Ya usaste tus # imágenes gratis. Inicia sesión con Google para seguir creando.}}",
     "gratisHoy": "Por hoy se terminaron las imágenes gratis. Inicia sesión con Google para seguir creando.",
-    "gratisCapacidad": "Estamos al máximo de capacidad. Inicia sesión para seguir creando.",
     "reto": "No pudimos comprobar que no eres un robot. Intenta de nuevo o inicia sesión con Google.",
     "cuenta": "Inicia sesión con Google para usar esta función."
   },

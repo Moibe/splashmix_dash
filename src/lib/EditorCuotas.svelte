@@ -1,6 +1,6 @@
 <script>
   // Modal de /admin para fijar a mano la cuota de cada cuenta de Hugging Face:
-  //   contador        → los segundos que le quedan hoy (Firestore power/<cuenta>.segundos)
+  //   contador        → el estimado de los segundos que le quedan hoy (Firestore power/<cuenta>.segundos)
   //   recarga diaria  → el valor al que el cron de sulku_cuota regresa el contador cada día
   // Solo se escribe lo que se cambió: el contador se sigue moviendo mientras el modal está
   // abierto (cada imagen le resta), y guardar no debe pisarlo con un valor viejo.
@@ -8,7 +8,7 @@
   import { cuotaDiariaDe } from './proveedores'
 
   let {
-    cuentas = [], // las de GET /api/admin/tokens, sin "costo"
+    cuentas = [], // las de GET /api/admin/tokens que llevan contador
     leer, // async (nombre) => { existe, segundos, recarga }
     guardar, // async (nombre, { segundos?, recarga? })
     cerrar // (huboCambios: boolean) => void
@@ -232,8 +232,8 @@
     {:else}
       <form onsubmit={guardarTodo} novalidate>
         <p class="ayuda">
-          <strong>Contador</strong>: los segundos de GPU que le quedan hoy a la cuenta. <strong>Recarga diaria</strong>: el valor al que
-          vuelve el contador una vez al día. Cambiar la recarga no mueve el contador hasta la siguiente recarga; con «Llenar» lo pones ya.
+          <strong>Contador</strong>: los segundos que la app calcula que le quedan hoy a la cuenta. Solo decide con cuál se empieza: antes de
+          generar se revisa la cuota que dice Hugging Face. <strong>Recarga diaria</strong>: el valor al que vuelve el contador una vez al día. Cambiar la recarga no mueve el contador hasta la siguiente recarga; con «Llenar» lo pones ya.
         </p>
 
         <div class="filas">

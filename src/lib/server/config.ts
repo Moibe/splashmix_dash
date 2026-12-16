@@ -63,7 +63,7 @@ export const MAX_PROMPT = 2000;
 export const MAX_IMAGEN_BYTES = 10 * 1024 * 1024;
 
 // Cada proveedor es una cuenta de Hugging Face con su cuota de GPU: una variable HF_TOKEN_<NOMBRE>
-// por cuenta (HF_TOKEN_MOIBE, ..., HF_TOKEN_COSTO). Los nombres coinciden con src/lib/proveedores.js.
+// por cuenta (HF_TOKEN_MOIBE, HF_TOKEN_IRINA, ...). Los nombres coinciden con src/lib/proveedores.js.
 const PREFIJO_TOKEN = 'HF_TOKEN_';
 // Un token de Hugging Face es "hf_" + letras y números (37 caracteres). Cualquier otro valor, como el
 // "hf_..." de .env.example, cuenta como vacío: si contara, la página rotaría hacia esa cuenta y

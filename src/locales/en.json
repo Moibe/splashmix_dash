@@ -96,7 +96,7 @@
     "googleButton": "🔐 Connect with Google"
   },
   "errores": {
-    "capacidad": "We're at full capacity. Please try again in a few minutes.",
+    "capacidad": "We're at full capacity. Please try again later.",
     "generador": "The image generator had a problem. Please try again; if it keeps failing, try a different prompt.",
     "actualizando": "We're updating the service. Please try again in a few seconds.",
     "demora": "Demand is high and the image took too long. Please try again.",
@@ -116,7 +116,6 @@
     "reintentar": "Try again",
     "gratisAgotado": "{n, plural, one {You've used your free image. Sign in with Google to keep creating.} other {You've used your # free images. Sign in with Google to keep creating.}}",
     "gratisHoy": "Today's free images are used up. Sign in with Google to keep creating.",
-    "gratisCapacidad": "We're at full capacity. Sign in to keep creating.",
     "reto": "We couldn't verify that you're not a robot. Try again or sign in with Google.",
     "cuenta": "Sign in with Google to use this feature."
   },

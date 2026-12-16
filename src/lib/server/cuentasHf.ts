@@ -1,6 +1,6 @@
 // A qué cuenta de Hugging Face pertenece cada token y si sigue vivo (GET /api/whoami-v2).
-// Solo lo usa el visor de administración. El resultado se guarda un rato en memoria para no
-// preguntarle a Hugging Face en cada visita.
+// Lo usan el visor de administración y el freno de los créditos (freno.ts), para saber si la cuenta es
+// PRO. El resultado se guarda un rato en memoria para no preguntarle a Hugging Face cada vez.
 const URL_WHOAMI = 'https://huggingface.co/api/whoami-v2';
 const VIGENCIA_MS = 15 * 60 * 1000;
 const VIGENCIA_FALLO_MS = 2 * 60 * 1000;

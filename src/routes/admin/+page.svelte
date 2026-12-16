@@ -13,7 +13,7 @@
   import { user, loading } from '$lib/authStore'
   import { getJSON, postJSON } from '$lib/api'
   import { leerCuotaHf, guardarCuotaHf, escucharCuotaHf } from '$lib/firebase'
-  import { process_cost, cuota_diaria, cuotaDiariaDe, imagenesPosibles } from '$lib/proveedores'
+  import { proveedores, process_cost, cuota_diaria, cuotaDiariaDe, imagenesPosibles } from '$lib/proveedores'
   import { recargaAtrasada } from '$lib/recarga'
 
   // Las recargas diarias por omisión (PRO y gratis), para explicarlas en las notas.
@@ -21,6 +21,8 @@
   const miles = (v) => v.toLocaleString('es-MX')
   // La recarga diaria de una cuenta: la fijada en «Editar cuotas» o, si no hay, la que le toca por omisión.
   const recargaDe = (c) => c.recarga ?? cuotaDiariaDe(c.nombre, c.hf?.pro)
+  // Solo las cuentas de la rotación llevan contador; las demás (como "costo") se listan por sus usos.
+  const llevaContador = (c) => proveedores.includes(c.nombre)
 
   const TABLAS = [
     {
@@ -79,7 +81,8 @@
   let busqueda = $state('')
   let datos = $state(null)
   let resumen = $state(null)
-  // Pestaña "Tokens de HF": una fila por cuenta, con su contador y su recarga diaria leídos de Firestore.
+  // Pestaña "Tokens de HF": una fila por cuenta, con su cuota real (la lee el servidor) y su contador y su
+  // recarga diaria leídos de Firestore.
   let tokens = $state(null)
   let editandoCuotas = $state(false)
   // Pestañas "Usuarios" y "Banderas": el panel lee de Firestore por su cuenta. Aquí solo se confirma
@@ -103,12 +106,31 @@
   })
 
   // Contadores en vivo: mientras la pestaña está abierta, cada cambio en Firestore (una imagen que
-  // descuenta, la recarga del cron, un guardado) mueve la fila y su medidor sin recargar.
+  // descuenta, la recarga del cron, un guardado) mueve la fila sin recargar. Y como ese cambio avisa que
+  // hubo una imagen, poco después se le vuelve a pedir al servidor la cuota real, la de los medidores.
   let dejarDeEscuchar = []
+  let relojCuotas
 
   function pararCuotas() {
+    clearTimeout(relojCuotas)
     for (const parar of dejarDeEscuchar) parar()
     dejarDeEscuchar = []
+  }
+
+  function refrescarPronto() {
+    clearTimeout(relojCuotas)
+    relojCuotas = setTimeout(async () => {
+      const turno = pedido
+      try {
+        const respuesta = await getJSON('/admin/tokens')
+        if (turno !== pedido || !tokens) return
+        const nuevas = new Map(respuesta.cuentas.map((c) => [c.nombre, c]))
+        tokens.cuentas = tokens.cuentas.map((c) => ({ ...c, ...nuevas.get(c.nombre) }))
+        resumen = respuesta.resumen ?? resumen
+      } catch (err) {
+        console.warn('No se pudieron refrescar las cuotas:', err?.message)
+      }
+    }, 4000)
   }
 
   function escucharCuotas(nombres) {
@@ -116,11 +138,13 @@
     dejarDeEscuchar = nombres.map((nombre) =>
       escucharCuotaHf(nombre, (cuota) => {
         if (!tokens) return
+        const contador = cuota.existe ? (cuota.segundos ?? 0) : null
+        if (tokens.cuentas.find((c) => c.nombre === nombre)?.contador !== contador) refrescarPronto()
         tokens.cuentas = tokens.cuentas.map((c) =>
           c.nombre === nombre
             ? {
                 ...c,
-                contador: cuota.existe ? (cuota.segundos ?? 0) : null,
+                contador,
                 recarga: cuota.recarga ?? null,
                 ultimaRecarga: cuota.ultimaRecarga ?? null
               }
@@ -138,10 +162,9 @@
     cargando = true
     try {
       const respuesta = await getJSON('/admin/tokens')
-      // "costo" no lleva contador: se usa cuando a las demás ya no les queda.
-      // Si la cuota de una cuenta no se puede leer, esa fila sale sin contador en vez de tumbar la pestaña.
+      // Si el contador de una cuenta no se puede leer, esa fila sale sin él en vez de tumbar la pestaña.
       const cuotas = await Promise.all(
-        respuesta.cuentas.map((c) => (c.respaldo ? null : leerCuotaHf(c.nombre).catch(() => null)))
+        respuesta.cuentas.map((c) => (llevaContador(c) ? leerCuotaHf(c.nombre).catch(() => null) : null))
       )
       if (turno !== pedido) return
       resumen = respuesta.resumen ?? resumen
@@ -156,7 +179,7 @@
           ultimaRecarga: cuotas[i]?.ultimaRecarga ?? null
         }))
       }
-      escucharCuotas(tokens.cuentas.filter((c) => !c.respaldo).map((c) => c.nombre))
+      escucharCuotas(tokens.cuentas.filter(llevaContador).map((c) => c.nombre))
       estado = 'ok'
     } catch (err) {
       if (turno !== pedido) return
@@ -415,7 +438,7 @@
                       <td>
                         <strong>{c.nombre}</strong>
                         <span class="sub">
-                          {#if c.respaldo}respaldo{:else if c.turno}{c.turno}.º en la rotación{:else}no rota{/if}
+                          {#if c.turno}{c.turno}.º en la rotación{:else}no rota{/if}
                         </span>
                         {#if c.hf?.usuario}
                           <span class="sub">HF: {c.hf.usuario}{c.hf.pro ? ' · PRO' : ''}</span>
@@ -439,9 +462,7 @@
                         {/if}
                       </td>
                       <td>
-                        {#if c.respaldo}
-                          <span class="sub">sin contador</span>
-                        {:else if c.contador === null}
+                        {#if c.contador === null}
                           —
                         {:else}
                           {miles(c.contador)} s
@@ -449,7 +470,7 @@
                         {/if}
                       </td>
                       <td>
-                        {#if c.respaldo}
+                        {#if !llevaContador(c)}
                           —
                         {:else}
                           {miles(recargaDe(c))} s
@@ -457,7 +478,7 @@
                         {/if}
                       </td>
                       <td>
-                        {#if c.respaldo}
+                        {#if !llevaContador(c)}
                           —
                         {:else if c.ultimaRecarga === null}
                           <span class="sub">sin anotar</span>
@@ -493,12 +514,13 @@
               </table>
             </div>
             <div class="notas">
-              <p><strong>Usos</strong>: imágenes y FaceID que salieron bien con el token de esa cuenta{tokens.desde ? `, anotados desde el ${celda(tokens.desde, 'fecha')}` : ''}. <strong>Sin cuota</strong>: veces que Hugging Face respondió que a la cuenta ya no le quedaba GPU.</p>
-              <p><strong>Contador de cuota</strong>: el estimado que lleva la app ({process_cost} s por imagen). No es la cuota real de Hugging Face, que no se puede consultar.</p>
+              <p><strong>Medidores</strong>: la cuota de GPU que Hugging Face dice que lleva cada cuenta; se reinicia 24 horas después de su primer uso. El servidor la revisa antes de cada imagen y, si a una cuenta no le alcanza, sigue con la siguiente, para no gastar créditos prepagados. Por eso una cuenta PRO se deja de usar un poco antes de llegar al 100 %, y no se usa si su cuota no se puede leer. «Agotada»: ya no le alcanza ni para Face ID, lo que menos pide; a partir del 80 % avisan «Por agotarse».</p>
+              <p><strong>Usos</strong>: imágenes y FaceID que salieron bien con el token de esa cuenta{tokens.desde ? ` (anotados desde el ${celda(tokens.desde, 'fecha')})` : ''}. <strong>Sin cuota</strong>: veces que Hugging Face respondió que a la cuenta ya no le quedaba GPU.</p>
+              <p><strong>Contador de cuota</strong>: el estimado que lleva la app ({process_cost} s por imagen). Solo decide con qué cuenta se empieza.</p>
               <p><strong>Recarga diaria</strong>: el valor al que el contador vuelve una vez al día (lo pone el cron de <code>sulku_cuota</code> en el servidor). Las dos cifras se fijan con «Editar cuotas»; una cuenta «por omisión» recibe {recargas.map((r) => `${miles(r)} s`).join(' o ')} según la lista de ese cron.</p>
               <p><strong>Última recarga</strong>: cuándo recargó el cron a la cuenta por última vez; llenarla a mano no cuenta. «Atrasada» quiere decir que pasó más de un día sin recargarla, y «sin anotar», que el cron todavía no ha pasado por ella.</p>
-              <p><strong>Medidores</strong>: lo que le falta al contador para llegar a su recarga diaria. Avisan «Por agotarse» al pasar del 80 % y «Agotada» cuando ya no alcanza para otra imagen. Solo los llevan las cuentas en rotación; «costo» es el respaldo y no tiene contador. Los medidores, el contador, la recarga diaria y la última recarga se actualizan solos; los usos, con «Actualizar».</p>
               <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
+              <p>Las cifras se actualizan solas unos segundos después de cada imagen.</p>
             </div>
           {/if}
         {:else if tablaId === 'usuarios'}
@@ -588,7 +610,7 @@
 
   {#if editandoCuotas && tokens}
     <EditorCuotas
-      cuentas={tokens.cuentas.filter((c) => !c.respaldo)}
+      cuentas={tokens.cuentas.filter(llevaContador)}
       leer={leerCuotaHf}
       guardar={guardarCuotaHf}
       cerrar={cerrarEditorCuotas}

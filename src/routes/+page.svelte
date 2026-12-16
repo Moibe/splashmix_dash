@@ -15,7 +15,7 @@
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
   import { onMount, tick, untrack } from 'svelte'
-  import { revisorCuotas, actualizarCuotaDespuesDeGenerar, descontarCuota, marcarProveedorSinCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
+  import { cuentaSugerida, descontarCuota, incrementarUsos, restarCredito, registrarGeneracionEnAPI, registrarErrorEnAPI, incrementarExplicitCounter, incrementarCounterPersonaje, getUserDocRefByUid, actualizarRitmo, actualizarUltimoUso, guardarCalificacion, asegurarCamposUsuario, limpiarCamposDebug, actualizarEstahora, evaluarActionCall, crearSesionPago, obtenerPrecioActual, marcarClickBuy, marcarCancelBuy, cargarConfiguracionStripe, escucharConfiguracionVerbose } from '$lib/firebase'
   import { detectarEstilos } from '$lib/openaiStyleDetector'
   import { getRandomAdvice } from '$lib/adviceTexts'
   import { t, locale } from 'svelte-i18n'
@@ -173,8 +173,6 @@
   let lastSeed = $state(null)
   let showFullImage = $state(false)
   let showFullFaceIDImage = $state(false)
-  let selectedProvider = null
-  let providerInfo = null
   let showLoginPrompt = $state(false)
   // El texto de la invitación a entrar con Google; null = el de siempre (login.prompt).
   let textoLogin = $state(null)
@@ -753,83 +751,39 @@
         } catch {}
       }
 
-      let attempt = 0;
-      const maxAttempts = 8;
-      let generationSuccess = false;
-      let lastError = null;
-      let imageUrl = null;
-      let selectedProvider = null;
-      let providerInfo = null;
+      // El servidor sube las imágenes al Space de InstantID con la cuenta de Hugging Face a la que le
+      // alcance la cuota; aquí solo se le sugiere por cuál empezar.
+      const sugerida = await cuentaSugerida()
+      const formData = new FormData()
+      formData.append("cara", faceBlob, "face.png")
+      formData.append("pose", poseBlob, "pose.png")
+      formData.append("prompt", textContent.trim())
+      formData.append("proveedor", sugerida)
+      if (semilla) formData.append("seed", semilla)
 
-      while (attempt < maxAttempts && !generationSuccess) {
-        attempt += 1
-        imageUrl = null
-        providerInfo = await revisorCuotas()
-        selectedProvider = providerInfo.proveedor
+      // La principal sale primero: el navegador solo manda 6 peticiones a la vez y, si no, se queda
+      // formada detrás de las de la comparación.
+      const inicioInstantid = Date.now()
+      const principal = postForm("/faceid", formData)
 
-        console.log(`🔄 Intento ${attempt}/${maxAttempts}`)
-        console.log(`✅ Proveedor seleccionado: ${providerInfo.proveedor}`)
-
-        try {
-          // El servidor intermedio sube las imágenes al Space de InstantID con el token del proveedor.
-          const formData = new FormData()
-          formData.append("cara", faceBlob, "face.png")
-          formData.append("pose", poseBlob, "pose.png")
-          formData.append("prompt", textContent.trim())
-          formData.append("proveedor", selectedProvider)
-          if (semilla) formData.append("seed", semilla)
-
-          // La principal sale primero: el navegador solo manda 6 peticiones a la vez y, si no, se queda
-          // formada detrás de las de la comparación.
-          const inicioInstantid = Date.now()
-          const principal = postForm("/faceid", formData)
-
-          // Las de la comparación salen a la par, una sola vez aunque InstantID reintente.
-          if (compararPro && !faceComparaPro) lanzarFaceidComparada('pro', faceBlob, poseBlob, textContent.trim(), selectedProvider, { proporcion: proporcionPose })
-          if (compararPulid && !faceComparaPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), selectedProvider)
-          if (compararFlux2 && !faceComparaFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), selectedProvider)
-          if (compararKlein && !faceComparaKlein) lanzarFaceidComparada('klein', faceBlob, poseBlob, textContent.trim(), selectedProvider, { proporcion: proporcionPose })
-          if (compararRealvis && !faceComparaRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), selectedProvider, { seed: semilla })
-          if (compararLab && faceComparaLab.length === 0) {
-            for (let casilla = 1; casilla <= casillasLab; casilla++) {
-              lanzarFaceidComparada('lab', faceBlob, poseBlob, textContent.trim(), selectedProvider, { seed: semilla, casilla })
-            }
-          }
-          const result = await principal
-          segundosInstantid = result?.segundos ?? (Date.now() - inicioInstantid) / 1000
-          imageUrl = result?.url || null
-
-          if (!imageUrl) {
-            throw new Error("No se obtuvo URL de imagen del Space")
-          }
-
-          generationSuccess = true
-
-        } catch (attemptError) {
-          const message = attemptError?.message || ''
-          const lowered = typeof message === 'string' ? message.toLowerCase() : ''
-          const quotaExceeded = attemptError?.motivo === 'cuota_gpu' || lowered.includes('pro gpu quota') || lowered.includes('free gpu quota')
-
-          if (quotaExceeded && selectedProvider && selectedProvider !== 'costo') {
-            await marcarProveedorSinCuota(selectedProvider)
-            console.warn(`⚠️ Proveedor sin GPU disponible (${selectedProvider}), reintentando...`)
-            lastError = attemptError
-            imageUrl = null
-            continue
-          }
-
-          throw attemptError
+      // Las de la comparación salen a la par.
+      if (compararPro) lanzarFaceidComparada('pro', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose })
+      if (compararPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), sugerida)
+      if (compararFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), sugerida)
+      if (compararKlein) lanzarFaceidComparada('klein', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose })
+      if (compararRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla })
+      if (compararLab) {
+        for (let casilla = 1; casilla <= casillasLab; casilla++) {
+          lanzarFaceidComparada('lab', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla, casilla })
         }
       }
-
-      if (!generationSuccess || !imageUrl) {
-        throw lastError || new Error('No se pudo generar la imagen después de múltiples intentos')
+      const result = await principal
+      segundosInstantid = result?.segundos ?? (Date.now() - inicioInstantid) / 1000
+      const imageUrl = result?.url || null
+      if (!imageUrl) {
+        throw new Error("No se obtuvo URL de imagen del Space")
       }
-
-      // Actualizar cuota del proveedor
-      if (selectedProvider && selectedProvider !== 'costo') {
-        await actualizarCuotaDespuesDeGenerar(selectedProvider, providerInfo.quotaDisponible)
-      }
+      await descontarCuota(result.proveedor)
 
       // Mostrar imagen generada
       progress = 100
@@ -908,22 +862,22 @@
   const VECES_KLEIN = 3 // a 2K gasta alrededor de 3 imágenes normales (estimado con la fórmula de su Space)
 
   // Face ID: la misma petición con otro modelo ('pulid', 'flux2', 'realvis' o 'lab'), con las mismas
-  // fotos y cuenta. `extra`: la semilla compartida de los InstantID; para 'lab', la casilla (desde 1); para 'klein' y 'pro', la proporción de la pose.
-  function lanzarFaceidComparada(modelo, cara, pose, prompt, proveedor, extra = {}) {
+  // fotos y la misma cuenta sugerida. `extra`: la semilla compartida de los InstantID; para 'lab', la casilla (desde 1); para 'klein' y 'pro', la proporción de la pose.
+  function lanzarFaceidComparada(modelo, cara, pose, prompt, sugerida, extra = {}) {
     const llamada = () => {
       const datos = new FormData()
       datos.append('cara', cara, 'face.png')
       datos.append('pose', pose, 'pose.png')
       datos.append('prompt', prompt)
-      datos.append('proveedor', proveedor)
+      datos.append('proveedor', sugerida)
       datos.append('modelo', modelo)
       if (extra.seed) datos.append('seed', extra.seed)
       if (extra.casilla) datos.append('casilla', String(extra.casilla))
       if (extra.proporcion) datos.append('proporcion', String(extra.proporcion))
-      // Cada imagen de la comparación que sí sale descuenta del contador de la cuenta, como la principal.
+      // Cada imagen de la comparación que sí sale descuenta del contador de la cuenta con que se hizo, como
+      // la principal. La de FLUX.3 Image no trae cuenta: la paga fal.ai.
       return postForm('/faceid-comparar', datos).then((r) => {
-        // La de FLUX.3 Image la paga fal.ai: no toca la cuota.
-        if (r?.url && modelo !== 'pro') descontarCuota(proveedor, modelo === 'klein' ? VECES_KLEIN : 1)
+        if (r?.proveedor) descontarCuota(r.proveedor, modelo === 'klein' ? VECES_KLEIN : 1)
         return r
       })
     }
@@ -1127,9 +1081,7 @@
         console.info('ℹ️ OpenAI no disponible, se omite la clasificación y detección de estilos')
       }
       
-      // Determinar seed una vez y reutilizar para cada intento
-      let explicitSeed = null
-      explicitSeed = parseSeed(seedInput)
+      const explicitSeed = parseSeed(seedInput)
       if (explicitSeed === null) {
         randomizeSeed = true
       }
@@ -1138,70 +1090,29 @@
         console.log('🎯 Seed solicitada:', explicitSeed)
       }
 
-      const maxAttempts = 8
-      let attempts = 0
-      let generationSuccess = false
-      let lastError = null
-      let imageUrl = null
-      let seed = null
-      // Sin cuenta, el servidor dice con la imagen cuántas gratis le quedan.
-      let cupoTras = null
-
-      while (attempts < maxAttempts && !generationSuccess) {
-        attempts += 1
-        imageUrl = null
-        seed = null
-        providerInfo = await revisorCuotas()
-        selectedProvider = providerInfo.proveedor
-        console.log(`✅ Proveedor seleccionado: ${providerInfo.proveedor}`)
-        console.log(`📊 Cuota disponible: ${providerInfo.quotaDisponible} segundos`)
-
-        try {
-          // El servidor intermedio llama al Space con el token del proveedor; este sitio no tiene tokens.
-          const pedido = {
-            prompt: cleanedPrompt,
-            seed: useRandom ? 0 : explicitSeed,
-            randomize_seed: useRandom,
-            proveedor: selectedProvider
-          }
-          // FLUX.3 sale a la par con el mismo prompt, semilla y cuenta; una sola vez aunque FLUX.2 reintente.
-          if (comparar && !comparacion) lanzarFlux3({ ...pedido, modo: modoComparar })
-          if (compararPro && !comparacionPro) lanzarFlux3Pro({ prompt: pedido.prompt, modo: modoComparar })
-          const inicioFlux2 = Date.now()
-          const result = await generarImagen({ ...pedido, reescribir: comparar && modoComparar === 'reescrito' })
-          segundosFlux2 = (Date.now() - inicioFlux2) / 1000
-
-          console.log('📦 Respuesta del servidor:', result)
-          imageUrl = result?.url || null
-          seed = result?.seed ?? null
-          cupoTras = result?.gratis ?? null
-
-          if (!imageUrl) {
-            throw new Error('No se obtuvo URL de imagen del Space')
-          }
-
-          generationSuccess = true
-        } catch (attemptError) {
-          const message = attemptError?.message || ''
-          const lowered = typeof message === 'string' ? message.toLowerCase() : ''
-          const quotaExceeded = attemptError?.motivo === 'cuota_gpu' || lowered.includes('pro gpu quota') || lowered.includes('free gpu quota')
-
-          if (quotaExceeded && selectedProvider && selectedProvider !== 'costo') {
-            await marcarProveedorSinCuota(selectedProvider)
-            console.warn(`⚠️ Proveedor sin GPU disponible (${selectedProvider}), reintentando...`)
-            lastError = attemptError
-            imageUrl = null
-            seed = null
-            continue
-          }
-
-          throw attemptError
-        }
+      // El servidor llama al Space con la cuenta de Hugging Face a la que le alcance la cuota (este sitio no
+      // tiene tokens); aquí solo se le sugiere por cuál empezar.
+      const sugerida = await cuentaSugerida()
+      const pedido = {
+        prompt: cleanedPrompt,
+        seed: useRandom ? 0 : explicitSeed,
+        randomize_seed: useRandom,
+        proveedor: sugerida
       }
+      const inicioFlux2 = Date.now()
+      const principal = generarImagen({ ...pedido, reescribir: comparar && modoComparar === 'reescrito' })
+      // FLUX.3 sale a la par con el mismo prompt y semilla.
+      if (comparar) lanzarFlux3({ ...pedido, modo: modoComparar })
+      if (compararPro) lanzarFlux3Pro({ prompt: pedido.prompt, modo: modoComparar })
+      const result = await principal
+      segundosFlux2 = (Date.now() - inicioFlux2) / 1000
 
-      if (!generationSuccess) {
-        throw lastError || new Error('No fue posible generar la imagen con los proveedores disponibles')
+      console.log('📦 Respuesta del servidor:', result)
+      const imageUrl = result?.url || null
+      if (!imageUrl) {
+        throw new Error('No se obtuvo URL de imagen del Space')
       }
+      const seed = result.seed ?? null
 
       generatedImage = imageUrl
       fondo?.zaz()
@@ -1225,9 +1136,9 @@
 
       if (sinCuenta) {
         // Sin cuenta: lo que le queda, la cuota de la cuenta de HF que se usó y la bitácora; nada más.
-        if (cupoTras) gratis = cupoTras
-        await actualizarCuotaDespuesDeGenerar(providerInfo.proveedor, providerInfo.quotaDisponible)
-        const registro = await registrarGeneracionEnAPI(auth.currentUser, originalPrompt, seed, providerInfo.proveedor, lastClassification, lastEstilos, estadoCaravaggio)
+        if (result.gratis) gratis = result.gratis
+        await descontarCuota(result.proveedor)
+        const registro = await registrarGeneracionEnAPI(auth.currentUser, originalPrompt, seed, result.proveedor, lastClassification, lastEstilos, estadoCaravaggio)
         if (registro.ok && registro.id) lastId = registro.id
         return
       }
@@ -1241,7 +1152,7 @@
       await restarCredito($user)
 
       console.log('�🔄 Actualizando cuota del proveedor...')
-      await actualizarCuotaDespuesDeGenerar(providerInfo.proveedor, providerInfo.quotaDisponible)
+      await descontarCuota(result.proveedor)
 
       console.log('📊 Actualizando ritmo en Firestore...')
       await actualizarRitmo($user)
@@ -1289,7 +1200,7 @@
       console.log('📊 Registrando en MariaDB...')
       console.log('🎨 lastEstilos al registrar:', lastEstilos)
       console.log('🎨 estadoCaravaggio:', estadoCaravaggio)
-      const registroResult = await registrarGeneracionEnAPI($user, originalPrompt, seed, providerInfo.proveedor, lastClassification, lastEstilos, estadoCaravaggio)
+      const registroResult = await registrarGeneracionEnAPI($user, originalPrompt, seed, result.proveedor, lastClassification, lastEstilos, estadoCaravaggio)
       if (registroResult.ok && registroResult.id) {
         lastId = registroResult.id
         console.log('📝 ID de registro guardado:', lastId)
@@ -1315,16 +1226,11 @@
       error = $t(`errores.${caso}`)
       errorReintentable = SE_PUEDE_REINTENTAR.has(caso)
       if (caso === 'sesion') pedirCuenta()
-      const errLower = typeof err?.message === 'string' ? err.message.toLowerCase() : ''
-      const quotaExceeded = err?.motivo === 'cuota_gpu' || errLower.includes('pro gpu quota') || errLower.includes('free gpu quota')
-      if (quotaExceeded && selectedProvider && selectedProvider !== 'costo') {
-        await marcarProveedorSinCuota(selectedProvider)
-      }
-      
+
       // Guardar log de error en la bitácora (también el de quien usa las gratis sin cuenta)
       const quien = $user ?? (auth.currentUser?.isAnonymous ? auth.currentUser : null)
-      if (quien && selectedProvider) {
-        await registrarErrorEnAPI(quien, cleanedPrompt, err.message, selectedProvider)
+      if (quien) {
+        await registrarErrorEnAPI(quien, cleanedPrompt, err.message, err.proveedor ?? 'ninguna')
       }
     } finally {
       clearInterval(progressInterval)

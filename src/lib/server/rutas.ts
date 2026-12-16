@@ -1,7 +1,10 @@
 // Piezas comunes de las rutas /api.
 import { error } from '@sveltejs/kit';
+import { proveedores } from '$lib/proveedores';
 import { MAX_PROMPT, tokensHf } from './config';
-import { CuotaAgotada, mensajeDe } from './imagenes';
+import { CuentaFrenada, CuotaAgotada } from './freno';
+import { mensajeDe } from './imagenes';
+import { registrarUso, type Tarea } from './uso';
 
 export function validarPrompt(prompt: unknown): string {
 	if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > MAX_PROMPT) {
@@ -10,20 +13,43 @@ export function validarPrompt(prompt: unknown): string {
 	return prompt;
 }
 
-// Token de Hugging Face del proveedor que eligió la página (la página lleva la cuenta de cuotas en Firestore).
-export function tokenDe(proveedor: unknown): string {
-	const nombre = typeof proveedor === 'string' ? proveedor.trim().toLowerCase() : '';
-	const token = nombre && nombre.length <= 40 ? tokensHf()[nombre] : undefined;
-	if (!token && nombre === 'costo') {
-		// La página pide "costo" cuando ya no le queda cuota a ninguna cuenta. Sin HF_TOKEN_COSTO no hay
-		// respaldo: para quien usa la app eso es "sin GPU por ahora", no un error de configuración.
-		console.warn('[api] todas las cuentas sin cuota y no hay HF_TOKEN_COSTO');
-		error(429, { message: 'No hay GPU disponible en este momento. Intenta de nuevo más tarde.', motivo: 'cuota_gpu' });
+/**
+ * Hace una llamada a un Space con la primera cuenta de Hugging Face a la que le alcance la cuota de GPU, y
+ * la anota en uso_token. Empieza por `preferida`, la que sugiere la página según su contador (cualquier
+ * otro texto = sin preferencia), y sigue con las demás en el orden de proveedores.js. Si la llamada falla
+ * por otra cosa, no prueba con otra cuenta: fallaría igual. Si a ninguna le alcanza responde 429 'sin_gpu'.
+ */
+export async function conCuenta<T>(
+	{ preferida, tarea, uid, nota = '' }: { preferida: unknown; tarea: Tarea; uid: string; nota?: string },
+	llamada: (token: string) => Promise<T>
+): Promise<{ resultado: T; proveedor: string; segundos: number }> {
+	const tokens = tokensHf();
+	const primera = typeof preferida === 'string' ? preferida.trim().toLowerCase() : '';
+	const conToken = proveedores.filter((p) => tokens[p]);
+	const orden = conToken.includes(primera) ? [primera, ...conToken.filter((p) => p !== primera)] : conToken;
+
+	for (const proveedor of orden) {
+		const inicio = Date.now();
+		try {
+			const resultado = await llamada(tokens[proveedor]);
+			const segundos = (Date.now() - inicio) / 1000;
+			console.info(`[${tarea}] ok con ${proveedor} en ${segundos.toFixed(1)}s${nota}`);
+			registrarUso(proveedor, tarea, 'ok', uid, segundos);
+			return { resultado, proveedor, segundos };
+		} catch (e) {
+			// La que se salta el freno no llegó a usarse: no va a la bitácora.
+			if (e instanceof CuentaFrenada) {
+				console.info(`[${tarea}] se salta ${proveedor}: ${e.message}`);
+				continue;
+			}
+			const sinCuota = e instanceof CuotaAgotada;
+			registrarUso(proveedor, tarea, sinCuota ? 'cuota' : 'error', uid, (Date.now() - inicio) / 1000);
+			if (!sinCuota) errorDeSpace(e, tarea, proveedor);
+			console.info(`[${tarea}] ${proveedor} sin cuota de GPU`);
+		}
 	}
-	if (!token) {
-		error(400, { message: `Proveedor sin token configurado: ${String(proveedor).slice(0, 40)}`, motivo: 'proveedor' });
-	}
-	return token;
+	console.warn(`[${tarea}] a ninguna cuenta le alcanza la cuota de GPU`);
+	error(429, { message: 'No hay GPU disponible en este momento. Intenta de nuevo más tarde.', motivo: 'sin_gpu' });
 }
 
 // La semilla que manda la página (la comparación de Face ID usa la misma en todos los InstantID) o,
@@ -43,16 +69,11 @@ export async function leerJson(request: Request): Promise<Record<string, unknown
 	error(400, { message: 'Se esperaba un JSON', motivo: 'formato' });
 }
 
-// Convierte el fallo de un Space en la respuesta que entiende la página:
-// 429 'cuota_gpu' para rotar de proveedor, 502 'space' para cualquier otra cosa.
-export function errorDeSpace(e: unknown, tarea: string, proveedor: unknown): never {
+// Convierte el fallo de un Space en la respuesta que entiende la página: 502 con qué pasó y con qué cuenta.
+export function errorDeSpace(e: unknown, tarea: string, proveedor: string): never {
 	const mensaje = mensajeDe(e).slice(0, 300);
-	if (e instanceof CuotaAgotada) {
-		console.info(`[${tarea}] ${proveedor} sin cuota de GPU`);
-		error(429, { message: mensaje, motivo: 'cuota_gpu' });
-	}
 	console.warn(`[${tarea}] falló con ${proveedor}: ${mensaje.slice(0, 200)}`);
-	error(502, { message: mensaje, motivo: motivoDeSpace(mensaje) });
+	error(502, { message: mensaje, motivo: motivoDeSpace(mensaje), proveedor });
 }
 
 // Qué pasó de verdad, según el texto con que respondió el Space. Los textos vienen de su código:

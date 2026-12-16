@@ -5,15 +5,13 @@
   let {
     titulo,
     subtitulo = '',
-    restante = null, // segundos que quedan; null = no hay contador
+    restante = null, // segundos que quedan; null = no se sabe
     limite = null, // segundos del límite
-    imagenes = 0, // imágenes que todavía alcanza a dar lo que queda
+    agotada = false, // lo que queda ya no alcanza para nada
     usos24h = null,
-    nombreLimite = 'de recarga diaria',
-    // Última recarga automática, ya en texto ("hoy 5:00 p.m."); null = el cron no ha anotado
-    // ninguna; sin definir = no se muestra (el medidor del total).
-    ultimaRecarga = undefined,
-    recargaAtrasada = false
+    vuelve = null, // cuándo se reinicia, ya en texto ("hoy 8:40 p.m.")
+    creditos = 0, // segundos que se cobraron de créditos prepagados
+    aviso = '' // por qué no se sabe lo que queda
   } = $props()
 
   const ESTADOS = {
@@ -24,15 +22,12 @@
   // A partir de aquí el medidor avisa que la cuota se está acabando.
   const UMBRAL_BAJA = 0.8
 
-  // Con la recarga y el contador en 0 no hay proporción que dibujar: la cuenta no tiene cuota.
-  const sinCuota = $derived(restante !== null && limite !== null && Math.max(limite, restante) <= 0)
-  const hayDatos = $derived(restante !== null && limite !== null && !sinCuota)
-  // Si el contador trae más que el límite conocido (cambió la recarga), el contador manda.
+  const hayDatos = $derived(restante !== null && limite !== null)
   const tope = $derived(hayDatos ? Math.max(limite, restante) : 0)
   const queda = $derived(hayDatos ? Math.max(0, restante) : 0)
   const usado = $derived(tope - queda)
   const fraccion = $derived(tope ? usado / tope : 0)
-  const estado = $derived(!hayDatos ? 'sin-datos' : imagenes === 0 ? 'agotada' : fraccion >= UMBRAL_BAJA ? 'baja' : 'ok')
+  const estado = $derived(!hayDatos ? 'sin-datos' : agotada ? 'agotada' : fraccion >= UMBRAL_BAJA ? 'baja' : 'ok')
 
   const porcentaje = $derived.by(() => {
     const p = Math.round(fraccion * 100)
@@ -78,22 +73,10 @@
   // Un uso mínimo se dibuja como una astilla visible (1 %) para que no parezca intacto.
   const relleno = $derived(usado > 0 ? banda(Math.min(1, Math.max(fraccion, 0.01))) : null)
 
-  const textoRecarga = $derived(
-    ultimaRecarga === undefined
-      ? ''
-      : ultimaRecarga === null
-        ? ' Sin recargas anotadas.'
-        : recargaAtrasada
-          ? ` Sin recargar desde ${ultimaRecarga}.`
-          : ` Recargada ${ultimaRecarga}.`
-  )
-
   const descripcion = $derived(
-    (hayDatos
-      ? `${titulo}: ${porcentaje} % usado. Quedan ${n(queda)} de ${n(tope)} segundos, unas ${n(imagenes)} imágenes. Estado: ${ESTADOS[estado].etiqueta}.`
-      : sinCuota
-        ? `${titulo}: sin cuota asignada.`
-        : `${titulo}: sin contador de cuota.`) + textoRecarga
+    hayDatos
+      ? `${titulo}: ${porcentaje} % usado. Quedan ${n(queda)} de ${n(tope)} segundos. Estado: ${ESTADOS[estado].etiqueta}.`
+      : `${titulo}: no se sabe cuánta cuota le queda.`
   )
 </script>
 
@@ -112,7 +95,7 @@
         <text class="extremo" x="15" y="115">0</text>
         <text class="extremo" x="185" y="115">{n(tope)} s</text>
       {:else}
-        <text class="rotulo" x="100" y="88">{sinCuota ? 'Sin cuota' : 'Sin contador'}</text>
+        <text class="rotulo" x="100" y="88">Sin lectura</text>
       {/if}
     </svg>
 
@@ -121,27 +104,27 @@
         <div class="globo-titulo">{titulo}</div>
         <div><strong>{n(usado)} s</strong> usados ({porcentaje} %)</div>
         <div><strong>{n(queda)} s</strong> restantes</div>
-        <div><strong>{n(tope)} s</strong> {nombreLimite}</div>
-        <div><strong>≈ {n(imagenes)}</strong> {imagenes === 1 ? 'imagen posible' : 'imágenes posibles'}</div>
+        <div><strong>{n(tope)} s</strong> de cuota al día</div>
       </div>
     {/if}
   </div>
 
   {#if hayDatos}
     <div class="estado"><i class="fa-solid {ESTADOS[estado].icono}" aria-hidden="true"></i> {ESTADOS[estado].etiqueta}</div>
-    <!-- Dos mitades que no se parten: en una tarjeta angosta la línea se corta justo antes del ≈. -->
-    <div class="linea"><span>Quedan <strong>{n(queda)} s</strong></span> <span>≈ {n(imagenes)} {imagenes === 1 ? 'imagen' : 'imágenes'}</span></div>
+    <div class="linea">Quedan <strong>{n(queda)} s</strong></div>
   {/if}
   {#if usos24h !== null}
     <div class="linea"><strong>{n(usos24h)}</strong> {usos24h === 1 ? 'uso' : 'usos'} en 24 h</div>
   {/if}
-  {#if ultimaRecarga === null}
-    <div class="linea">Sin recargas anotadas</div>
-  {:else if ultimaRecarga !== undefined && recargaAtrasada}
-    <!-- El aviso va con icono y palabras, no solo con color. -->
-    <div class="linea atrasada"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Sin recargar desde <strong>{ultimaRecarga}</strong></div>
-  {:else if ultimaRecarga !== undefined}
-    <div class="linea">Recargada <strong>{ultimaRecarga}</strong></div>
+  {#if vuelve}
+    <div class="linea">Se reinicia <strong>{vuelve}</strong></div>
+  {/if}
+  <!-- Los avisos van con icono y palabras, no solo con color. -->
+  {#if creditos > 0}
+    <div class="linea alerta"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Gastó <strong>{n(creditos)} s</strong> de créditos</div>
+  {/if}
+  {#if aviso}
+    <div class="linea alerta"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {aviso}</div>
   {/if}
 </div>
 
@@ -306,10 +289,6 @@
     margin-top: 0.2rem;
   }
 
-  .linea span {
-    white-space: nowrap;
-  }
-
   /* Una cifra o una fecha no se parte en dos renglones. */
   .linea strong {
     color: var(--tinta);
@@ -317,7 +296,7 @@
     white-space: nowrap;
   }
 
-  .linea.atrasada i {
+  .linea.alerta i {
     color: #fbb315;
     margin-right: 0.15rem;
   }

@@ -96,7 +96,7 @@
     "googleButton": "🔐 Mit Google anmelden"
   },
   "errores": {
-    "capacidad": "Wir sind voll ausgelastet. Versuch es in ein paar Minuten noch einmal.",
+    "capacidad": "Wir sind voll ausgelastet. Versuch es später noch einmal.",
     "generador": "Der Bildgenerator hatte ein Problem. Versuch es noch einmal; falls es weiter besteht, probiere einen anderen Prompt.",
     "actualizando": "Wir aktualisieren gerade den Dienst. Versuch es in ein paar Sekunden noch einmal.",
     "demora": "Die Nachfrage ist hoch und das Bild hat zu lange gedauert. Versuch es noch einmal.",
@@ -116,7 +116,6 @@
     "reintentar": "Erneut versuchen",
     "gratisAgotado": "{n, plural, one {Du hast dein kostenloses Bild schon verbraucht. Melde dich mit Google an, um weiterzumachen.} other {Du hast deine # kostenlosen Bilder schon verbraucht. Melde dich mit Google an, um weiterzumachen.}}",
     "gratisHoy": "Für heute sind die kostenlosen Bilder aufgebraucht. Melde dich mit Google an, um weiterzumachen.",
-    "gratisCapacidad": "Wir sind voll ausgelastet. Melde dich an, um weiterzumachen.",
     "reto": "Wir konnten nicht bestätigen, dass du kein Roboter bist. Versuch es noch einmal oder melde dich mit Google an.",
     "cuenta": "Melde dich mit Google an, um diese Funktion zu nutzen."
   },
