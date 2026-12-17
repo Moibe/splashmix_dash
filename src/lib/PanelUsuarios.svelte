@@ -265,7 +265,8 @@
     </p>
     <p>
       <strong>Oferta de compra</strong>: rebasó un umbral y, mientras <code>action_call</code> siga en true, la página le muestra la oferta en vez de generar.
-      <strong>Lifetime</strong> y <strong>FaceID</strong>: los campos <code>lifetime</code> y <code>enabled_faceid</code> de su documento; hoy la página no los consulta.
+      <strong>Lifetime</strong>: ya compró el acceso para siempre (<code>lifetime</code>) y la página no le vuelve a mostrar la oferta; los datos de la compra están en su ficha.
+      <strong>FaceID</strong>: el campo <code>enabled_faceid</code> de su documento; hoy la página no lo consulta.
     </p>
   </div>
 </div>

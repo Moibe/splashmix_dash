@@ -73,6 +73,10 @@
   const fecha = (v) => (v === null || v === undefined || v === '' ? '—' : formatoFecha.format(new Date(v)))
   const cifra = (v) => (v === null || v === undefined ? '—' : v.toLocaleString('es-MX'))
 
+  // El monto con su moneda: «100 MXN», «5.99 USD».
+  const dinero = (c) =>
+    c.monto === null ? '—' : `${c.monto.toLocaleString('es-MX', { minimumFractionDigits: Number.isInteger(c.monto) ? 0 : 2 })} ${c.moneda ?? ''}`.trim()
+
   const titulo = $derived(usuario.nombre ?? usuario.correo ?? 'Usuario')
   const ultimoClic = $derived(ficha?.compras.find((c) => c.accion === 'click_buy')?.createdAt ?? null)
   // Todo el documento, campo por campo y en orden alfabético.
@@ -188,6 +192,31 @@
           <div><dt>Documento</dt><dd><code>usuarios_ig/{usuario.id}</code></dd></div>
         </dl>
       </section>
+
+      {#if usuario.compra}
+        <section>
+          <h3>Su compra</h3>
+          <dl class="datos">
+            <div><dt>Fecha</dt><dd>{fecha(usuario.compra.fecha)}</dd></div>
+            <div>
+              <dt>Monto</dt>
+              <dd>
+                {dinero(usuario.compra)}
+                {#if usuario.compra.prueba}<span class="marca ambar">de prueba</span>{/if}
+              </dd>
+            </div>
+          </dl>
+          <dl class="ids">
+            <div><dt>Pago</dt><dd><code>{usuario.compra.pago ?? '—'}</code></dd></div>
+          </dl>
+          <p class="nota">Con ese número se encuentra en el buscador de Stripe{usuario.compra.prueba ? ', en el entorno de pruebas' : ''}. Aquí no se ve si después se reembolsó.</p>
+        </section>
+      {:else if usuario.lifetime}
+        <section>
+          <h3>Su compra</h3>
+          <p class="nota">Tiene Lifetime, pero su documento no trae los datos de la compra: se empezaron a guardar en diciembre de 2026. Búscala en Stripe por su correo.</p>
+        </section>
+      {/if}
 
       <section>
         <h3>Contadores de la oferta de compra</h3>

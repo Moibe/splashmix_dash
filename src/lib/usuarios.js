@@ -33,6 +33,12 @@ export function aMs(valor) {
 const cifra = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const texto = (v) => (typeof v === 'string' && v.trim() ? v : null)
 
+/** La compra que el aviso de Stripe dejó en su documento. Las anteriores a diciembre de 2026 no la traen. */
+function aCompra(c) {
+  if (!c || typeof c !== 'object') return null
+  return { fecha: aMs(c.fecha), monto: cifra(c.monto), moneda: texto(c.moneda), pago: texto(c.pago), prueba: c.prueba === true }
+}
+
 function aUsuario(snap) {
   const d = snap.data()
   return {
@@ -56,6 +62,7 @@ function aUsuario(snap) {
     exento: d.exento_oferta === true,
     lifetime: d.lifetime === true,
     faceid: d.enabled_faceid === true,
+    compra: aCompra(d.compra),
     campos: d
   }
 }
