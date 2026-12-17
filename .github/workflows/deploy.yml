@@ -22,7 +22,7 @@ jobs:
         # Al droplet se entra por IP y no por dominio: el deploy no debe depender de que el dominio
         # del sitio (splashmix.ink) resuelva.
         env:
-            DROPLET: 165.22.53.200
+            DROPLET: 129.212.154.247
 
         steps:
             - name: install ssh key
