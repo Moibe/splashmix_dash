@@ -15,7 +15,7 @@
     actividad, // async (uids) => { desde, porUid }: la bitácora del servidor
     detalle, // async (uid) => la ficha que arma el servidor
     umbrales, // async () => los umbrales de la oferta de compra, para la ficha
-    uidPropio = null, // el uid de quien tiene la sesión: solo su ficha lleva el interruptor de exención
+    uidPropio = null, // el uid de quien tiene la sesión: su fila va en otro color y solo su ficha lleva el interruptor de exención
     fijarExencion, // async (usuario, exento) => los campos que cambió en su documento
     fijarOferta, // async (usuario, poner) => igual, para probar la compra (también solo en su ficha)
     ambienteCobro, // async () => 'prod' | 'dev': en qué Stripe cobra la página
@@ -196,9 +196,10 @@
         </thead>
         <tbody>
           {#each usuarios as u (u.id)}
-            <tr>
+            <tr class:propia={uidPropio !== null && u.uid === uidPropio}>
               <td>
                 <button type="button" class="enlace" onclick={(e) => abrir(u, e)}>{u.nombre ?? u.correo ?? 'Sin nombre'}</button>
+                {#if uidPropio !== null && u.uid === uidPropio}<span class="marca violeta">Tú</span>{/if}
                 {#if u.nombre && u.correo}<span class="sub">{u.correo}</span>{/if}
               </td>
               <td>{fecha(u.registro)}</td>
@@ -355,6 +356,24 @@
     text-align: left;
   }
 
+  /* La fila de quien tiene la sesión. Las celdas que llegaron a su umbral conservan su ámbar. */
+  tr.propia,
+  tbody tr.propia:hover {
+    background: #ede9fe;
+  }
+
+  tr.propia td:first-child {
+    box-shadow: inset 4px 0 0 #7c3aed;
+  }
+
+  tr.propia .enlace {
+    color: #6d28d9;
+  }
+
+  tr.propia .sub {
+    color: #475569;
+  }
+
   .enlace:hover {
     text-decoration: underline;
   }
@@ -399,6 +418,12 @@
   .marca.azul {
     background: #dbeafe;
     color: #1e40af;
+  }
+
+  .marca.violeta {
+    background: #6d28d9;
+    color: white;
+    margin: 0 0 0 0.35rem;
   }
 
   .pie {
