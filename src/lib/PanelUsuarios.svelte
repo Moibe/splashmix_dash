@@ -38,6 +38,14 @@
   let desde = $state(null)
   let sinBitacora = $state(false)
   let abierto = $state(null)
+  // La fila de quien tiene la sesión va siempre hasta arriba. Si su registro no cae en las páginas ya
+  // leídas, se trae aparte por su uid (y no se repite cuando después llega en otra página).
+  let propio = $state.raw(null)
+  const esPropio = (u) => uidPropio !== null && u.uid === uidPropio
+  const filas = $derived.by(() => {
+    const mio = usuarios.find(esPropio) ?? (termino ? null : propio)
+    return mio ? [mio, ...usuarios.filter((u) => !esPropio(u))] : usuarios
+  })
   // Los umbrales de la oferta, para resaltar el contador que ya llegó al suyo. Si no llegan, no se resalta nada.
   let limites = $state.raw(null)
   const alcanzo = (valor, campo) => limites?.[campo] != null && (valor ?? 0) >= limites[campo]
@@ -48,9 +56,12 @@
     ocupado = fase === 'cargando' || cargandoMas
   })
 
-  const formatoFecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short' })
+  // Las fechas van en dos renglones (el día y, abajo, la hora) para que la tabla quepa a lo ancho.
+  const formatoFecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short' })
+  const formatoHora = new Intl.DateTimeFormat('es-MX', { timeStyle: 'short' })
+  const dia = (v) => formatoFecha.format(new Date(v))
+  const hora = (v) => formatoHora.format(new Date(v))
   const formatoDia = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' })
-  const fecha = (v) => (v === null || v === undefined ? '—' : formatoFecha.format(new Date(v)))
   const cifra = (v) => (v === null || v === undefined ? '—' : v.toLocaleString('es-MX'))
   const diaDesde = $derived(desde ? formatoDia.format(new Date(desde)) : null)
   // Los que no tienen fecha_registro no salen en la lista ordenada; se nota al llegar al final.
@@ -93,11 +104,26 @@
       }
       fase = 'listo'
       completar(usuarios)
+      traerPropio()
     } catch (err) {
       console.error('No se pudieron leer los usuarios:', err)
       negado = err?.code === 'permission-denied'
       motivo = motivoFallo(err)
       fase = 'error'
+    }
+  }
+
+  // Un extra: si falla, su fila sale donde le toque por fecha.
+  async function traerPropio() {
+    if (termino || uidPropio === null || propio || usuarios.some(esPropio)) return
+    try {
+      const mio = (await buscar(uidPropio)).find(esPropio)
+      if (mio) {
+        propio = mio
+        completar([mio])
+      }
+    } catch (err) {
+      console.error('No se pudo leer tu propio usuario:', err)
     }
   }
 
@@ -128,6 +154,7 @@
   function reflejar(actual, valores, cambios) {
     const nuevo = { ...actual, ...valores, campos: { ...actual.campos, ...cambios } }
     usuarios = usuarios.map((u) => (u.id === nuevo.id ? nuevo : u))
+    if (propio?.id === nuevo.id) propio = nuevo
     if (abierto?.id === nuevo.id) abierto = nuevo
   }
 
@@ -157,6 +184,10 @@
       .catch((err) => console.error('No se pudieron leer los umbrales de la oferta:', err))
   })
 </script>
+
+{#snippet cuando(v)}
+  {#if v === null || v === undefined}—{:else}{dia(v)}<span class="sub">{hora(v)}</span>{/if}
+{/snippet}
 
 <div class="panel">
   {#if fase === 'cargando'}
@@ -188,22 +219,22 @@
             <th class="num">Racha</th>
             <th class="num">Explícitos</th>
             <th class="num">En una hora</th>
-            <th class="num">{diaDesde ? `Imágenes desde el ${diaDesde}` : 'Imágenes en la bitácora'}</th>
+            <th class="num" title={diaDesde ? `Las que anotó la bitácora desde el ${diaDesde}` : 'Las que anotó la bitácora'}>Imágenes</th>
             <th>Última imagen</th>
             <th class="num">Clics en comprar</th>
             <th>Estado</th>
           </tr>
         </thead>
         <tbody>
-          {#each usuarios as u (u.id)}
-            <tr class:propia={uidPropio !== null && u.uid === uidPropio}>
+          {#each filas as u (u.id)}
+            <tr class:propia={esPropio(u)}>
               <td>
                 <button type="button" class="enlace" onclick={(e) => abrir(u, e)}>{u.nombre ?? u.correo ?? 'Sin nombre'}</button>
-                {#if uidPropio !== null && u.uid === uidPropio}<span class="marca violeta">Tú</span>{/if}
+                {#if esPropio(u)}<span class="marca violeta">Tú</span>{/if}
                 {#if u.nombre && u.correo}<span class="sub">{u.correo}</span>{/if}
               </td>
-              <td>{fecha(u.registro)}</td>
-              <td>{fecha(u.ultimoUso)}</td>
+              <td>{@render cuando(u.registro)}</td>
+              <td>{@render cuando(u.ultimoUso)}</td>
               <td>{u.pais ?? '—'}</td>
               <td class="num">{cifra(u.creditos)}</td>
               <td class="num">{cifra(u.usos)}</td>
@@ -212,7 +243,7 @@
               <td class="num" class:alcanzado={alcanzo(u.explicitos, 'explicit')}>{cifra(u.explicitos)}</td>
               <td class="num" class:alcanzado={alcanzo(u.estaHora, 'esta_hora')}>{cifra(u.estaHora)}</td>
               <td class="num">{deBitacora(u.uid, 'generaciones')}</td>
-              <td>{fecha(actividadDe[u.uid]?.ultima)}</td>
+              <td>{@render cuando(actividadDe[u.uid]?.ultima)}</td>
               <td class="num">{deBitacora(u.uid, 'clicsComprar')}</td>
               <td class="marcas">
                 {#if u.ofertaCompra}<span class="marca ambar">Oferta de compra</span>{/if}
@@ -316,13 +347,13 @@
     background: #f8fafc;
     color: #475569;
     font-weight: 600;
-    padding: 0.6rem 0.7rem;
+    padding: 0.6rem 0.5rem;
     border-bottom: 2px solid #e5e7eb;
     white-space: nowrap;
   }
 
   td {
-    padding: 0.5rem 0.7rem;
+    padding: 0.5rem 0.5rem;
     border-bottom: 1px solid #f1f5f9;
     white-space: nowrap;
     vertical-align: top;
@@ -333,6 +364,17 @@
   td.num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Los títulos de las cifras son más anchos que sus números: se parten en renglones. */
+  th.num {
+    white-space: normal;
+    min-width: 3.5rem;
+    vertical-align: bottom;
+  }
+
+  th {
+    vertical-align: bottom;
   }
 
   /* El contador que ya llegó a su umbral: fondo y negrita, no solo color. */
