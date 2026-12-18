@@ -1,5 +1,5 @@
 <script>
-  // Cuota de GPU usada, para /admin: un medidor por cada cuenta en rotación y otro con la suma. Es la que
+  // Cuota de GPU usada, para /admin: un medidor por cada cuenta en rotación y una barra con la suma. Es la que
   // reporta Hugging Face, con la que el servidor decide si una cuenta se puede usar (server/freno.ts).
   import Medidor from './Medidor.svelte'
   import { cuandoVuelve } from './recarga'
@@ -31,9 +31,11 @@
     <p class="leyenda">Ninguna cuenta de la rotación tiene token, así que no hay cuotas que mostrar.</p>
   {:else}
     <p class="leyenda">Segundos de GPU que lleva cada cuenta en rotación desde su último reinicio, según Hugging Face.</p>
-    <div class="medidores">
-      {#if enRotacion.length > 1}
+    <!-- El total va aparte y en barra, para que no se confunda con el medidor de una cuenta. -->
+    {#if enRotacion.length > 1}
+      <div class="total">
         <Medidor
+          forma="barra"
           titulo="Total en rotación"
           subtitulo="{leidas.length < enRotacion.length ? `${leidas.length} de ` : ''}{enRotacion.length} cuentas"
           restante={leidas.length ? suma(leidas, (c) => c.cuota.restante) : null}
@@ -41,7 +43,9 @@
           agotada={leidas.every(agotada)}
           usos24h={suma(enRotacion, (c) => c.uso.ok24h)}
         />
-      {/if}
+      </div>
+    {/if}
+    <div class="medidores">
       {#each enRotacion as c (c.nombre)}
         <Medidor
           titulo={c.nombre}
@@ -83,6 +87,10 @@
     color: #64748b;
     font-size: 0.82rem;
     line-height: 1.5;
+  }
+
+  .total {
+    margin-top: 0.9rem;
   }
 
   .medidores {
