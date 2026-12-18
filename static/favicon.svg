@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Pulpito de Splashmix: el mismo que el 🐙 del encabezado. -->
+  <g fill="none" stroke="#e8457c" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 33 C13 43 5 44 6 52 C6.5 55 10 56 11.5 53.5" />
+    <path d="M26 37 C25 47 18 51 20 57 C21 60 25 60 25.5 57" />
+    <path d="M38 37 C39 47 46 51 44 57 C43 60 39 60 38.5 57" />
+    <path d="M47 33 C51 43 59 44 58 52 C57.5 55 54 56 52.5 53.5" />
+  </g>
+  <path fill="#e8457c" d="M9 31 C9 14 19 4 32 4 C45 4 55 14 55 31 C55 38.5 46 42 32 42 C18 42 9 38.5 9 31 Z" />
+  <ellipse cx="23" cy="14" rx="6" ry="3.5" fill="#fff" opacity="0.28" transform="rotate(-25 23 14)" />
+  <circle cx="23.5" cy="27" r="5" fill="#fff" />
+  <circle cx="40.5" cy="27" r="5" fill="#fff" />
+  <circle cx="24.5" cy="28" r="2.6" fill="#2b1a2e" />
+  <circle cx="41.5" cy="28" r="2.6" fill="#2b1a2e" />
+</svg>
