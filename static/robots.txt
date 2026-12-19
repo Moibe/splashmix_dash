@@ -1,0 +1,6 @@
+# Splashmix: solo la página principal es pública. /admin y /api no deben salir en buscadores.
+User-agent: *
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://splashmix.ink/sitemap.xml
