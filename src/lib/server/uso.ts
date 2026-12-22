@@ -3,7 +3,7 @@
 import { db } from './db';
 import { usoToken } from './db/schema';
 
-export type Tarea = 'generar' | 'faceid' | 'flux3' | 'faceid_pulid' | 'faceid_flux2' | 'faceid_klein' | 'faceid_realvis' | 'faceid_lab';
+export type Tarea = 'generar' | 'faceid' | 'flux3' | 'faceid_pulid' | 'faceid_flux2' | 'faceid_klein' | 'faceid_realvis' | 'faceid_lab' | 'faceid_duo';
 
 export function registrarUso(
 	proveedor: string,

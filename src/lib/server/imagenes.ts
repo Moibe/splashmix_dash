@@ -237,7 +237,19 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token:
 // Imagen con la cara de una foto y la pose de otra (InstantID). Devuelve la imagen como data URL,
 // porque el Space puede ser privado y sus archivos no se ven sin token.
 // `src`: otro Space de InstantID con el mismo código (el de la comparación con otro modelo base).
-export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: number, token: string, src = FACEID_SPACE()) {
+// `cara2` (prueba «Face ID: dos caras»): la foto de una segunda persona. Solo la entiende el Space de
+// dos caras (FACEID_DUO_SPACE), que la recibe como un dato más, al final: pone a la de `cara` donde está
+// la cara izquierda de la foto de pose y a la de `cara2` donde está la derecha, y avisa si en la pose no
+// se ven dos caras. Aparta lo mismo: su código pide la misma duración de GPU.
+export async function faceid(
+	cara: Blob,
+	pose: Blob,
+	prompt: string,
+	seed: number,
+	token: string,
+	src = FACEID_SPACE(),
+	cara2: Blob | null = null
+) {
 	const datos = await predecir(src, token, '/generate_image', [
 		handle_file(cara),
 		handle_file(pose),
@@ -254,7 +266,8 @@ export async function faceid(cara: Blob, pose: Blob, prompt: string, seed: numbe
 		seed,
 		'EulerDiscreteScheduler',
 		false, // enable_LCM
-		true // enhance_face_region
+		true, // enhance_face_region
+		...(cara2 ? [handle_file(cara2)] : []) // face2_image_path
 	], APARTA.instantid);
 	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
 	const url = urlDeArchivo(datos?.[0], base);

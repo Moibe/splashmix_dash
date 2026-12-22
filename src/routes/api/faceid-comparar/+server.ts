@@ -1,5 +1,5 @@
 import { error, isHttpError, json } from '@sveltejs/kit';
-import { FACEID_REALVIS_SPACE, MAX_IMAGEN_BYTES } from '$lib/server/config';
+import { FACEID_DUO_SPACE, FACEID_REALVIS_SPACE, MAX_IMAGEN_BYTES } from '$lib/server/config';
 import { faceidFlux3Pro } from '$lib/server/fal';
 import { faceid, faceidFlux2, faceidKlein, faceidPulid } from '$lib/server/imagenes';
 import { modeloCargado, porQueNoGenera, spaceDeCasilla } from '$lib/server/laboratorio';
@@ -7,7 +7,7 @@ import { conCuenta, errorDeSpace, semillaDe, validarPrompt } from '$lib/server/r
 import { exigirAdmin } from '$lib/server/sesion';
 
 // Comparación de Face ID (solo administradores; banderas «Face ID: comparar con …»).
-// multipart cara, pose, prompt, proveedor, modelo ('pulid' | 'flux2' | 'klein' | 'realvis' | 'lab' | 'pro') → { url, proveedor, segundos }.
+// multipart cara, pose, prompt, proveedor, modelo ('pulid' | 'flux2' | 'klein' | 'realvis' | 'lab' | 'duo' | 'pro') → { url, proveedor, segundos }.
 // PuLID solo usa la cara; FLUX.2 y Klein reciben las dos fotos como referencia (Klein, además, la
 // `proporcion` ancho/alto de la de pose, para su encuadre); 'realvis' es el mismo
 // InstantID con RealVisXL de modelo base (FACEID_REALVIS_SPACE); 'lab' es una casilla del laboratorio
@@ -16,10 +16,12 @@ import { exigirAdmin } from '$lib/server/sesion';
 // único distinto entre ellos sea el modelo base. Usan la cuota de GPU de una cuenta de Hugging Face, como
 // la imagen de InstantID (ver conCuenta), pero no gastan crédito del usuario. 'pro' es FLUX.3 Image: también
 // recibe las dos fotos y la `proporcion`, pero lo genera fal.ai y lo paga FAL_KEY, no esa cuota.
-// `cara2` (opcional; prueba «Face ID: dos caras»): la foto de otra persona. Solo la usan 'flux2' y 'pro',
-// que reciben entonces tres fotos (cara, segunda cara y pose) y la indicación de poner a las dos
-// personas; a los demás modelos no se les pasa.
-const TAREAS = { pulid: 'faceid_pulid', flux2: 'faceid_flux2', klein: 'faceid_klein', realvis: 'faceid_realvis', lab: 'faceid_lab' } as const;
+// `cara2` (prueba «Face ID: dos caras»): la foto de otra persona. 'duo' es el InstantID de dos caras
+// (FACEID_DUO_SPACE): la exige, y pone a la de `cara` donde está la cara izquierda de la foto de pose y a
+// la de `cara2` donde está la derecha, con la misma `seed` que los demás InstantID. Para 'flux2' y 'pro'
+// es opcional: con ella reciben tres fotos (cara, segunda cara y pose) y la indicación de poner a las dos
+// personas. A los demás modelos no se les pasa.
+const TAREAS = { pulid: 'faceid_pulid', flux2: 'faceid_flux2', klein: 'faceid_klein', realvis: 'faceid_realvis', lab: 'faceid_lab', duo: 'faceid_duo' } as const;
 
 export async function POST({ request }) {
 	const { uid } = await exigirAdmin(request);
@@ -47,7 +49,8 @@ export async function POST({ request }) {
 	if (segunda && segunda.size > MAX_IMAGEN_BYTES) {
 		error(413, { message: 'Imagen demasiado grande (máximo 10 MB)', motivo: 'imagen' });
 	}
-	const cara2 = segunda && (modelo === 'flux2' || modelo === 'pro') ? segunda : null;
+	if (modelo === 'duo' && !segunda) error(400, { message: 'Falta la segunda cara', motivo: 'imagen' });
+	const cara2 = segunda && (modelo === 'flux2' || modelo === 'pro' || modelo === 'duo') ? segunda : null;
 	const dosCaras = cara2 ? ' (dos caras)' : '';
 	if (modelo === 'pro') {
 		const inicio = Date.now();
@@ -65,8 +68,10 @@ export async function POST({ request }) {
 	const seed = semillaDe(form.get('seed'));
 	// La casilla del laboratorio: si su Space no existe o se está reiniciando, se dice sin esperar.
 	const space = modelo === 'lab' ? spaceDeCasilla(form.get('casilla')) : null;
-	if (space) {
-		const motivo = await porQueNoGenera(space);
+	// Lo mismo con el Space de dos caras.
+	const revisar = space ?? (modelo === 'duo' ? FACEID_DUO_SPACE() : null);
+	if (revisar) {
+		const motivo = await porQueNoGenera(revisar, modelo === 'lab');
 		if (motivo) error(503, { message: motivo, motivo: 'lab' });
 	}
 
@@ -74,6 +79,7 @@ export async function POST({ request }) {
 		if (modelo === 'pulid') return faceidPulid(cara, prompt, token);
 		if (modelo === 'flux2') return faceidFlux2(cara, pose, prompt, token, cara2);
 		if (modelo === 'klein') return faceidKlein(cara, pose, prompt, token, Number(form.get('proporcion')));
+		if (modelo === 'duo') return faceid(cara, pose, prompt, seed, token, FACEID_DUO_SPACE(), cara2);
 		return faceid(cara, pose, prompt, seed, token, space ?? FACEID_REALVIS_SPACE());
 	};
 	const [{ resultado, proveedor, segundos }, base] = await Promise.all([

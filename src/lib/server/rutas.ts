@@ -85,6 +85,10 @@ export function motivoDeSpace(mensaje: string): string {
 	if (m.includes('content filter is busy') || m.includes('content filter is unavailable')) return 'filtro_ocupado';
 	// fal.ai (FLUX.3 Image de la comparación): su moderación habla de política de contenido / NSFW.
 	if (/content (policy|moderation)|nsfw|flagged/.test(m)) return 'filtro';
+	// Los dos avisos propios del InstantID de dos caras (FACEID_DUO_SPACE). Van antes que «detect a face»,
+	// que el de la segunda cara también trae.
+	if (m.includes('second face image')) return 'sin_cara2';
+	if (m.includes('two faces can be seen')) return 'pose_sin_dos';
 	if (m.includes('face in the reference image')) return 'sin_cara_pose';
 	if (m.includes('detect a face') || m.includes('input face image')) return 'sin_cara';
 	if (/gpu task aborted|zerogpu|cuda|out of memory|worker error|gpu.*(timeout|timed out|duration)/.test(m)) return 'gpu';

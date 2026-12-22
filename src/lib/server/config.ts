@@ -26,6 +26,10 @@ export const PULID_SPACE = () => env.PULID_SPACE || 'yanze/PuLID-FLUX';
 // El mismo InstantID con otro modelo base (RealVisXL V5.0 en vez de YamerMIX): el código de las
 // casillas del laboratorio con la variable BASE_MODEL del Space.
 export const FACEID_REALVIS_SPACE = () => env.FACEID_REALVIS_SPACE || 'Moibe/InstantID2-RealVis';
+// Prueba «Face ID: dos caras» (solo administradores): el mismo InstantID con un cambio en su código para
+// poner a dos personas, cada una con su cara. Recibe un dato más que los otros, la foto de la segunda
+// cara, y sin ella se porta igual que ellos.
+export const FACEID_DUO_SPACE = () => env.FACEID_DUO_SPACE || 'Moibe/InstantID2-Duo';
 // Laboratorio de InstantID (bandera «Face ID: comparar con el laboratorio»): un Space por casilla,
 // separados por comas, todos con el mismo código (Lab2 es la antigua Moibe/InstantID2-Models; para una
 // casilla nueva se duplica cualquiera de ellos). Todas salen en la misma vuelta, cada una con el modelo

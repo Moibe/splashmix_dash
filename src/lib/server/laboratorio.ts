@@ -118,12 +118,22 @@ export function estadoLaboratorio() {
 }
 
 // Si la casilla no puede generar ahora, un mensaje que diga por qué (para su recuadro en Face ID).
-export async function porQueNoGenera(space: string): Promise<string | null> {
+// También sirve para un Space de InstantID que no es casilla (`casilla` = false; el de dos caras): los
+// mismos avisos, sin mandar al laboratorio de /admin, donde no sale.
+export async function porQueNoGenera(space: string, casilla = true): Promise<string | null> {
 	const rt = await runtime(space);
-	if (!rt.existe) return `No existe el Space ${space}: duplica otra casilla del laboratorio con ese nombre (ZeroGPU, público).`;
+	if (!rt.existe) {
+		return casilla
+			? `No existe el Space ${space}: duplica otra casilla del laboratorio con ese nombre (ZeroGPU, público).`
+			: `No existe el Space ${space}, o es privado.`;
+	}
 	if (!rt.etapa || LLAMABLE.has(rt.etapa)) return null;
 	if (ARRANCANDO.has(rt.etapa)) return `${space} se está reiniciando (${rt.etapa}): espera a que termine de cargar su modelo.`;
-	if (rt.etapa.endsWith('ERROR')) return `${space} no arrancó (${rt.etapa}): revisa su modelo en /admin → Laboratorio.`;
+	if (rt.etapa.endsWith('ERROR')) {
+		return casilla
+			? `${space} no arrancó (${rt.etapa}): revisa su modelo en /admin → Laboratorio.`
+			: `${space} no arrancó (${rt.etapa}): hay que revisar sus registros en Hugging Face.`;
+	}
 	return `${space} está ${rt.etapa}.`;
 }
 
