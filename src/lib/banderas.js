@@ -38,6 +38,11 @@ export const GRUPOS = [
     nota: 'Partes de la página que se pueden mostrar u ocultar. Cambian al momento, también en las páginas que ya están abiertas.'
   },
   {
+    id: 'faceid_pruebas',
+    titulo: 'Pruebas de laboratorio de Face ID',
+    nota: 'Solo las ven los administradores, en la pestaña «Face ID» (que se prende arriba, en «Secciones»): junto a la imagen de siempre sale la misma petición hecha con cada modelo que esté prendido aquí, para compararlos. Van en el orden en que salen los recuadros en la página. Cada imagen de más gasta GPU de la cuenta de Hugging Face, o dinero de fal.ai en la que lo dice. Cambian al momento, también en las páginas que ya están abiertas.'
+  },
+  {
     id: 'avisos',
     titulo: 'Avisos',
     nota: 'Los mensajes que salen arriba de la página mientras se usa. Cambian al momento, también en las páginas que ya están abiertas. Los avisos de error (pago, imagen no válida, prompt vacío…) no son banderas: salen siempre.'
@@ -261,6 +266,15 @@ export const BANDERAS = [
   {
     grupo: 'secciones',
     documento: 'avisos',
+    campo: 'comparar_flux3_pro',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Comparar también con FLUX.3 Image (de pago)',
+    descripcion: 'Con la comparación de arriba prendida, sale una tercera imagen: FLUX.3 Image, el modelo grande de FLUX.3, que no tiene pesos abiertos y solo se usa por API. La genera fal.ai con la llave FAL_KEY del .env del servidor y cuesta dinero de esa cuenta (unos 3 centavos de dólar por imagen con FLUX.3.1 a 1K), no cuota de Hugging Face. Sigue el modo de arriba: «Tu prompt tal cual» la pide sin expandir el prompt, «Los dos lo reescriben» con la expansión de fal.ai.'
+  },
+  {
+    grupo: 'faceid_pruebas',
+    documento: 'avisos',
     campo: 'faceid_pulid',
     tipo: 'si-no',
     porOmision: false,
@@ -268,7 +282,34 @@ export const BANDERAS = [
     descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con PuLID para FLUX (yanze/PuLID-FLUX, sobre FLUX.1 Krea [dev]). PuLID solo toma la identidad de la foto de la cara: la foto de la pose no la usa. Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
   },
   {
-    grupo: 'secciones',
+    grupo: 'faceid_pruebas',
+    documento: 'avisos',
+    campo: 'faceid_realvis',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Face ID: comparar con InstantID + RealVisXL (solo administradores)',
+    descripcion: 'En «Face ID», junto a la imagen de InstantID (modelo base YamerMIX) sale la misma petición con el mismo InstantID pero con RealVisXL V5.0 de modelo base: mismas fotos, mismo prompt, misma semilla y mismos ajustes, para ver solo el efecto del modelo base. Lo genera el Space Moibe/InstantID2-RealVis. Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
+  },
+  {
+    grupo: 'faceid_pruebas',
+    documento: 'avisos',
+    campo: 'faceid_lab',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Face ID: comparar con el laboratorio de InstantID (solo administradores)',
+    descripcion: 'En «Face ID» sale también la misma petición en cada casilla del laboratorio: el mismo InstantID con el modelo base que tenga cada una, todas en la misma vuelta, con las mismas fotos, el mismo prompt y la misma semilla. El modelo de cada casilla se cambia en la pestaña «Laboratorio». Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
+  },
+  {
+    grupo: 'faceid_pruebas',
+    documento: 'avisos',
+    campo: 'faceid_flux2',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Face ID: comparar con FLUX.2 (solo administradores)',
+    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.2 [dev], que recibe las dos fotos como imágenes de referencia y, después de tu prompt, la indicación «Use the face and identity of the person in image 1, in the pose of the person in image 2.». Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
+  },
+  {
+    grupo: 'faceid_pruebas',
     documento: 'avisos',
     // Se llamaba 'faceid_klein' y estaba prendida; con otro nombre vuelve a empezar apagada (2026-12-16:
     // a 2K gasta como 3 imágenes y no mejoraba el parecido).
@@ -279,49 +320,13 @@ export const BANDERAS = [
     descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.3 Klein, que recibe las dos fotos como imágenes de referencia y genera a 2K. Corre en un Space de Hugging Face (no cuesta en fal.ai), pero gasta cuota de GPU como unas 3 imágenes normales y mientras corre aparta unos 190 segundos de la cuenta. Nadie más lo ve.'
   },
   {
-    grupo: 'secciones',
+    grupo: 'faceid_pruebas',
     documento: 'avisos',
     campo: 'faceid_flux3_pro',
     tipo: 'si-no',
     porOmision: false,
     titulo: 'Face ID: comparar con FLUX.3 Image (de pago, solo administradores)',
     descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.3 Image, el modelo grande de FLUX.3, que recibe las dos fotos y genera a 2K. Las fotos van a fal.ai, que la genera con la llave FAL_KEY del .env del servidor y cobra unos 6 centavos de dólar por imagen; no usa cuota de Hugging Face. Nadie más lo ve.'
-  },
-  {
-    grupo: 'secciones',
-    documento: 'avisos',
-    campo: 'faceid_flux2',
-    tipo: 'si-no',
-    porOmision: false,
-    titulo: 'Face ID: comparar con FLUX.2 (solo administradores)',
-    descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.2 [dev], que recibe las dos fotos como imágenes de referencia y, después de tu prompt, la indicación «Use the face and identity of the person in image 1, in the pose of the person in image 2.». Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
-  },
-  {
-    grupo: 'secciones',
-    documento: 'avisos',
-    campo: 'faceid_realvis',
-    tipo: 'si-no',
-    porOmision: false,
-    titulo: 'Face ID: comparar con InstantID + RealVisXL (solo administradores)',
-    descripcion: 'En «Face ID», junto a la imagen de InstantID (modelo base YamerMIX) sale la misma petición con el mismo InstantID pero con RealVisXL V5.0 de modelo base: mismas fotos, mismo prompt, misma semilla y mismos ajustes, para ver solo el efecto del modelo base. Lo genera el Space Moibe/InstantID2-RealVis. Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
-  },
-  {
-    grupo: 'secciones',
-    documento: 'avisos',
-    campo: 'faceid_lab',
-    tipo: 'si-no',
-    porOmision: false,
-    titulo: 'Face ID: comparar con el laboratorio de InstantID (solo administradores)',
-    descripcion: 'En «Face ID» sale también la misma petición en cada casilla del laboratorio: el mismo InstantID con el modelo base que tenga cada una, todas en la misma vuelta, con las mismas fotos, el mismo prompt y la misma semilla. El modelo de cada casilla se cambia en la pestaña «Laboratorio». Nadie más lo ve; gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para cada imagen.'
-  },
-  {
-    grupo: 'secciones',
-    documento: 'avisos',
-    campo: 'comparar_flux3_pro',
-    tipo: 'si-no',
-    porOmision: false,
-    titulo: 'Comparar también con FLUX.3 Image (de pago)',
-    descripcion: 'Con la comparación de arriba prendida, sale una tercera imagen: FLUX.3 Image, el modelo grande de FLUX.3, que no tiene pesos abiertos y solo se usa por API. La genera fal.ai con la llave FAL_KEY del .env del servidor y cuesta dinero de esa cuenta (unos 3 centavos de dólar por imagen con FLUX.3.1 a 1K), no cuota de Hugging Face. Sigue el modo de arriba: «Tu prompt tal cual» la pide sin expandir el prompt, «Los dos lo reescriben» con la expansión de fal.ai.'
   },
   {
     grupo: 'avisos',
