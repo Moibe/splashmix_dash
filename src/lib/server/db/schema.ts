@@ -123,3 +123,34 @@ export const ajuste = sqliteTable('ajuste', {
 		.notNull()
 		.$defaultFn(() => new Date())
 });
+
+// Historial de las banderas: una fila cada vez que una cambia de valor (o la primera vez que se le ve
+// uno). Sirve para saber, después, qué banderas estaban prendidas en cualquier fecha.
+// `clave` es documento.campo (avisos.refinar_prompt) o servidor.campo; `valor` va como JSON.
+export const banderaCambio = sqliteTable(
+	'bandera_cambio',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		clave: text('clave').notNull(),
+		valor: text('valor').notNull(),
+		quien: text('quien'),
+		createdAt: creado()
+	},
+	(t) => [index('bandera_cambio_clave').on(t.clave)]
+);
+
+// Momentos del embudo de compra con la foto completa de ese instante (JSON en `datos`): las banderas,
+// los contadores del usuario, el precio mostrado y el contexto (idioma, pantalla, de dónde llegó).
+// tipo: oferta (se le mostró) | click_buy | cancel_buy. A diferencia de action_call, no se pisa: una
+// fila por cada vez.
+export const momento = sqliteTable(
+	'momento',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		uid: text('uid').notNull(),
+		tipo: text('tipo').notNull(),
+		datos: text('datos').notNull(),
+		createdAt: creado()
+	},
+	(t) => [index('momento_uid').on(t.uid), index('momento_tipo').on(t.tipo)]
+);

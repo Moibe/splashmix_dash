@@ -22,6 +22,13 @@
       "when": 1796669870577,
       "tag": "0002_gratis_sin_cuenta",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797964795241,
+      "tag": "0003_estudio",
+      "breakpoints": true
     }
   ]
 }

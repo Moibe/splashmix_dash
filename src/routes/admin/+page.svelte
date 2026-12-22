@@ -7,6 +7,8 @@
   import EditorCuotas from '$lib/EditorCuotas.svelte'
   import PanelBanderas from '$lib/PanelBanderas.svelte'
   import PanelUsuarios from '$lib/PanelUsuarios.svelte'
+  import PanelEstudio from '$lib/PanelEstudio.svelte'
+  import { anotarBanderasEnHistorial } from '$lib/estudio'
   import PanelLaboratorio from '$lib/PanelLaboratorio.svelte'
   import { leerBanderas, guardarBandera, leerUmbralesOferta, leerAmbienteCobro } from '$lib/banderas'
   import { contarUsuarios, listarUsuarios, buscarUsuarios, fijarExencionOferta, fijarOferta } from '$lib/usuarios'
@@ -89,6 +91,18 @@
   // que quien entra es administrador (lo decide el servidor) y, para actualizar o buscar, se vuelve a montar.
   let vueltaPanel = $state(0)
   let panelOcupado = $state(false)
+  // Para el estudio de ventas: cada vez que se leen o se cambian las banderas, el servidor anota en su
+  // historial las que cambiaron, y así se sabe qué valía cada una en cualquier fecha.
+  async function leerBanderasYAnotar() {
+    const lista = await leerBanderas()
+    anotarBanderasEnHistorial(lista)
+    return lista
+  }
+  async function guardarBanderaYAnotar(bandera, valor) {
+    const respuesta = await guardarBandera(bandera, valor)
+    anotarBanderasEnHistorial([{ ...bandera, valor }])
+    return respuesta
+  }
   let cargando = $state(false)
   let estado = $state('espera') // espera | ok | sin-acceso | error
   let mensajeError = $state('')
@@ -215,7 +229,7 @@
 
   async function cargar() {
     if (tablaId === 'tokens') return cargarTokens()
-    if (tablaId === 'banderas' || tablaId === 'usuarios' || tablaId === 'laboratorio') return cargarPanel()
+    if (tablaId === 'banderas' || tablaId === 'usuarios' || tablaId === 'laboratorio' || tablaId === 'estudio') return cargarPanel()
     const turno = ++pedido
     cargando = true
     try {
@@ -383,12 +397,15 @@
             <button class="pestana" class:activa={tablaId === 'tokens'} onclick={() => cambiarTabla('tokens')}>Tokens de HF</button>
             <button class="pestana" class:activa={tablaId === 'banderas'} onclick={() => cambiarTabla('banderas')}>Banderas</button>
             <button class="pestana" class:activa={tablaId === 'laboratorio'} onclick={() => cambiarTabla('laboratorio')}>Laboratorio</button>
+            <button class="pestana" class:activa={tablaId === 'estudio'} onclick={() => cambiarTabla('estudio')}>Estudio</button>
           </div>
           {#if tablaId === 'tokens'}
             <div class="acciones">
               <button class="boton" disabled={!tokens || cargando} onclick={() => (editandoCuotas = true)}>Editar cuotas</button>
               <button class="boton secundario" disabled={cargando} onclick={cargarTokens}>Actualizar</button>
             </div>
+          {:else if tablaId === 'estudio'}
+            <div class="acciones"></div>
           {:else if tablaId === 'banderas' || tablaId === 'laboratorio'}
             <div class="acciones">
               <button class="boton secundario" disabled={cargando || panelOcupado} onclick={cargarPanel}>Actualizar</button>
@@ -549,13 +566,15 @@
             <div class="vacio">Cargando…</div>
           {:else}
             {#key vueltaPanel}
-              <PanelBanderas leer={leerBanderas} guardar={guardarBandera} bind:ocupado={panelOcupado} />
+              <PanelBanderas leer={leerBanderasYAnotar} guardar={guardarBanderaYAnotar} bind:ocupado={panelOcupado} />
             {/key}
           {/if}
           <div class="notas">
             <p>Las banderas viven en Firestore, en la colección <code>configuraciones</code> (documentos <code>stripe</code>, <code>oferta</code>, <code>avisos</code> y <code>verbose</code>), salvo los ajustes de imágenes gratis, que viven en el servidor. Los interruptores se guardan en cuanto los cambias; los números, con su botón «Guardar».</p>
             <p><strong>Por omisión</strong>: nadie la ha fijado todavía, así que vale lo que usa la app cuando no encuentra nada. Queda guardada la primera vez que la cambias.</p>
           </div>
+        {:else if tablaId === 'estudio'}
+          <PanelEstudio bind:ocupado={panelOcupado} />
         {:else if tablaId === 'laboratorio'}
           {#if vueltaPanel === 0}
             <div class="vacio">Cargando…</div>

@@ -7,6 +7,7 @@
   import Vortice from '$lib/Vortice.svelte'
   import CampoPrompt from '$lib/CampoPrompt.svelte'
   import { escucharAvisos, AVISOS_POR_OMISION } from '$lib/banderas'
+  import { anotarLlegada, anotarMomento } from '$lib/estudio'
   import { user, loading } from '$lib/authStore'
   import { auth } from '$lib/firebase'
   import { signInAnonymously } from 'firebase/auth'
@@ -44,6 +45,11 @@
 
   // Avisos (los toasts informativos): cada uno se prende o se apaga desde /admin → Banderas y el
   // cambio llega al momento. Mientras no se sepa nada de Firestore valen los de siempre.
+  // Para el estudio de ventas (/admin → «Estudio»): de dónde llegó, y la foto de cada momento del embudo.
+  onMount(anotarLlegada)
+  const precioDe = (p) => (p ? { monto: p.amount ?? null, moneda: p.currency ?? null, pais: p.country ?? null, prueba: p.prueba === true } : null)
+  const momento = (tipo, extra = {}) => $user && anotarMomento(tipo, { uid: $user.uid, avisos, idioma: $locale || '', extra: { pestana: activeTab === 'generate' ? 'imagen' : 'faceid', ...extra } })
+
   let avisos = $state({ ...AVISOS_POR_OMISION })
   let avisosRecibidos
   const avisosListos = new Promise((cumplir) => (avisosRecibidos = cumplir))
@@ -438,6 +444,7 @@
   function cerrarCompra() {
     showActionCallModal = false
     marcarCancelBuy($user.uid)
+    momento('cancel_buy', { precio: precioDe(modalPrice) })
   }
 
   const formatoMonto = (monto) => new Intl.NumberFormat($locale || 'es').format(monto)
@@ -546,6 +553,7 @@
     
     // Registrar click en background
     marcarClickBuy($user.uid)
+    momento('click_buy', { precio: precioDe(modalPrice) })
     
     try {
       const paymentLink = await crearSesionPago($user.uid)
@@ -1275,6 +1283,7 @@
           modalPrice = priceInfo
         }
         if (!priceInfo?.prueba) medirOferta(priceInfo)
+        momento('oferta', { precio: precioDe(priceInfo) })
       })
     }
   });

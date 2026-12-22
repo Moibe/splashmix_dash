@@ -11,6 +11,7 @@ import {
 	reiniciarConexion,
 	retosDeHoy
 } from '$lib/server/gratis';
+import { anotarBanderas, banderasDelServidor } from '$lib/server/estudio';
 import { hayLlavesReto } from '$lib/server/reto';
 import { leerJson } from '$lib/server/rutas';
 import { exigirAdmin } from '$lib/server/sesion';
@@ -52,6 +53,8 @@ export async function POST(event) {
 		return json(estado(ip));
 	}
 	const fijados = fijarAjustesGratis(db, datos, email);
+	// Para el estudio de ventas: el cambio queda en el historial de banderas.
+	anotarBanderas(db, banderasDelServidor(db), email);
 	console.info(`[admin] imágenes gratis: ${fijados.join(', ')}`);
 	return json(estado(ip));
 }
