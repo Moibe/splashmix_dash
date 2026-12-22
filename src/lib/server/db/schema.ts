@@ -28,6 +28,11 @@ export const creacion = sqliteTable(
 		calificacion: integer('calificacion'),
 		proveedor: text('proveedor'),
 		seed: integer('seed'),
+		// Cómo se mejoró el prompt antes de crear (banderas «Mejorar el prompt con…»; valores en
+		// $lib/mejora.js). null = fila de antes de que se anotara. prompt_mejorado: el texto que dio
+		// OpenAI y con el que se creó la imagen; `prompt` sigue siendo lo que escribió la persona.
+		mejora: text('mejora'),
+		promptMejorado: text('prompt_mejorado'),
 		createdAt: creado()
 	},
 	(t) => [index('creacion_uid').on(t.uid), index('creacion_created_at').on(t.createdAt)]

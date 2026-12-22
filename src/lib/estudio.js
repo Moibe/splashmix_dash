@@ -242,7 +242,7 @@ export async function armarEstudio(avance = () => {}) {
 
 const COLUMNAS_SERVIDOR = [
   'imagenes', 'errores', 'primera_imagen', 'ultima_imagen', 'dias_con_imagenes', 'imagenes_explicitas', 'imagenes_con_personaje',
-  'imagenes_con_texto', 'imagenes_con_estilo', 'largo_medio_del_prompt', 'calificacion_media', 'imagenes_faceid',
+  'imagenes_con_texto', 'imagenes_con_estilo', 'imagenes_con_prompt_mejorado', 'largo_medio_del_prompt', 'calificacion_media', 'imagenes_faceid',
   'intentos_fallidos_de_gpu', 'imagenes_gratis_sin_cuenta', 'primera_visita_sin_cuenta', 'oferta_disparada_por', 'oferta_primera_vez',
   'oferta_ultima_vez', 'veces_que_vio_la_oferta', 'clics_en_comprar', 'cancelaciones', 'primer_clic_en_comprar', 'ultimo_clic_en_comprar'
 ]

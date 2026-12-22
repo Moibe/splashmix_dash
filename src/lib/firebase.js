@@ -668,7 +668,9 @@ export async function restarCredito(user) {
 }
 
 // Función para registrar generación en MariaDB via FastAPI
-export async function registrarGeneracionEnAPI(user, prompt, seed, proveedor, classification, estilos = [], estadoCaravaggio = 'sin estilo agregado') {
+// `mejora`: { como, prompt } = cómo se mejoró el prompt antes de crear (ver mejora.js) y el texto que
+// dio OpenAI; `prompt` es lo que escribió la persona.
+export async function registrarGeneracionEnAPI(user, prompt, seed, proveedor, classification, estilos = [], estadoCaravaggio = 'sin estilo agregado', mejora = null) {
   try {
     const apiUrl = '/api' // bitácoras: rutas de esta misma app (SQLite)
     console.log('🎨 registrarGeneracionEnAPI recibió estilos:', estilos)
@@ -765,7 +767,9 @@ export async function registrarGeneracionEnAPI(user, prompt, seed, proveedor, cl
       prompt_type: prompt_type,
       prompt_eval: prompt_eval,
       estilo: (Array.isArray(estilos) && estilos.length > 0) ? estilos.join(', ') : null,
-      estilo_agregado: estadoCaravaggio
+      estilo_agregado: estadoCaravaggio,
+      mejora: mejora?.como ?? null,
+      prompt_mejorado: mejora?.prompt ?? null
     }
 
     console.log('📤 Payload a enviar:', payload)
@@ -937,7 +941,8 @@ export async function marcarCancelBuy(userUid) {
     return false
   }
 }
-export async function registrarErrorEnAPI(user, prompt, errorMessage, proveedor) {
+// `mejora`: como en registrarGeneracionEnAPI, para saber con qué prompt falló.
+export async function registrarErrorEnAPI(user, prompt, errorMessage, proveedor, mejora = null) {
   try {
     const apiUrl = '/api' // bitácoras: rutas de esta misma app (SQLite)
     if (!apiUrl) {
@@ -974,7 +979,9 @@ export async function registrarErrorEnAPI(user, prompt, errorMessage, proveedor)
       correo: user.email,
       pais: pais,
       prompt: `error: ${errorMessage}`,
-      proveedor: proveedor
+      proveedor: proveedor,
+      mejora: mejora?.como ?? null,
+      prompt_mejorado: mejora?.prompt ?? null
     }
 
     const response = await postApi('/registrar', payload)

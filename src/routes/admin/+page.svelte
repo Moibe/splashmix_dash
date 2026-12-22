@@ -14,6 +14,7 @@
   import { contarUsuarios, listarUsuarios, buscarUsuarios, fijarExencionOferta, fijarOferta } from '$lib/usuarios'
   import { user, loading } from '$lib/authStore'
   import { getJSON, postJSON } from '$lib/api'
+  import { nombreDeMejora } from '$lib/mejora'
   import { leerCuotaHf, guardarCuotaHf, escucharCuotaHf } from '$lib/firebase'
   import { proveedores, process_cost, cuota_diaria, cuotaDiariaDe, imagenesPosibles } from '$lib/proveedores'
   import { recargaAtrasada } from '$lib/recarga'
@@ -36,6 +37,7 @@
         ['correo', 'Correo', 'correo'],
         ['pais', 'País'],
         ['prompt', 'Prompt', 'largo'],
+        ['mejora', 'Mejora', 'mejora'],
         ['promptType', 'Tipo'],
         ['estilo', 'Estilos', 'largo'],
         ['estiloAgregado', 'Estilo agregado'],
@@ -319,6 +321,8 @@
   function celda(valor, tipo) {
     // Quien usa las imágenes gratis sin cuenta no tiene correo.
     if (tipo === 'correo' && !valor) return 'sin cuenta'
+    // Cómo se mejoró el prompt antes de crear; '—' en las filas de antes de que se anotara.
+    if (tipo === 'mejora') return nombreDeMejora(valor)
     if (valor === null || valor === undefined || valor === '') return '—'
     if (tipo === 'fecha') return formatoFecha.format(new Date(valor))
     if (tipo === 'estrellas') return valor > 0 ? '★'.repeat(valor) : '—'
@@ -608,7 +612,12 @@
                   <tr class:error-fila={tablaId === 'creacion' && fila.prompt?.startsWith('error:')}>
                     <td class="id">{fila.id}</td>
                     {#each tabla.columnas as [campo, titulo, tipo] (titulo)}
-                      <td class:largo={tipo === 'largo'} class:estrellas={tipo === 'estrellas'} title={tipo === 'largo' ? fila[campo] ?? '' : undefined}>{celda(fila[campo], tipo)}</td>
+                      <td class:largo={tipo === 'largo'} class:estrellas={tipo === 'estrellas'} title={tipo === 'largo' ? fila[campo] ?? '' : undefined}>
+                        {celda(fila[campo], tipo)}
+                        {#if tablaId === 'creacion' && campo === 'prompt' && fila.promptMejorado}
+                          <span class="mejorado"><strong>Mejorado:</strong> {fila.promptMejorado}</span>
+                        {/if}
+                      </td>
                     {/each}
                   </tr>
                 {/each}
@@ -911,6 +920,16 @@
     min-width: 220px;
     max-width: 420px;
     overflow-wrap: anywhere;
+  }
+
+  /* El prompt mejorado con el que se creó la imagen, bajo el que escribió la persona. */
+  td.largo .mejorado {
+    display: block;
+    margin-top: 0.35rem;
+    padding-top: 0.35rem;
+    border-top: 1px dashed #cbd5e1;
+    color: #475569;
+    font-size: 0.8rem;
   }
 
   td.id {

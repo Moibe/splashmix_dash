@@ -235,7 +235,9 @@ export function detalleDe(db: Base, uid: string) {
 				estilo: creacion.estilo,
 				estiloAgregado: creacion.estiloAgregado,
 				proveedor: creacion.proveedor,
-				calificacion: creacion.calificacion
+				calificacion: creacion.calificacion,
+				mejora: creacion.mejora,
+				promptMejorado: creacion.promptMejorado
 			})
 			.from(creacion)
 			.where(eq(creacion.uid, uid))

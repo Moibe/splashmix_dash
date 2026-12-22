@@ -338,7 +338,12 @@
                   {#each ficha.generaciones as g (g.id)}
                     <tr class:error-fila={g.prompt?.startsWith('error:')}>
                       <td>{fecha(g.createdAt)}</td>
-                      <td class="largo">{g.prompt ?? '—'}</td>
+                      <td class="largo">
+                        {g.prompt ?? '—'}
+                        {#if g.promptMejorado}
+                          <span class="mejorado"><strong>Mejorado:</strong> {g.promptMejorado}</span>
+                        {/if}
+                      </td>
                       <td class="largo">{g.estilo || '—'}</td>
                       <td>{g.proveedor ?? '—'}</td>
                       <td class="estrellas">{g.calificacion > 0 ? '★'.repeat(g.calificacion) : '—'}</td>
@@ -701,6 +706,16 @@
     min-width: 180px;
     max-width: 340px;
     overflow-wrap: anywhere;
+  }
+
+  /* El prompt mejorado con el que se creó la imagen, bajo el que escribió la persona. */
+  td.largo .mejorado {
+    display: block;
+    margin-top: 0.35rem;
+    padding-top: 0.35rem;
+    border-top: 1px dashed #cbd5e1;
+    color: #475569;
+    font-size: 0.8rem;
   }
 
   td.estrellas {

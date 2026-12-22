@@ -14,6 +14,7 @@
   import { entrarConGoogle } from '$lib/entrar'
   import { medir, medirOferta, medirCompra, compraPorConfirmar } from '$lib/analitica'
   import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, mejorarPrompt, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
+  import { comoSeMejoro } from '$lib/mejora'
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
   import { onMount, tick, untrack } from 'svelte'
@@ -1002,6 +1003,9 @@
     ampliadaComparada = null
     // Fuera del try: el catch también lo usa, para anotar el error en la bitácora.
     let cleanedPrompt = ''
+    // Para la bitácora (también la de errores): cómo se mejoró el prompt de esta imagen y el texto que
+    // dio OpenAI. null = el intento no llegó a ese punto.
+    let anotadoMejora = null
 
     try {
       console.log('🎨 Generando imagen con prompt:', textContent)
@@ -1128,6 +1132,7 @@
       // Con la comparación prendida manda su modo, para que FLUX.2 y FLUX.3 reciban lo mismo.
       const refinar = aplica(avisos.refinar_prompt) && !mejorado
       const reescribir = comparar ? modoComparar === 'reescrito' : refinar
+      anotadoMejora = { como: comoSeMejoro(respuestaMejora ? (mejorado ? 'ok' : 'fallo') : null, reescribir), prompt: mejorado }
       const inicioFlux2 = Date.now()
       const principal = generarImagen({ ...pedido, reescribir })
       // FLUX.3 sale a la par con el mismo prompt y semilla.
@@ -1168,7 +1173,7 @@
         // Sin cuenta: lo que le queda, la cuota de la cuenta de HF que se usó y la bitácora; nada más.
         if (result.gratis) gratis = result.gratis
         await descontarCuota(result.proveedor)
-        const registro = await registrarGeneracionEnAPI(auth.currentUser, originalPrompt, seed, result.proveedor, lastClassification, lastEstilos, estadoCaravaggio)
+        const registro = await registrarGeneracionEnAPI(auth.currentUser, originalPrompt, seed, result.proveedor, lastClassification, lastEstilos, estadoCaravaggio, anotadoMejora)
         if (registro.ok && registro.id) lastId = registro.id
         return
       }
@@ -1230,7 +1235,7 @@
       console.log('📊 Registrando en MariaDB...')
       console.log('🎨 lastEstilos al registrar:', lastEstilos)
       console.log('🎨 estadoCaravaggio:', estadoCaravaggio)
-      const registroResult = await registrarGeneracionEnAPI($user, originalPrompt, seed, result.proveedor, lastClassification, lastEstilos, estadoCaravaggio)
+      const registroResult = await registrarGeneracionEnAPI($user, originalPrompt, seed, result.proveedor, lastClassification, lastEstilos, estadoCaravaggio, anotadoMejora)
       if (registroResult.ok && registroResult.id) {
         lastId = registroResult.id
         console.log('📝 ID de registro guardado:', lastId)
@@ -1260,7 +1265,7 @@
       // Guardar log de error en la bitácora (también el de quien usa las gratis sin cuenta)
       const quien = $user ?? (auth.currentUser?.isAnonymous ? auth.currentUser : null)
       if (quien) {
-        await registrarErrorEnAPI(quien, cleanedPrompt, err.message, err.proveedor ?? 'ninguna')
+        await registrarErrorEnAPI(quien, cleanedPrompt, err.message, err.proveedor ?? 'ninguna', anotadoMejora)
       }
     } finally {
       clearInterval(progressInterval)
