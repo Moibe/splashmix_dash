@@ -28,6 +28,11 @@ export const GRUPOS = [
     nota: 'Los umbrales que disparan la oferta: después de cada imagen se comparan con los contadores del usuario y, con que alcance uno, queda marcado (action_call) y la página le muestra la oferta en vez de generar. Se leen en cada imagen: el cambio aplica desde la siguiente. Subir un umbral no desmarca a quien ya quedó marcado.'
   },
   {
+    id: 'imagen',
+    titulo: 'Imagen',
+    nota: 'Cómo se crean las imágenes de la pestaña «Imagen». Cambia al momento, también en las páginas que ya están abiertas.'
+  },
+  {
     id: 'secciones',
     titulo: 'Secciones',
     nota: 'Partes de la página que se pueden mostrar u ocultar. Cambian al momento, también en las páginas que ya están abiertas.'
@@ -167,6 +172,26 @@ export const BANDERAS = [
     porOmision: 10,
     titulo: 'Imágenes en una hora',
     descripcion: 'Cuántas imágenes lleva en la última hora (esta_hora).'
+  },
+  {
+    grupo: 'imagen',
+    // Vive en el documento de los avisos: es el que la página escucha en vivo.
+    documento: 'avisos',
+    campo: 'refinar_prompt',
+    tipo: 'opcion',
+    opciones: [
+      { valor: 'no', etiqueta: 'Apagado' },
+      { valor: 'admins', etiqueta: 'Solo administradores', marca: 'probando' },
+      { valor: 'todos', etiqueta: 'Todos', marca: 'para todos' }
+    ],
+    porOmision: 'no',
+    titulo: 'Mejorar el prompt antes de crear',
+    descripcion: 'Antes de crear la imagen, FLUX.2 reescribe el prompt con más detalle visual (luz, materiales, encuadre, ambiente) cuidando lo que se pidió. Es el reescritor que trae su propio Space («prompt upsampling»): no gasta cuota de Hugging Face ni dinero, pero la imagen tarda un poco más. No dice cómo quedó el prompt y, si su reescritor falla, crea con el texto original sin avisar. «Solo administradores» sirve para probarlo antes de prenderlo para todos.',
+    detalle: 'Face ID no cambia. Con «Comparar con FLUX.3» prendida, la imagen de FLUX.2 de un administrador sigue el modo de esa comparación («Tu prompt tal cual» o «Los dos lo reescriben»), para que las dos imágenes reciban lo mismo.',
+    // Solo pide confirmación al prenderla para todos.
+    confirmar: {
+      todos: 'Todas las imágenes de «Imagen», también las gratis sin cuenta, se crearán con el prompt reescrito por FLUX.2. Cambia al momento, también en las páginas que ya están abiertas.'
+    }
   },
   {
     grupo: 'secciones',

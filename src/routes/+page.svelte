@@ -1101,8 +1101,12 @@
         randomize_seed: useRandom,
         proveedor: sugerida
       }
+      // Bandera «Mejorar el prompt antes de crear»: FLUX.2 lo reescribe con el reescritor de su Space.
+      // Con la comparación prendida manda su modo, para que FLUX.2 y FLUX.3 reciban lo mismo.
+      const refinar = avisos.refinar_prompt === 'todos' || (avisos.refinar_prompt === 'admins' && esAdmin)
+      const reescribir = comparar ? modoComparar === 'reescrito' : refinar
       const inicioFlux2 = Date.now()
-      const principal = generarImagen({ ...pedido, reescribir: comparar && modoComparar === 'reescrito' })
+      const principal = generarImagen({ ...pedido, reescribir })
       // FLUX.3 sale a la par con el mismo prompt y semilla.
       if (comparar) lanzarFlux3({ ...pedido, modo: modoComparar })
       if (compararPro) lanzarFlux3Pro({ prompt: pedido.prompt, modo: modoComparar })

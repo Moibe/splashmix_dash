@@ -71,7 +71,7 @@ export async function postForm(ruta, formData) {
 // Genera con FLUX.2. `proveedor` es la cuenta de Hugging Face por la que se sugiere empezar ('' = la que
 // sea). Devuelve { url, seed, proveedor }, con la cuenta que se usó.
 // Si a ninguna cuenta le alcanza la cuota de GPU lanza ApiError con motivo 'sin_gpu'.
-// `reescribir` (solo lo atiende para un administrador): que el Space enriquezca el prompt antes.
+// `reescribir`: que el Space mejore el prompt antes de crear (bandera «Mejorar el prompt antes de crear»).
 export function generarImagen({ prompt, seed, randomize_seed, proveedor, reescribir = false }) {
   return postJSON('/generar', { prompt, seed, randomize_seed, proveedor, ...(reescribir ? { reescribir: true } : {}) })
 }

@@ -1,7 +1,8 @@
 <script>
   // Panel de /admin → «Banderas»: un control por cada bandera de banderas.js. Lee los valores al
   // montarse y guarda cada cambio en cuanto se hace; las que traen `confirmar` piden confirmación
-  // antes. Si Firestore no acepta un cambio, el control regresa a como estaba y dice por qué.
+  // antes de ir a una opción que tenga su texto ahí. Si Firestore no acepta un cambio, el control
+  // regresa a como estaba y dice por qué.
   import { onMount } from 'svelte'
   import Confirmacion from './Confirmacion.svelte'
   import { GRUPOS, dondeVive, motivoFallo, numeroValido, reglaNumero } from './banderas'
@@ -50,7 +51,7 @@
 
   function pedir(bandera, valor) {
     if (valor === bandera.valor || estados[clave(bandera)]?.tipo === 'guardando') return
-    if (bandera.confirmar) {
+    if (bandera.confirmar?.[valor]) {
       origenConfirmacion = document.activeElement
       porConfirmar = { bandera, valor }
     } else {

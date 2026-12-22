@@ -75,7 +75,8 @@ export function urlDeArchivo(resultado: unknown, base: string): string | null {
 
 // Texto a imagen con FLUX.2. Devuelve la URL pública de la imagen y la semilla usada.
 // Con `reescribir`, el Space primero enriquece el prompt con su propio modelo (prompt upsampling, con
-// el token del Space: no gasta cuota de la cuenta); no dice cómo quedó.
+// el token del Space: no gasta cuota de la cuenta); no dice cómo quedó y, si su reescritor falla, crea
+// con el prompt tal cual.
 export async function generar(prompt: string, seed: number, randomizeSeed: boolean, token: string, reescribir = false) {
 	const datos = await predecir(FLUX_SPACE(), token, '/infer', {
 		prompt,
