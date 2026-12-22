@@ -71,9 +71,23 @@ export async function postForm(ruta, formData) {
 // Genera con FLUX.2. `proveedor` es la cuenta de Hugging Face por la que se sugiere empezar ('' = la que
 // sea). Devuelve { url, seed, proveedor }, con la cuenta que se usó.
 // Si a ninguna cuenta le alcanza la cuota de GPU lanza ApiError con motivo 'sin_gpu'.
-// `reescribir`: que el Space mejore el prompt antes de crear (bandera «Mejorar el prompt antes de crear»).
+// `reescribir`: que el Space mejore el prompt antes de crear (bandera «Mejorar el prompt con FLUX.2»).
 export function generarImagen({ prompt, seed, randomize_seed, proveedor, reescribir = false }) {
   return postJSON('/generar', { prompt, seed, randomize_seed, proveedor, ...(reescribir ? { reescribir: true } : {}) })
+}
+
+// El prompt reescrito por OpenAI con más detalle visual (bandera «Mejorar el prompt con OpenAI»):
+// { ok: true, prompt } o, si no se pudo, { ok: false, error } con el motivo. Nunca lanza: sin prompt
+// mejorado la imagen se crea con el original.
+export async function mejorarPrompt(prompt) {
+  try {
+    const r = await postJSON('/mejorar', { prompt })
+    if (r?.ok === true && typeof r.prompt === 'string' && r.prompt.trim()) return { ok: true, prompt: r.prompt }
+    return { ok: false, error: typeof r?.error === 'string' ? r.error : 'respuesta inesperada' }
+  } catch (e) {
+    console.warn('⚠️ No se pudo mejorar el prompt:', e?.message || e)
+    return { ok: false, error: e?.message || 'no hubo respuesta' }
+  }
 }
 
 // La misma imagen con FLUX.3 Image Klein, para compararla (solo administradores). modo 'tal_cual' =

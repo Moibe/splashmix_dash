@@ -13,7 +13,7 @@
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
   import { medir, medirOferta, medirCompra, compraPorConfirmar } from '$lib/analitica'
-  import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
+  import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, mejorarPrompt, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
   import { onMount, tick, untrack } from 'svelte'
@@ -81,6 +81,10 @@
   // La imagen de FLUX.3 de la última generación: { estado: 'generando' | 'lista' | 'error', url,
   // segundos, prompt (el que reescribió su Space), error }. null = no se está comparando.
   let comparacion = $state(null)
+  // Bandera «Mejorar el prompt con OpenAI», para la imagen que se ve: { estado: 'ok', prompt } si se
+  // creó con el prompt mejorado; { estado: 'fallo', motivo } si no se pudo y se creó con el original;
+  // null = la bandera no aplicaba. Solo se le muestra a un administrador.
+  let mejora = $state(null)
   // La tercera (bandera «Comparar también con FLUX.3 Image»): FLUX.3 Image por fal.ai, de pago.
   let comparacionPro = $state(null)
   let segundosFlux2 = $state(null)
@@ -993,6 +997,7 @@
     const compararPro = comparar && avisos.comparar_flux3_pro === true
     comparacion = null
     comparacionPro = null
+    mejora = null
     segundosFlux2 = null
     ampliadaComparada = null
     // Fuera del try: el catch también lo usa, para anotar el error en la bitácora.
@@ -1102,16 +1107,26 @@
 
       // El servidor llama al Space con la cuenta de Hugging Face a la que le alcance la cuota (este sitio no
       // tiene tokens); aquí solo se le sugiere por cuál empezar.
+      // Las dos banderas «Mejorar el prompt con…» aplican con 'todos', o con 'admins' si crea un administrador.
+      const aplica = (valor) => valor === 'todos' || (valor === 'admins' && esAdmin)
+      // Con OpenAI: se pide de una vez, mientras se elige la cuenta de Hugging Face.
+      const pideMejora = aplica(avisos.refinar_openai) ? mejorarPrompt(cleanedPrompt) : null
       const sugerida = await cuentaSugerida()
+      // Si OpenAI no pudo, se crea con el prompt como está en este momento, igual que sin la bandera.
+      const talCual = cleanedPrompt
+      const respuestaMejora = pideMejora ? await pideMejora : null
+      const mejorado = respuestaMejora?.ok ? respuestaMejora.prompt : null
+      if (respuestaMejora) mejora = mejorado ? { estado: 'ok', prompt: mejorado } : { estado: 'fallo', motivo: respuestaMejora.error }
       const pedido = {
-        prompt: cleanedPrompt,
+        prompt: mejorado ?? talCual,
         seed: useRandom ? 0 : explicitSeed,
         randomize_seed: useRandom,
         proveedor: sugerida
       }
-      // Bandera «Mejorar el prompt antes de crear»: FLUX.2 lo reescribe con el reescritor de su Space.
+      // Bandera «Mejorar el prompt con FLUX.2»: lo reescribe el reescritor de su Space, salvo que OpenAI
+      // ya lo haya mejorado (no se reescribe dos veces).
       // Con la comparación prendida manda su modo, para que FLUX.2 y FLUX.3 reciban lo mismo.
-      const refinar = avisos.refinar_prompt === 'todos' || (avisos.refinar_prompt === 'admins' && esAdmin)
+      const refinar = aplica(avisos.refinar_prompt) && !mejorado
       const reescribir = comparar ? modoComparar === 'reescrito' : refinar
       const inicioFlux2 = Date.now()
       const principal = generarImagen({ ...pedido, reescribir })
@@ -1968,6 +1983,21 @@
   .comparada-prompt p {
     margin: 0.5rem 0 0;
     line-height: 1.45;
+  }
+
+  /* Bandera «Mejorar el prompt con OpenAI»: cómo quedó el prompt, bajo la imagen (solo administradores). */
+  .nota-mejora {
+    width: 100%;
+    max-width: 600px;
+    margin: 0.75rem auto 0;
+    text-align: left;
+  }
+
+  .nota-mejora.en-comparacion {
+    grid-column: 1 / -1;
+    max-width: 800px;
+    margin: 0 auto;
+    text-align: center;
   }
 
   .image-wrapper {
@@ -2831,6 +2861,18 @@
 {/if}
 
 <main>
+  <!-- Bandera «Mejorar el prompt con OpenAI»: cómo quedó el prompt de la imagen (solo administradores). -->
+  {#snippet notaMejora()}
+    {#if mejora.estado === 'ok'}
+      <details class="comparada-prompt">
+        <summary>Cómo quedó tu prompt mejorado con OpenAI</summary>
+        <p>{mejora.prompt}</p>
+      </details>
+    {:else}
+      <p class="comparada-aviso">No se pudo mejorar el prompt con OpenAI ({mejora.motivo}): se creó con tu texto tal cual.</p>
+    {/if}
+  {/snippet}
+
   <!-- Un recuadro de las comparaciones de modelos (Imagen y Face ID, solo administradores). -->
   {#snippet comparada(c, titulo, clave, resumenPrompt)}
   <figure class="comparada">
@@ -3063,8 +3105,15 @@
   <!-- Comparación (solo administradores): la misma petición con FLUX.2 y con FLUX.3, lado a lado. -->
   <div class="comparacion" class:tres={comparacionPro !== null}>
     <p class="comparacion-modo">
-      {comparacion.modo === 'tal_cual' ? `${comparacionPro ? 'Los tres' : 'Los dos'} recibieron tu prompt tal cual.` : 'Cada uno reescribió tu prompt con su propio modelo antes de generar.'}
+      {#if mejora?.estado === 'ok'}
+        {comparacion.modo === 'tal_cual' ? `${comparacionPro ? 'Los tres' : 'Los dos'} recibieron tu prompt ya mejorado con OpenAI.` : 'Cada uno reescribió con su propio modelo el prompt ya mejorado con OpenAI.'}
+      {:else}
+        {comparacion.modo === 'tal_cual' ? `${comparacionPro ? 'Los tres' : 'Los dos'} recibieron tu prompt tal cual.` : 'Cada uno reescribió tu prompt con su propio modelo antes de generar.'}
+      {/if}
     </p>
+    {#if mejora}
+      <div class="nota-mejora en-comparacion">{@render notaMejora()}</div>
+    {/if}
     <figure class="comparada">
       <figcaption>
         <strong>FLUX.2 [dev]</strong>
@@ -3108,6 +3157,9 @@
       {/key}
     </div>
   </div>
+  {#if esAdmin && mejora}
+    <div class="nota-mejora">{@render notaMejora()}</div>
+  {/if}
   {/if}
   </div>
   {/if}

@@ -177,6 +177,26 @@ export const BANDERAS = [
     grupo: 'imagen',
     // Vive en el documento de los avisos: es el que la página escucha en vivo.
     documento: 'avisos',
+    campo: 'refinar_openai',
+    tipo: 'opcion',
+    opciones: [
+      { valor: 'no', etiqueta: 'Apagado' },
+      { valor: 'admins', etiqueta: 'Solo administradores', marca: 'probando' },
+      { valor: 'todos', etiqueta: 'Todos', marca: 'para todos' }
+    ],
+    porOmision: 'no',
+    titulo: 'Mejorar el prompt con OpenAI',
+    descripcion: 'Antes de crear la imagen, el servidor le pide a OpenAI que reescriba el prompt con más detalle visual (luz, materiales, encuadre, ambiente) cuidando lo que se pidió. El resultado va en inglés, con los textos de la imagen en el idioma original. Cuesta una fracción de centavo de dólar por imagen (la misma clave de OpenAI que clasifica los prompts) y la imagen tarda unos segundos más. Si OpenAI falla o tarda de más, se crea con el texto original. Un administrador ve bajo su imagen cómo quedó el prompt, o el aviso de que no se pudo mejorar. «Solo administradores» sirve para probarlo antes de prenderlo para todos.',
+    detalle: 'Face ID no cambia, y la bitácora sigue guardando el prompt que escribió la persona. Si también está prendida «Mejorar el prompt con FLUX.2», manda esta: FLUX.2 solo lo reescribe cuando OpenAI no pudo. Con «Comparar con FLUX.3» prendida, todos los modelos reciben el prompt ya mejorado.',
+    // Solo pide confirmación al prenderla para todos.
+    confirmar: {
+      todos: 'Todas las imágenes de «Imagen», también las gratis sin cuenta, se crearán con el prompt reescrito por OpenAI, y cada una hará una consulta más a OpenAI. Cambia al momento, también en las páginas que ya están abiertas.'
+    }
+  },
+  {
+    grupo: 'imagen',
+    // Vive en el documento de los avisos: es el que la página escucha en vivo.
+    documento: 'avisos',
     campo: 'refinar_prompt',
     tipo: 'opcion',
     opciones: [
@@ -185,9 +205,9 @@ export const BANDERAS = [
       { valor: 'todos', etiqueta: 'Todos', marca: 'para todos' }
     ],
     porOmision: 'no',
-    titulo: 'Mejorar el prompt antes de crear',
-    descripcion: 'Antes de crear la imagen, FLUX.2 reescribe el prompt con más detalle visual (luz, materiales, encuadre, ambiente) cuidando lo que se pidió. Es el reescritor que trae su propio Space («prompt upsampling»): no gasta cuota de Hugging Face ni dinero, pero la imagen tarda un poco más. No dice cómo quedó el prompt y, si su reescritor falla, crea con el texto original sin avisar. «Solo administradores» sirve para probarlo antes de prenderlo para todos.',
-    detalle: 'Face ID no cambia. Con «Comparar con FLUX.3» prendida, la imagen de FLUX.2 de un administrador sigue el modo de esa comparación («Tu prompt tal cual» o «Los dos lo reescriben»), para que las dos imágenes reciban lo mismo.',
+    titulo: 'Mejorar el prompt con FLUX.2',
+    descripcion: 'Antes de crear la imagen, FLUX.2 reescribe el prompt con más detalle visual (luz, materiales, encuadre, ambiente) cuidando lo que se pidió. Es el reescritor que trae su propio Space («prompt upsampling»): no gasta cuota de Hugging Face ni dinero, pero la imagen tarda un poco más. No dice cómo quedó el prompt y, si su reescritor falla, crea con el texto original sin avisar. Al 22 de diciembre de 2026 no cambia nada: el modelo que su Space usa para reescribir dejó de estar disponible en Hugging Face. Se deja por si vuelve.',
+    detalle: 'Face ID no cambia. Si también está prendida «Mejorar el prompt con OpenAI», manda aquella. Con «Comparar con FLUX.3» prendida, la imagen de FLUX.2 de un administrador sigue el modo de esa comparación («Tu prompt tal cual» o «Los dos lo reescriben»), para que las dos imágenes reciban lo mismo.',
     // Solo pide confirmación al prenderla para todos.
     confirmar: {
       todos: 'Todas las imágenes de «Imagen», también las gratis sin cuenta, se crearán con el prompt reescrito por FLUX.2. Cambia al momento, también en las páginas que ya están abiertas.'

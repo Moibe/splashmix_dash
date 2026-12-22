@@ -5,7 +5,7 @@
 // - para todos juntos: el tope diario, que también se fija en «Banderas».
 // Cualquiera de los dos ajustes en 0 apaga las imágenes gratis.
 // Los días van de medianoche a medianoche en la Ciudad de México.
-// Las consultas a OpenAI (clasificar y estilos) de quien no tiene cuenta también tienen tope: cuestan,
+// Las consultas a OpenAI (clasificar, estilos y mejorar) de quien no tiene cuenta también tienen tope: cuestan,
 // y una sesión anónima la puede sacar cualquiera sin nada.
 // Las funciones reciben la base como parámetro para poder probarlas con una base en memoria.
 import { error } from '@sveltejs/kit';
@@ -22,11 +22,12 @@ export const GRATIS_POR_IP_AL_DIA = 3;
 export const TOPE_DIARIO_POR_OMISION = 100;
 export const TOPE_DIARIO_MAXIMO = 10_000;
 // Consultas a OpenAI de quien no tiene cuenta: por visitante (de por vida), por conexión al día y, para
-// todos juntos, tantas veces el tope diario de imágenes. Cada imagen hace dos (clasificar y estilos);
-// las de un visitante crecen con sus imágenes, con margen para reintentos.
-const CONSULTAS_POR_IMAGEN_PROPIA = 4;
-const CONSULTAS_POR_IP_AL_DIA = 30;
-const CONSULTAS_POR_IMAGEN_DEL_TOPE = 10;
+// todos juntos, tantas veces el tope diario de imágenes. Cada imagen hace dos (clasificar y estilos), o
+// tres con la bandera «Mejorar el prompt con OpenAI» prendida para todos; las de un visitante crecen
+// con sus imágenes, con margen para reintentos.
+const CONSULTAS_POR_IMAGEN_PROPIA = 6;
+const CONSULTAS_POR_IP_AL_DIA = 45;
+const CONSULTAS_POR_IMAGEN_DEL_TOPE = 15;
 // Filas que puede anotar un visitante en la bitácora de generaciones: una por imagen y, de sobra,
 // algunos errores.
 const REGISTROS_DE_SOBRA = 7;
@@ -186,7 +187,7 @@ function contar(db: Base, ...condiciones: (SQL | undefined)[]): number {
 }
 
 const esImagen = eq(usoGratis.tarea, 'generar');
-const esConsulta = inArray(usoGratis.tarea, ['clasificar', 'estilos']);
+const esConsulta = inArray(usoGratis.tarea, ['clasificar', 'estilos', 'mejorar']);
 
 export type Cupo = {
 	activo: boolean; // false = el tope diario o las imágenes por visitante están en 0: sin cuenta no se genera nada
@@ -246,7 +247,7 @@ export function cerrarImagen(db: Base, id: number, estado: 'ok' | 'cuota' | 'err
 }
 
 /** Anota una consulta a OpenAI de un visitante sin cuenta, o responde 429 si ya pasó algún tope. */
-export function anotarConsulta(db: Base, uid: string, ip: string, tarea: 'clasificar' | 'estilos', fecha = new Date()) {
+export function anotarConsulta(db: Base, uid: string, ip: string, tarea: 'clasificar' | 'estilos' | 'mejorar', fecha = new Date()) {
 	const { tope } = leerTope(db);
 	const { porVisitante } = leerPorVisitante(db);
 	const dia = diaEnMexico(fecha);
