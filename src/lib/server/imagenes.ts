@@ -12,6 +12,8 @@ export const APARTA = {
 	pulid: { segundos: 90, gasta: 1 },
 	flux2: { segundos: 150, gasta: 2 },
 	flux2Fotos: { segundos: 196, gasta: 2 },
+	// Con tres fotos (prueba «Face ID: dos caras»): su Space pide 30 pasos × (1 + 0.8 × 3) + 20 = 122 s.
+	flux2TresFotos: { segundos: 244, gasta: 2 },
 	klein: { segundos: 50, gasta: 1 },
 	// A 2K con dos fotos, en la proporción que más tarda.
 	kleinFotos: { segundos: 191, gasta: 1 }
@@ -156,15 +158,18 @@ export async function faceidPulid(cara: Blob, prompt: string, token: string) {
 export const INDICACION_FLUX2_FACEID =
 	'Use the face and identity of the person in image 1, in the pose of the person in image 2.';
 
-// Comparación de Face ID (administradores): FLUX.2 con las dos fotos como imágenes de referencia.
-export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token: string) {
+// Prueba «Face ID: dos caras»: la que acompaña a las tres fotos (cara, segunda cara y pose).
+export const INDICACION_FLUX2_DOS_CARAS =
+	'There are two people in the picture. One has the face and identity of the person in image 1; the other has the face and identity of the person in image 2. Keep each face as in its photo and do not mix them. Take the poses and the framing from image 3. Unless the description says otherwise, the person from image 1 is on the left and the person from image 2 is on the right.';
+
+// Comparación de Face ID (administradores): FLUX.2 con las fotos como imágenes de referencia: la cara y
+// la pose o, con `cara2` (prueba «Face ID: dos caras»), las dos caras y la pose.
+export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token: string, cara2: Blob | null = null) {
 	const src = FLUX_SPACE();
+	const fotos = cara2 ? [cara, cara2, pose] : [cara, pose];
 	const datos = await predecir(src, token, '/infer', {
-		prompt: `${prompt}\n\n${INDICACION_FLUX2_FACEID}`,
-		input_images: [
-			{ image: handle_file(cara), caption: null },
-			{ image: handle_file(pose), caption: null }
-		],
+		prompt: `${prompt}\n\n${cara2 ? INDICACION_FLUX2_DOS_CARAS : INDICACION_FLUX2_FACEID}`,
+		input_images: fotos.map((foto) => ({ image: handle_file(foto), caption: null })),
 		seed: 0,
 		randomize_seed: true,
 		width: 1024,
@@ -172,7 +177,7 @@ export async function faceidFlux2(cara: Blob, pose: Blob, prompt: string, token:
 		num_inference_steps: 30,
 		guidance_scale: 4,
 		prompt_upsampling: false
-	}, APARTA.flux2Fotos);
+	}, cara2 ? APARTA.flux2TresFotos : APARTA.flux2Fotos);
 	const url = urlDeArchivo(datos?.[0], src);
 	if (!url) throw new Error('El Space no devolvió una imagen');
 	return { url };

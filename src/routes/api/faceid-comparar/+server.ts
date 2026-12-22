@@ -16,6 +16,9 @@ import { exigirAdmin } from '$lib/server/sesion';
 // único distinto entre ellos sea el modelo base. Usan la cuota de GPU de una cuenta de Hugging Face, como
 // la imagen de InstantID (ver conCuenta), pero no gastan crédito del usuario. 'pro' es FLUX.3 Image: también
 // recibe las dos fotos y la `proporcion`, pero lo genera fal.ai y lo paga FAL_KEY, no esa cuota.
+// `cara2` (opcional; prueba «Face ID: dos caras»): la foto de otra persona. Solo la usan 'flux2' y 'pro',
+// que reciben entonces tres fotos (cara, segunda cara y pose) y la indicación de poner a las dos
+// personas; a los demás modelos no se les pasa.
 const TAREAS = { pulid: 'faceid_pulid', flux2: 'faceid_flux2', klein: 'faceid_klein', realvis: 'faceid_realvis', lab: 'faceid_lab' } as const;
 
 export async function POST({ request }) {
@@ -37,12 +40,21 @@ export async function POST({ request }) {
 		error(413, { message: 'Imagen demasiado grande (máximo 10 MB)', motivo: 'imagen' });
 	}
 	const prompt = validarPrompt(form.get('prompt'));
+	const segunda = form.get('cara2');
+	if (segunda !== null && (!(segunda instanceof Blob) || !segunda.size)) {
+		error(400, { message: 'La segunda cara no es una imagen', motivo: 'imagen' });
+	}
+	if (segunda && segunda.size > MAX_IMAGEN_BYTES) {
+		error(413, { message: 'Imagen demasiado grande (máximo 10 MB)', motivo: 'imagen' });
+	}
+	const cara2 = segunda && (modelo === 'flux2' || modelo === 'pro') ? segunda : null;
+	const dosCaras = cara2 ? ' (dos caras)' : '';
 	if (modelo === 'pro') {
 		const inicio = Date.now();
 		try {
-			const resultado = await faceidFlux3Pro(cara, pose, prompt, Number(form.get('proporcion')));
+			const resultado = await faceidFlux3Pro(cara, pose, prompt, Number(form.get('proporcion')), cara2);
 			const segundos = (Date.now() - inicio) / 1000;
-			console.info(`[faceid_flux3pro] ok con fal.ai en ${segundos.toFixed(1)}s`);
+			console.info(`[faceid_flux3pro] ok con fal.ai en ${segundos.toFixed(1)}s${dosCaras}`);
 			return json({ ...resultado, segundos });
 		} catch (e) {
 			if (isHttpError(e)) throw e; // falta FAL_KEY
@@ -60,12 +72,12 @@ export async function POST({ request }) {
 
 	const generar = (token: string) => {
 		if (modelo === 'pulid') return faceidPulid(cara, prompt, token);
-		if (modelo === 'flux2') return faceidFlux2(cara, pose, prompt, token);
+		if (modelo === 'flux2') return faceidFlux2(cara, pose, prompt, token, cara2);
 		if (modelo === 'klein') return faceidKlein(cara, pose, prompt, token, Number(form.get('proporcion')));
 		return faceid(cara, pose, prompt, seed, token, space ?? FACEID_REALVIS_SPACE());
 	};
 	const [{ resultado, proveedor, segundos }, base] = await Promise.all([
-		conCuenta({ preferida: form.get('proveedor'), tarea, uid, nota: space ? ` (${space})` : '' }, generar),
+		conCuenta({ preferida: form.get('proveedor'), tarea, uid, nota: space ? ` (${space})` : dosCaras }, generar),
 		// El modelo que tiene cargado la casilla se pregunta a la par: no usa GPU ni cola.
 		space ? modeloCargado(space) : null
 	]);

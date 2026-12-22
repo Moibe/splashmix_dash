@@ -40,7 +40,7 @@ export const GRUPOS = [
   {
     id: 'faceid_pruebas',
     titulo: 'Pruebas de laboratorio de Face ID',
-    nota: 'Solo las ven los administradores, en la pestaña «Face ID» (que se prende arriba, en «Secciones»): junto a la imagen de siempre sale la misma petición hecha con cada modelo que esté prendido aquí, para compararlos. Van en el orden en que salen los recuadros en la página. Cada imagen de más gasta GPU de la cuenta de Hugging Face, o dinero de fal.ai en la que lo dice. Cambian al momento, también en las páginas que ya están abiertas.'
+    nota: 'Solo las ven los administradores, en la pestaña «Face ID» (que se prende arriba, en «Secciones»): junto a la imagen de siempre sale la misma petición hecha con cada modelo que esté prendido aquí, para compararlos. Van en el orden en que salen los recuadros en la página. La última, «dos caras», no es un modelo: agrega un recuadro para subir la foto de una segunda persona. Cada imagen de más gasta GPU de la cuenta de Hugging Face, o dinero de fal.ai en la que lo dice. Cambian al momento, también en las páginas que ya están abiertas.'
   },
   {
     id: 'avisos',
@@ -327,6 +327,15 @@ export const BANDERAS = [
     porOmision: false,
     titulo: 'Face ID: comparar con FLUX.3 Image (de pago, solo administradores)',
     descripcion: 'En «Face ID», junto a la imagen de InstantID sale la misma petición hecha con FLUX.3 Image, el modelo grande de FLUX.3, que recibe las dos fotos y genera a 2K. Las fotos van a fal.ai, que la genera con la llave FAL_KEY del .env del servidor y cobra unos 6 centavos de dólar por imagen; no usa cuota de Hugging Face. Nadie más lo ve.'
+  },
+  {
+    grupo: 'faceid_pruebas',
+    documento: 'avisos',
+    campo: 'faceid_dos_caras',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Face ID: dos caras (prueba, solo administradores)',
+    descripcion: 'En «Face ID» sale un recuadro más, «Segunda cara», para subir la foto de otra persona (es opcional). InstantID solo sabe poner una cara, así que la imagen de siempre no cambia: la segunda cara la usan FLUX.2 y FLUX.3 Image —los que tengas prendidos aquí arriba—, que reciben entonces tres fotos (cara, segunda cara y pose) y, después de tu prompt, la indicación de poner a las dos personas, la de la primera foto a la izquierda; conviene que en la foto de pose salgan dos personas. PuLID y los demás InstantID siguen con la primera cara. Con tres fotos, FLUX.2 aparta unos 245 segundos de la cuota de GPU mientras corre (con dos, unos 195); en FLUX.3 Image el precio es el mismo. Nadie más lo ve.'
   },
   {
     grupo: 'avisos',

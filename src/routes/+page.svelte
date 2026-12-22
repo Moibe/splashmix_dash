@@ -125,6 +125,19 @@
   let tarjetaKlein = $derived(faceComparaKlein ?? (esAdmin && avisos.faceid_klein_2k === true ? hueco() : null))
   let tarjetaPro = $derived(faceComparaPro ?? (esAdmin && avisos.faceid_flux3_pro === true ? hueco() : null))
   let recuadrosFaceid = $derived(1 + [tarjetaPulid, tarjetaFlux2, tarjetaKlein, tarjetaPro, tarjetaRealvis].filter(Boolean).length + tarjetasLab.length)
+  // Prueba «Face ID: dos caras» (bandera del mismo nombre, solo administradores): se puede subir además
+  // la foto de otra persona. InstantID solo sabe poner una cara; la segunda la usan los recuadros de
+  // FLUX.2 y FLUX.3 Image, que reciben entonces tres fotos (cara, segunda cara y pose).
+  let uploadedFace2 = $state(null)
+  let dosCaras = $derived(esAdmin && avisos.faceid_dos_caras === true)
+  let conSegunda = $derived(dosCaras && uploadedFace2 !== null)
+  // Los que la usarían, de los que están prendidos.
+  let modelosDeDos = $derived(
+    dosCaras ? [avisos.faceid_flux2 === true && 'FLUX.2', avisos.faceid_flux3_pro === true && 'FLUX.3 Image'].filter(Boolean) : []
+  )
+  // Si un recuadro es de dos caras: el que ya se pidió, según lo que se le mandó; el vacío, según lo
+  // que se le mandaría ahora.
+  const esDeDos = (c) => (c.vuelta ? c.modo === 'dos_caras' : conSegunda)
   // Los modelos y cuántas casillas hay se vuelven a leer al regresar a la página, por si se cambiaron en
   // /admin o se suspendió alguna.
   let hayLab = $derived(casillasLab > 0)
@@ -599,6 +612,48 @@
     }
   }
 
+  // Prueba «Face ID: dos caras»: la foto de la otra persona.
+  function handleFace2Upload(event) {
+    const file = event.target.files[0]
+    // Para poder elegir otra vez la misma foto después de quitarla.
+    event.target.value = ''
+    if (!file) return
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        uploadedFace2 = e.target.result
+      }
+      reader.readAsDataURL(file)
+    } else {
+      toastMessage = $t('toasts.invalidImage')
+      showToast = true
+      setTimeout(() => { showToast = false }, 3000)
+    }
+  }
+
+  // Achica una foto antes de subirla (lado mayor de `lado` px, en JPEG). La segunda cara viaja junto
+  // con las otras dos fotos, y entre las tres no deben pasar de lo que acepta el servidor (25 MB). Si
+  // el navegador no puede achicarla, o ya era más ligera, va tal cual.
+  async function achicarFoto(foto, lado = 1536) {
+    try {
+      const mapa = await createImageBitmap(foto)
+      const escala = Math.min(1, lado / Math.max(mapa.width, mapa.height))
+      const lienzo = document.createElement('canvas')
+      lienzo.width = Math.max(1, Math.round(mapa.width * escala))
+      lienzo.height = Math.max(1, Math.round(mapa.height * escala))
+      const pincel = lienzo.getContext('2d')
+      // Sin fondo, lo transparente de un PNG saldría negro en el JPEG.
+      pincel.fillStyle = '#fff'
+      pincel.fillRect(0, 0, lienzo.width, lienzo.height)
+      pincel.drawImage(mapa, 0, 0, lienzo.width, lienzo.height)
+      mapa.close()
+      const chica = await new Promise((listo) => lienzo.toBlob(listo, 'image/jpeg', 0.92))
+      return chica && chica.size < foto.size ? chica : foto
+    } catch {
+      return foto
+    }
+  }
+
   function handlePoseImageUpload(event) {
     const file = event.target.files[0]
     if (file && file.type.startsWith('image/')) {
@@ -756,6 +811,13 @@
       console.log(`✅ Blob facial creado: ${faceBlob.size} bytes (${faceBlob.type})`)
       console.log(`✅ Blob de pose creado: ${poseBlob.size} bytes (${poseBlob.type})`)
 
+      // Prueba «Face ID: dos caras»: la segunda cara solo va a los recuadros que saben usarla.
+      let face2Blob = null
+      if (conSegunda && (compararFlux2 || compararPro)) {
+        const segunda = await (await fetch(uploadedFace2)).blob()
+        if (segunda.size) face2Blob = await achicarFoto(segunda)
+      }
+
       // Los FLUX.3 no toman el encuadre de la foto de pose por su cuenta: se les dice su proporción.
       let proporcionPose = null
       if (compararKlein || compararPro) {
@@ -782,9 +844,9 @@
       const principal = postForm("/faceid", formData)
 
       // Las de la comparación salen a la par.
-      if (compararPro) lanzarFaceidComparada('pro', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose })
+      if (compararPro) lanzarFaceidComparada('pro', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose, cara2: face2Blob })
       if (compararPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), sugerida)
-      if (compararFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), sugerida)
+      if (compararFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), sugerida, { cara2: face2Blob })
       if (compararKlein) lanzarFaceidComparada('klein', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose })
       if (compararRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla })
       if (compararLab) {
@@ -878,8 +940,10 @@
   const VECES_KLEIN = 3 // a 2K gasta alrededor de 3 imágenes normales (estimado con la fórmula de su Space)
 
   // Face ID: la misma petición con otro modelo ('pulid', 'flux2', 'realvis' o 'lab'), con las mismas
-  // fotos y la misma cuenta sugerida. `extra`: la semilla compartida de los InstantID; para 'lab', la casilla (desde 1); para 'klein' y 'pro', la proporción de la pose.
+  // fotos y la misma cuenta sugerida. `extra`: la semilla compartida de los InstantID; para 'lab', la casilla (desde 1); para 'klein' y 'pro', la proporción de la pose;
+  // para 'flux2' y 'pro', `cara2`: la segunda cara de la prueba «Face ID: dos caras», si se subió.
   function lanzarFaceidComparada(modelo, cara, pose, prompt, sugerida, extra = {}) {
+    const modo = extra.cara2 ? 'dos_caras' : null
     const llamada = () => {
       const datos = new FormData()
       datos.append('cara', cara, 'face.png')
@@ -890,6 +954,7 @@
       if (extra.seed) datos.append('seed', extra.seed)
       if (extra.casilla) datos.append('casilla', String(extra.casilla))
       if (extra.proporcion) datos.append('proporcion', String(extra.proporcion))
+      if (extra.cara2) datos.append('cara2', extra.cara2, extra.cara2.type === 'image/png' ? 'face2.png' : 'face2.jpg')
       // Cada imagen de la comparación que sí sale descuenta del contador de la cuenta con que se hizo, como
       // la principal. La de FLUX.3 Image no trae cuenta: la paga fal.ai.
       return postForm('/faceid-comparar', datos).then((r) => {
@@ -903,9 +968,9 @@
       const i = extra.casilla - 1
       lanzarComparada(`Laboratorio ${extra.casilla}`, llamada, null, () => faceComparaLab[i], (v) => (faceComparaLab[i] = v))
     }
-    else if (modelo === 'pro') lanzarComparada('FLUX.3 Image (Face ID)', llamada, null, () => faceComparaPro, (v) => (faceComparaPro = v))
+    else if (modelo === 'pro') lanzarComparada('FLUX.3 Image (Face ID)', llamada, modo, () => faceComparaPro, (v) => (faceComparaPro = v))
     else if (modelo === 'klein') lanzarComparada('FLUX.3 Klein (Face ID)', llamada, null, () => faceComparaKlein, (v) => (faceComparaKlein = v))
-    else lanzarComparada('FLUX.2 (Face ID)', llamada, null, () => faceComparaFlux2, (v) => (faceComparaFlux2 = v))
+    else lanzarComparada('FLUX.2 (Face ID)', llamada, modo, () => faceComparaFlux2, (v) => (faceComparaFlux2 = v))
   }
 
   // El título del recuadro de una casilla: con el modelo que dijo tener cargado (antes de generar, el que
@@ -2852,6 +2917,61 @@
       gap: 20px;
     }
   }
+
+  /* Prueba «Face ID: dos caras» (solo administradores): con el recuadro de la segunda cara son cuatro
+     columnas; en pantallas medianas, las tres fotos arriba y el resultado abajo. */
+  .three-column-layout.con-segunda {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .titulo-prueba {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.7;
+  }
+
+  .segunda-nota {
+    margin: 10px 2px 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.8);
+    text-shadow: var(--sombra-texto);
+  }
+
+  .segunda-quitar {
+    align-self: flex-start;
+    margin-top: 8px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 6px;
+    padding: 0.3rem 0.8rem;
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .segunda-quitar:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .segunda-quitar:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.9);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 1200px) {
+    .three-column-layout.con-segunda {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+  }
+
+  @media (max-width: 968px) {
+    .three-column-layout.con-segunda {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -3191,7 +3311,7 @@
       <CampoPrompt bind:elemento={textareaElement} bind:value={textContent} placeholder={$t('placeholders.prompt')} onkeydown={handleTextareaKeydown} />
     </div>
     
-    <div class="three-column-layout">
+    <div class="three-column-layout" class:con-segunda={dosCaras}>
       <div class="upload-column">
         <h3 class="column-title">{$t('faceid.faceImageColumn')}</h3>
         <div class="upload-area">
@@ -3217,6 +3337,45 @@
           />
         </div>
       </div>
+
+      {#if dosCaras}
+      <!-- Prueba «Face ID: dos caras» (solo administradores): la foto de otra persona, opcional. -->
+      <div class="upload-column">
+        <h3 class="column-title">👥 Segunda cara <span class="titulo-prueba">opcional · prueba</span></h3>
+        <div class="upload-area">
+          <label for="face2-upload" class="upload-label">
+            <div class="upload-box">
+              {#if uploadedFace2}
+                <img src={uploadedFace2} alt="Segunda cara" class="uploaded-preview" />
+              {:else}
+                <div class="upload-placeholder">
+                  <span class="upload-icon">📁</span>
+                  <p class="upload-text">{$t('faceid.clickToUpload')}</p>
+                  <p class="upload-hint">La foto de otra persona, para que salgan las dos</p>
+                </div>
+              {/if}
+            </div>
+          </label>
+          <input
+            id="face2-upload"
+            type="file"
+            accept="image/*"
+            onchange={handleFace2Upload}
+            style="display: none;"
+          />
+        </div>
+        <p class="segunda-nota">
+          {#if modelosDeDos.length}
+            La {modelosDeDos.length > 1 ? 'usan' : 'usa'} {modelosDeDos.join(' y ')}: {modelosDeDos.length > 1 ? 'ponen' : 'pone'} a las dos personas. Conviene que en la foto de pose salgan dos personas. La imagen de siempre (InstantID) y los demás recuadros solo usan la primera cara.
+          {:else}
+            Ahorita nadie la usaría: prende en Admin → Banderas «Face ID: comparar con FLUX.2» o «Face ID: comparar con FLUX.3 Image», que son los que aceptan dos caras.
+          {/if}
+        </p>
+        {#if uploadedFace2}
+          <button type="button" class="segunda-quitar" onclick={() => (uploadedFace2 = null)}>Quitar la segunda cara</button>
+        {/if}
+      </div>
+      {/if}
 
       <div class="upload-column">
         <h3 class="column-title">{$t('faceid.poseImageColumn')}</h3>
@@ -3292,7 +3451,11 @@
     <div class="comparacion" class:tres={recuadrosFaceid === 3 || recuadrosFaceid >= 5} class:cuatro={recuadrosFaceid === 4}>
       <p class="comparacion-modo">
         {tarjetaPulid ? 'PuLID solo usa la foto de la cara.' : ''}
-        {tarjetaFlux2 || tarjetaKlein || tarjetaPro ? 'Los FLUX.2 y FLUX.3 reciben las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
+        {#if conSegunda && modelosDeDos.length}
+          {modelosDeDos.join(' y ')} {modelosDeDos.length > 1 ? 'reciben' : 'recibe'} tres fotos (cara, segunda cara y pose) y, tras tu prompt, la indicación de poner a las dos personas, la de la primera foto a la izquierda. Los demás recuadros usan solo la primera cara.
+        {:else}
+          {tarjetaFlux2 || tarjetaKlein || tarjetaPro ? 'Los FLUX.2 y FLUX.3 reciben las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
+        {/if}
         {tarjetaRealvis ? 'InstantID + RealVisXL es el mismo InstantID con otro modelo base.' : ''}
         {tarjetasLab.length ? 'Cada «Lab» es el mismo InstantID con el modelo base de su casilla.' : ''}
         {tarjetaRealvis || tarjetasLab.length ? 'Todos los InstantID usan la misma semilla.' : ''}
@@ -3328,13 +3491,13 @@
         {@render comparada(c, tituloLab(c, i), `lab${i + 1}`, '')}
       {/each}
       {#if tarjetaFlux2}
-        {@render comparada(tarjetaFlux2, 'FLUX.2 [dev]', 'flux2-faceid', '')}
+        {@render comparada(tarjetaFlux2, esDeDos(tarjetaFlux2) ? 'FLUX.2 [dev] · dos caras' : 'FLUX.2 [dev]', 'flux2-faceid', '')}
       {/if}
       {#if tarjetaKlein}
         {@render comparada(tarjetaKlein, 'FLUX.3 Klein', 'klein-faceid', '')}
       {/if}
       {#if tarjetaPro}
-        {@render comparada(tarjetaPro, 'FLUX.3 Image (fal.ai)', 'pro-faceid', '')}
+        {@render comparada(tarjetaPro, esDeDos(tarjetaPro) ? 'FLUX.3 Image (fal.ai) · dos caras' : 'FLUX.3 Image (fal.ai)', 'pro-faceid', '')}
       {/if}
     </div>
     {/if}

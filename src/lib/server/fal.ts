@@ -58,12 +58,23 @@ export function proporcionFal(proporcion: number): string {
 const comoDataUri = async (foto: Blob) =>
 	`data:${foto.type || 'image/png'};base64,${Buffer.from(await foto.arrayBuffer()).toString('base64')}`;
 
-// Comparación de Face ID: la persona de una foto en la pose de la otra, a 2K. `proporcion`: la de la foto
-// de pose. Con sync_mode la imagen regresa en la respuesta y no se queda en el historial de fal.ai.
-export async function faceidFlux3Pro(cara: Blob, pose: Blob, prompt: string, proporcion: number) {
+// Lo que sigue al prompt cuando FLUX.3 Image recibe las fotos de Face ID: de quién es la cara y qué se
+// toma de cada foto.
+export const INDICACION_FLUX3_FACEID =
+	'The person is the person from image 1, with exactly the same face: same face shape, eyes, eyebrows, nose, mouth, skin tone and facial marks, and the same hair unless described otherwise; the likeness must stay clearly recognizable in any art style. From image 1 take only the identity, not the clothes or the background. From image 2 take only the body pose and the framing, not the face, hair or clothes of the person in it.';
+// Prueba «Face ID: dos caras»: con tres fotos (cara, segunda cara y pose).
+export const INDICACION_FLUX3_DOS_CARAS =
+	'There are two people in the picture. One is the person from image 1 and the other is the person from image 2, each with exactly their own face: same face shape, eyes, eyebrows, nose, mouth, skin tone and facial marks, and the same hair unless described otherwise; both likenesses must stay clearly recognizable in any art style, and the two faces must not be mixed. Unless the description says otherwise, the person from image 1 is on the left and the person from image 2 is on the right. From image 1 and image 2 take only the identities, not the clothes or the backgrounds. From image 3 take only the body poses and the framing, not the faces, hair or clothes of the people in it.';
+
+// Comparación de Face ID: la persona de una foto en la pose de la otra, a 2K; con `cara2` (prueba «Face
+// ID: dos caras»), las dos personas, y las fotos son tres. `proporcion`: la de la foto de pose. Con
+// sync_mode la imagen regresa en la respuesta y no se queda en el historial de fal.ai. El precio no
+// depende de cuántas fotos lleve.
+export async function faceidFlux3Pro(cara: Blob, pose: Blob, prompt: string, proporcion: number, cara2: Blob | null = null) {
+	const fotos = cara2 ? [cara, cara2, pose] : [cara, pose];
 	const { url } = await pedir(FAL_FLUX3_EDICION(), {
-		prompt: `${prompt.replace(/[.\s]+$/, '')}. The person is the person from image 1, with exactly the same face: same face shape, eyes, eyebrows, nose, mouth, skin tone and facial marks, and the same hair unless described otherwise; the likeness must stay clearly recognizable in any art style. From image 1 take only the identity, not the clothes or the background. From image 2 take only the body pose and the framing, not the face, hair or clothes of the person in it.`,
-		image_urls: [await comoDataUri(cara), await comoDataUri(pose)],
+		prompt: `${prompt.replace(/[.\s]+$/, '')}. ${cara2 ? INDICACION_FLUX3_DOS_CARAS : INDICACION_FLUX3_FACEID}`,
+		image_urls: await Promise.all(fotos.map(comoDataUri)),
 		aspect_ratio: proporcionFal(proporcion),
 		resolution: '2k',
 		enable_prompt_expansion: false,
