@@ -103,6 +103,8 @@ export function personas(db: Base): Record<string, Persona> {
 			conEstilo: sql<number>`coalesce(sum(case when not ${esError} and ${creacion.estilo} is not null and ${creacion.estilo} != '' and ${creacion.estilo} != 'sin_estilo' then 1 else 0 end), 0)`,
 			// Las que se crearon con el prompt mejorado por OpenAI (de FLUX.2 no se sabe si lo reescribió).
 			mejoradas: sql<number>`coalesce(sum(case when not ${esError} and ${creacion.mejora} in ('openai', 'openai+flux2') then 1 else 0 end), 0)`,
+			// Las que se crearon con el prompt solo traducido al inglés.
+			traducidas: sql<number>`coalesce(sum(case when not ${esError} and ${creacion.mejora} in ('traducido', 'traducido+flux2') then 1 else 0 end), 0)`,
 			largoPrompt: sql<number | null>`avg(case when ${esError} then null else length(${creacion.prompt}) end)`,
 			calificacion: sql<number | null>`avg(case when ${creacion.calificacion} > 0 then ${creacion.calificacion} end)`
 		})
@@ -121,6 +123,7 @@ export function personas(db: Base): Record<string, Persona> {
 			imagenes_con_texto: f.conTexto,
 			imagenes_con_estilo: f.conEstilo,
 			imagenes_con_prompt_mejorado: f.mejoradas,
+			imagenes_con_prompt_traducido: f.traducidas,
 			largo_medio_del_prompt: f.largoPrompt === null ? null : Math.round(f.largoPrompt),
 			calificacion_media: f.calificacion
 		});

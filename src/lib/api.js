@@ -76,12 +76,14 @@ export function generarImagen({ prompt, seed, randomize_seed, proveedor, reescri
   return postJSON('/generar', { prompt, seed, randomize_seed, proveedor, ...(reescribir ? { reescribir: true } : {}) })
 }
 
-// El prompt reescrito por OpenAI con más detalle visual (bandera «Mejorar el prompt con OpenAI»):
-// { ok: true, prompt } o, si no se pudo, { ok: false, error } con el motivo. Nunca lanza: sin prompt
-// mejorado la imagen se crea con el original.
-export async function mejorarPrompt(prompt) {
+// El prompt que da OpenAI para crear la imagen. modo 'mejorar': reescrito con más detalle visual, en
+// inglés (bandera «Mejorar el prompt con OpenAI»); modo 'traducir': el mismo prompt en inglés, sin
+// agregarle nada (bandera «Traducir el prompt al inglés»).
+// { ok: true, prompt } o, si no se pudo, { ok: false, error } con el motivo. Nunca lanza: sin ese
+// prompt la imagen se crea con el original.
+export async function mejorarPrompt(prompt, modo = 'mejorar') {
   try {
-    const r = await postJSON('/mejorar', { prompt })
+    const r = await postJSON('/mejorar', { prompt, modo })
     if (r?.ok === true && typeof r.prompt === 'string' && r.prompt.trim()) return { ok: true, prompt: r.prompt }
     return { ok: false, error: typeof r?.error === 'string' ? r.error : 'respuesta inesperada' }
   } catch (e) {

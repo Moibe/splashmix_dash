@@ -82,9 +82,10 @@
   // La imagen de FLUX.3 de la última generación: { estado: 'generando' | 'lista' | 'error', url,
   // segundos, prompt (el que reescribió su Space), error }. null = no se está comparando.
   let comparacion = $state(null)
-  // Bandera «Mejorar el prompt con OpenAI», para la imagen que se ve: { estado: 'ok', prompt } si se
-  // creó con el prompt mejorado; { estado: 'fallo', motivo } si no se pudo y se creó con el original;
-  // null = la bandera no aplicaba. Solo se le muestra a un administrador.
+  // Banderas «Mejorar el prompt con OpenAI» y «Traducir el prompt al inglés», para la imagen que se ve:
+  // { modo: 'mejorar' | 'traducir', estado, prompt, motivo }. estado 'ok' = se creó con el prompt que dio
+  // OpenAI (`prompt`); 'fallo' = no se pudo (`motivo`) y se creó con el original; 'igual' = se pidió
+  // traducir y ya estaba en inglés. null = ninguna aplicaba. Solo se le muestra a un administrador.
   let mejora = $state(null)
   // La tercera (bandera «Comparar también con FLUX.3 Image»): FLUX.3 Image por fal.ai, de pago.
   let comparacionPro = $state(null)
@@ -1111,28 +1112,38 @@
 
       // El servidor llama al Space con la cuenta de Hugging Face a la que le alcance la cuota (este sitio no
       // tiene tokens); aquí solo se le sugiere por cuál empezar.
-      // Las dos banderas «Mejorar el prompt con…» aplican con 'todos', o con 'admins' si crea un administrador.
+      // Las banderas que preparan el prompt aplican con 'todos', o con 'admins' si crea un administrador.
       const aplica = (valor) => valor === 'todos' || (valor === 'admins' && esAdmin)
-      // Con OpenAI: se pide de una vez, mientras se elige la cuenta de Hugging Face.
-      const pideMejora = aplica(avisos.refinar_openai) ? mejorarPrompt(cleanedPrompt) : null
+      // Antes de crear, OpenAI mejora el prompt (y ya lo deja en inglés) o, si esa bandera no aplica,
+      // solo lo traduce al inglés: nunca las dos consultas. Se pide de una vez, mientras se elige la
+      // cuenta de Hugging Face.
+      const modoOpenAI = aplica(avisos.refinar_openai) ? 'mejorar' : aplica(avisos.traducir_prompt) ? 'traducir' : null
+      const paraOpenAI = cleanedPrompt
+      const pideMejora = modoOpenAI ? mejorarPrompt(paraOpenAI, modoOpenAI) : null
       const sugerida = await cuentaSugerida()
-      // Si OpenAI no pudo, se crea con el prompt como está en este momento, igual que sin la bandera.
+      // Si OpenAI no pudo, se crea con el prompt como está en este momento, igual que sin las banderas.
       const talCual = cleanedPrompt
       const respuestaMejora = pideMejora ? await pideMejora : null
-      const mejorado = respuestaMejora?.ok ? respuestaMejora.prompt : null
-      if (respuestaMejora) mejora = mejorado ? { estado: 'ok', prompt: mejorado } : { estado: 'fallo', motivo: respuestaMejora.error }
+      // Al traducir, un prompt que ya estaba en inglés regresa igual: no cambió nada.
+      const comparable = (texto) => texto.replace(/\s+/g, ' ').trim().toLowerCase()
+      const estadoOpenAI = !respuestaMejora ? null
+        : !respuestaMejora.ok ? 'fallo'
+        : modoOpenAI === 'traducir' && comparable(respuestaMejora.prompt) === comparable(paraOpenAI) ? 'igual'
+        : 'ok'
+      const deOpenAI = estadoOpenAI === 'ok' ? respuestaMejora.prompt : null
+      if (estadoOpenAI) mejora = { modo: modoOpenAI, estado: estadoOpenAI, prompt: deOpenAI, motivo: respuestaMejora.error }
       const pedido = {
-        prompt: mejorado ?? talCual,
+        prompt: deOpenAI ?? talCual,
         seed: useRandom ? 0 : explicitSeed,
         randomize_seed: useRandom,
         proveedor: sugerida
       }
       // Bandera «Mejorar el prompt con FLUX.2»: lo reescribe el reescritor de su Space, salvo que OpenAI
-      // ya lo haya mejorado (no se reescribe dos veces).
+      // ya lo haya mejorado (no se reescribe dos veces). Uno solo traducido sí se le manda a reescribir.
       // Con la comparación prendida manda su modo, para que FLUX.2 y FLUX.3 reciban lo mismo.
-      const refinar = aplica(avisos.refinar_prompt) && !mejorado
+      const refinar = aplica(avisos.refinar_prompt) && !(modoOpenAI === 'mejorar' && deOpenAI)
       const reescribir = comparar ? modoComparar === 'reescrito' : refinar
-      anotadoMejora = { como: comoSeMejoro(respuestaMejora ? (mejorado ? 'ok' : 'fallo') : null, reescribir), prompt: mejorado }
+      anotadoMejora = { como: comoSeMejoro(estadoOpenAI ? { modo: modoOpenAI, estado: estadoOpenAI } : null, reescribir), prompt: deOpenAI }
       const inicioFlux2 = Date.now()
       const principal = generarImagen({ ...pedido, reescribir })
       // FLUX.3 sale a la par con el mismo prompt y semilla.
@@ -2866,15 +2877,19 @@
 {/if}
 
 <main>
-  <!-- Bandera «Mejorar el prompt con OpenAI»: cómo quedó el prompt de la imagen (solo administradores). -->
+  <!-- Banderas «Mejorar el prompt con OpenAI» y «Traducir el prompt al inglés»: cómo quedó el prompt
+       de la imagen (solo administradores). -->
   {#snippet notaMejora()}
+    {@const traducir = mejora.modo === 'traducir'}
     {#if mejora.estado === 'ok'}
       <details class="comparada-prompt">
-        <summary>Cómo quedó tu prompt mejorado con OpenAI</summary>
+        <summary>{traducir ? 'Cómo quedó tu prompt traducido al inglés' : 'Cómo quedó tu prompt mejorado con OpenAI'}</summary>
         <p>{mejora.prompt}</p>
       </details>
+    {:else if mejora.estado === 'igual'}
+      <p class="comparada-aviso">Tu prompt ya estaba en inglés: se creó tal cual.</p>
     {:else}
-      <p class="comparada-aviso">No se pudo mejorar el prompt con OpenAI ({mejora.motivo}): se creó con tu texto tal cual.</p>
+      <p class="comparada-aviso">{traducir ? 'No se pudo traducir el prompt al inglés' : 'No se pudo mejorar el prompt con OpenAI'} ({mejora.motivo}): se creó con tu texto tal cual.</p>
     {/if}
   {/snippet}
 
@@ -3111,7 +3126,8 @@
   <div class="comparacion" class:tres={comparacionPro !== null}>
     <p class="comparacion-modo">
       {#if mejora?.estado === 'ok'}
-        {comparacion.modo === 'tal_cual' ? `${comparacionPro ? 'Los tres' : 'Los dos'} recibieron tu prompt ya mejorado con OpenAI.` : 'Cada uno reescribió con su propio modelo el prompt ya mejorado con OpenAI.'}
+        {@const como = mejora.modo === 'traducir' ? 'traducido al inglés' : 'mejorado con OpenAI'}
+        {comparacion.modo === 'tal_cual' ? `${comparacionPro ? 'Los tres' : 'Los dos'} recibieron tu prompt ya ${como}.` : `Cada uno reescribió con su propio modelo el prompt ya ${como}.`}
       {:else}
         {comparacion.modo === 'tal_cual' ? `${comparacionPro ? 'Los tres' : 'Los dos'} recibieron tu prompt tal cual.` : 'Cada uno reescribió tu prompt con su propio modelo antes de generar.'}
       {/if}

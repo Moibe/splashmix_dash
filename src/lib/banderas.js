@@ -187,10 +187,30 @@ export const BANDERAS = [
     porOmision: 'no',
     titulo: 'Mejorar el prompt con OpenAI',
     descripcion: 'Antes de crear la imagen, el servidor le pide a OpenAI que reescriba el prompt con más detalle visual (luz, materiales, encuadre, ambiente) cuidando lo que se pidió. El resultado va en inglés, con los textos de la imagen en el idioma original. Cuesta una fracción de centavo de dólar por imagen (la misma clave de OpenAI que clasifica los prompts) y la imagen tarda unos segundos más. Si OpenAI falla o tarda de más, se crea con el texto original. Un administrador ve bajo su imagen cómo quedó el prompt, o el aviso de que no se pudo mejorar. «Solo administradores» sirve para probarlo antes de prenderlo para todos.',
-    detalle: 'Face ID no cambia. La bitácora guarda el prompt que escribió la persona y, aparte, cómo se mejoró y el texto mejorado (/admin → «Generaciones», columna «Mejora»). Si también está prendida «Mejorar el prompt con FLUX.2», manda esta: FLUX.2 solo lo reescribe cuando OpenAI no pudo. Con «Comparar con FLUX.3» prendida, todos los modelos reciben el prompt ya mejorado.',
+    detalle: 'Face ID no cambia. La bitácora guarda el prompt que escribió la persona y, aparte, cómo se mejoró y el texto mejorado (/admin → «Generaciones», columna «Mejora»). Si también está prendida «Mejorar el prompt con FLUX.2», manda esta: FLUX.2 solo lo reescribe cuando OpenAI no pudo. Con «Comparar con FLUX.3» prendida, todos los modelos reciben el prompt ya mejorado. A quien le aplica esta bandera no se le traduce aparte con «Traducir el prompt al inglés»: aquí el prompt ya sale en inglés.',
     // Solo pide confirmación al prenderla para todos.
     confirmar: {
       todos: 'Todas las imágenes de «Imagen», también las gratis sin cuenta, se crearán con el prompt reescrito por OpenAI, y cada una hará una consulta más a OpenAI. Cambia al momento, también en las páginas que ya están abiertas.'
+    }
+  },
+  {
+    grupo: 'imagen',
+    // Vive en el documento de los avisos: es el que la página escucha en vivo.
+    documento: 'avisos',
+    campo: 'traducir_prompt',
+    tipo: 'opcion',
+    opciones: [
+      { valor: 'no', etiqueta: 'Apagado' },
+      { valor: 'admins', etiqueta: 'Solo administradores', marca: 'probando' },
+      { valor: 'todos', etiqueta: 'Todos', marca: 'para todos' }
+    ],
+    porOmision: 'no',
+    titulo: 'Traducir el prompt al inglés',
+    descripcion: 'Antes de crear la imagen, el servidor le pide a OpenAI que pase el prompt al inglés, sin agregarle ni quitarle nada: los modelos de imagen suelen entender mejor el inglés. Los textos que deben leerse en la imagen (letreros, frases) se quedan en su idioma, y un prompt que ya está en inglés no cambia. Cuesta una fracción de centavo de dólar por imagen (la misma clave de OpenAI que clasifica los prompts) y la imagen tarda un poco más. Si OpenAI falla o tarda de más, se crea con el texto original. Un administrador ve bajo su imagen cómo quedó. «Solo administradores» sirve para probarlo antes de prenderlo para todos.',
+    detalle: 'Face ID no cambia. A quien le aplica «Mejorar el prompt con OpenAI» no se le traduce aparte, porque ese mejorador ya entrega el prompt en inglés: nunca se hacen las dos consultas para una imagen. La bitácora guarda el prompt que escribió la persona y, aparte, que se tradujo y el texto en inglés (/admin → «Generaciones», columna «Mejora»). Con «Comparar con FLUX.3» prendida, todos los modelos reciben el prompt traducido.',
+    // Solo pide confirmación al prenderla para todos.
+    confirmar: {
+      todos: 'Todas las imágenes de «Imagen», también las gratis sin cuenta, se crearán con el prompt traducido al inglés por OpenAI, y cada una hará una consulta más a OpenAI. Cambia al momento, también en las páginas que ya están abiertas.'
     }
   },
   {

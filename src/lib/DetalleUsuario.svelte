@@ -3,6 +3,7 @@
   // lista) y lo que anotó de él la bitácora del servidor (se pide al abrir). Solo lectura.
   import { onMount } from 'svelte'
   import { motivoFallo } from './banderas'
+  import { nombreDelTexto } from './mejora'
 
   let {
     usuario, // la fila de la lista (ver aUsuario en usuarios.js)
@@ -341,7 +342,7 @@
                       <td class="largo">
                         {g.prompt ?? '—'}
                         {#if g.promptMejorado}
-                          <span class="mejorado"><strong>Mejorado:</strong> {g.promptMejorado}</span>
+                          <span class="mejorado"><strong>{nombreDelTexto(g.mejora)}:</strong> {g.promptMejorado}</span>
                         {/if}
                       </td>
                       <td class="largo">{g.estilo || '—'}</td>
@@ -708,7 +709,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* El prompt mejorado con el que se creó la imagen, bajo el que escribió la persona. */
+  /* El prompt mejorado o traducido con el que se creó la imagen, bajo el que escribió la persona. */
   td.largo .mejorado {
     display: block;
     margin-top: 0.35rem;

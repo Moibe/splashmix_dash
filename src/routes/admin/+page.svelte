@@ -14,7 +14,7 @@
   import { contarUsuarios, listarUsuarios, buscarUsuarios, fijarExencionOferta, fijarOferta } from '$lib/usuarios'
   import { user, loading } from '$lib/authStore'
   import { getJSON, postJSON } from '$lib/api'
-  import { nombreDeMejora } from '$lib/mejora'
+  import { nombreDeMejora, nombreDelTexto } from '$lib/mejora'
   import { leerCuotaHf, guardarCuotaHf, escucharCuotaHf } from '$lib/firebase'
   import { proveedores, process_cost, cuota_diaria, cuotaDiariaDe, imagenesPosibles } from '$lib/proveedores'
   import { recargaAtrasada } from '$lib/recarga'
@@ -615,7 +615,7 @@
                       <td class:largo={tipo === 'largo'} class:estrellas={tipo === 'estrellas'} title={tipo === 'largo' ? fila[campo] ?? '' : undefined}>
                         {celda(fila[campo], tipo)}
                         {#if tablaId === 'creacion' && campo === 'prompt' && fila.promptMejorado}
-                          <span class="mejorado"><strong>Mejorado:</strong> {fila.promptMejorado}</span>
+                          <span class="mejorado"><strong>{nombreDelTexto(fila.mejora)}:</strong> {fila.promptMejorado}</span>
                         {/if}
                       </td>
                     {/each}
@@ -922,7 +922,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* El prompt mejorado con el que se creó la imagen, bajo el que escribió la persona. */
+  /* El prompt mejorado o traducido con el que se creó la imagen, bajo el que escribió la persona. */
   td.largo .mejorado {
     display: block;
     margin-top: 0.35rem;

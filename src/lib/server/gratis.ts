@@ -23,7 +23,8 @@ export const TOPE_DIARIO_POR_OMISION = 100;
 export const TOPE_DIARIO_MAXIMO = 10_000;
 // Consultas a OpenAI de quien no tiene cuenta: por visitante (de por vida), por conexión al día y, para
 // todos juntos, tantas veces el tope diario de imágenes. Cada imagen hace dos (clasificar y estilos), o
-// tres con la bandera «Mejorar el prompt con OpenAI» prendida para todos; las de un visitante crecen
+// tres con «Mejorar el prompt con OpenAI» o «Traducir el prompt al inglés» prendida para todos (nunca las
+// dos consultas en la misma imagen); las de un visitante crecen
 // con sus imágenes, con margen para reintentos.
 const CONSULTAS_POR_IMAGEN_PROPIA = 6;
 const CONSULTAS_POR_IP_AL_DIA = 45;
