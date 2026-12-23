@@ -9,6 +9,8 @@ import { apartar, CuotaAgotada, type Aparta } from './freno';
 // Si un Space cambia su código, aquí hay que cambiarlo también.
 export const APARTA = {
 	instantid: { segundos: 90, gasta: 1 },
+	// El Space de dos caras pide 80 s (120 con el 1.5): después de la imagen redibuja cada cara aparte.
+	instantidDuo: { segundos: 120, gasta: 1 },
 	pulid: { segundos: 90, gasta: 1 },
 	flux2: { segundos: 150, gasta: 2 },
 	flux2Fotos: { segundos: 196, gasta: 2 },
@@ -235,7 +237,8 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token:
 // `cara2` (prueba «Face ID: dos caras»): la foto de una segunda persona. Solo la entiende el Space de
 // dos caras (FACEID_DUO_SPACE), que la recibe como un dato más, al final: pone a la de `cara` donde está
 // la cara izquierda de la foto de pose y a la de `cara2` donde está la derecha, y avisa si en la pose no
-// se ven dos caras. Aparta lo mismo: su código pide la misma duración de GPU.
+// se ven dos caras. Aparta más que los demás (APARTA.instantidDuo): después de la imagen completa redibuja
+// cada cara aparte, agrandada, y la pega, así que su código pide más duración de GPU.
 export async function faceid(
 	cara: Blob,
 	pose: Blob,
@@ -263,7 +266,7 @@ export async function faceid(
 		false, // enable_LCM
 		true, // enhance_face_region
 		...(cara2 ? [handle_file(cara2)] : []) // face2_image_path
-	], APARTA.instantid);
+	], cara2 ? APARTA.instantidDuo : APARTA.instantid);
 	const base = ((await cliente(src, token)).config?.root || '').replace(/\/+$/, '');
 	const url = urlDeArchivo(datos?.[0], base);
 	if (!url) throw new Error('El Space no devolvió una imagen');
