@@ -5,7 +5,7 @@ import { MAX_PROMPT, OPENAI_API_KEY, OPENAI_MODEL } from './config';
 
 const URL_OPENAI = 'https://api.openai.com/v1/responses';
 
-const INSTRUCCIONES_CLASIFICAR = `Eres un clasificador estricto de múltiples etiquetas.
+export const INSTRUCCIONES_CLASIFICAR = `Eres un clasificador estricto de múltiples etiquetas.
 Clasifica el prompt de imagen dado en estas categorías: text_heavy, normal, specific_character, explicit.
 Te explicaré cada categoría:
 - text_heavy: La imagen está compuesta principalmente por texto, como tipografía o texto de póster.
@@ -17,7 +17,7 @@ Devuelve SOLO json con campos {"labels":[], "reasons":[]}.
 Se permiten múltiples etiquetas.
 No incluyas nombres de personas reales en las razones; sé genérico como "menciona una celebridad específica".`;
 
-const INSTRUCCIONES_ESTILOS = `Eres un detector de estilos artísticos flexible y abierto.
+export const INSTRUCCIONES_ESTILOS = `Eres un detector de estilos artísticos flexible y abierto.
 Analiza el prompt dado y detecta CUALQUIER mención de estilos artísticos, técnicas, movimientos artísticos o referencias estilísticas.
 
 TIPOS DE ESTILOS A DETECTAR:

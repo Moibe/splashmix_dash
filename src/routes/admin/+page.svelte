@@ -8,6 +8,7 @@
   import PanelBanderas from '$lib/PanelBanderas.svelte'
   import PanelUsuarios from '$lib/PanelUsuarios.svelte'
   import PanelEstudio from '$lib/PanelEstudio.svelte'
+  import PanelProbador from '$lib/PanelProbador.svelte'
   import { anotarBanderasEnHistorial } from '$lib/estudio'
   import PanelLaboratorio from '$lib/PanelLaboratorio.svelte'
   import { leerBanderas, guardarBandera, leerUmbralesOferta, leerAmbienteCobro } from '$lib/banderas'
@@ -231,7 +232,7 @@
 
   async function cargar() {
     if (tablaId === 'tokens') return cargarTokens()
-    if (tablaId === 'banderas' || tablaId === 'usuarios' || tablaId === 'laboratorio' || tablaId === 'estudio') return cargarPanel()
+    if (tablaId === 'banderas' || tablaId === 'usuarios' || tablaId === 'laboratorio' || tablaId === 'estudio' || tablaId === 'probador') return cargarPanel()
     const turno = ++pedido
     cargando = true
     try {
@@ -279,6 +280,11 @@
   const leerLaboratorio = () => getJSON('/admin/laboratorio')
   const aplicarModeloLab = (casilla, modelo) => postJSON('/admin/laboratorio', { casilla, modelo })
   const reiniciarCasillaLab = (casilla) => postJSON('/admin/laboratorio', { casilla, accion: 'reiniciar' })
+
+  // Lo que la pestaña "Probador" le pide al servidor: con qué modelo e instrucciones se prueba, y lo
+  // que contestan el clasificador y el detector de estilos a cada prompt.
+  const leerProbador = () => getJSON('/admin/probador')
+  const probarClasificadores = (prompts, veces) => postJSON('/admin/probador', { prompts, veces })
 
   function cerrarEditorCuotas(huboCambios) {
     editandoCuotas = false
@@ -402,13 +408,14 @@
             <button class="pestana" class:activa={tablaId === 'banderas'} onclick={() => cambiarTabla('banderas')}>Banderas</button>
             <button class="pestana" class:activa={tablaId === 'laboratorio'} onclick={() => cambiarTabla('laboratorio')}>Laboratorio</button>
             <button class="pestana" class:activa={tablaId === 'estudio'} onclick={() => cambiarTabla('estudio')}>Estudio</button>
+            <button class="pestana" class:activa={tablaId === 'probador'} onclick={() => cambiarTabla('probador')}>Probador</button>
           </div>
           {#if tablaId === 'tokens'}
             <div class="acciones">
               <button class="boton" disabled={!tokens || cargando} onclick={() => (editandoCuotas = true)}>Editar cuotas</button>
               <button class="boton secundario" disabled={cargando} onclick={cargarTokens}>Actualizar</button>
             </div>
-          {:else if tablaId === 'estudio'}
+          {:else if tablaId === 'estudio' || tablaId === 'probador'}
             <div class="acciones"></div>
           {:else if tablaId === 'banderas' || tablaId === 'laboratorio'}
             <div class="acciones">
@@ -579,6 +586,8 @@
           </div>
         {:else if tablaId === 'estudio'}
           <PanelEstudio bind:ocupado={panelOcupado} />
+        {:else if tablaId === 'probador'}
+          <PanelProbador leer={leerProbador} probar={probarClasificadores} bind:ocupado={panelOcupado} />
         {:else if tablaId === 'laboratorio'}
           {#if vueltaPanel === 0}
             <div class="vacio">Cargando…</div>

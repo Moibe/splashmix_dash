@@ -5,6 +5,7 @@ import { dbQuota } from './firebaseQuota'
 import { precioDePais } from './precios'
 import { apuntarCompra, medirIrAPagar } from './analitica'
 import { proveedores, process_cost } from './proveedores'
+import { anotacionDe } from './tipoPrompt'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -735,24 +736,9 @@ export async function registrarGeneracionEnAPI(user, prompt, seed, proveedor, cl
       }
     }
 
-    // Construir prompt_type y prompt_eval basado en clasificación
-    let prompt_type = 'clasificador inactivo'
-    let prompt_eval = null
-    if (classification && classification.ok && classification.labels && classification.labels.length > 0) {
-      // Orden predefinido para consistencia en búsquedas
-      const labelOrder = ['explicit', 'specific_character', 'text_heavy', 'normal']
-      let sortedLabels = classification.labels.sort((a, b) => 
-        labelOrder.indexOf(a) - labelOrder.indexOf(b)
-      )
-      
-      // Si hay múltiples labels y uno es "normal", removerlo (no es necesario acompañado de otros)
-      if (sortedLabels.length > 1) {
-        sortedLabels = sortedLabels.filter(label => label !== 'normal')
-      }
-      
-      prompt_type = sortedLabels.join(', ')
-      prompt_eval = (classification.reasons && classification.reasons.length > 0) ? classification.reasons[0] : null
-    }
+    // Cómo se anota lo que dijo el clasificador (columna «Tipo» y su motivo): lo decide tipoPrompt.js,
+    // que también usa el probador de /admin.
+    const { tipo: prompt_type, motivo: prompt_eval } = anotacionDe(classification)
 
     const payload = {
       uid: user.uid,
