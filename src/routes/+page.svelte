@@ -260,6 +260,9 @@
   let estadoCaravaggio = 'sin estilo agregado' // Rastrear si se agregó Caravaggio
   let lastClassification = null // Almacenar clasificación para usar en registro de API
   let lastEstilos = [] // Almacenar estilos detectados para usar en registro
+  // Número de la imagen en curso: lo que el clasificador o el detector de estilos contesten de una
+  // imagen anterior ya no se guarda como si fuera de esta.
+  let analisisEnCurso = 0
   let originalPrompt = '' // Almacenar prompt original sin modificaciones
   let showRating = $state(false) // Mostrar componente de calificación
   // Apagados por ahora (2026-12-04), quizá vuelvan: la calificación con estrellas y el recuadro
@@ -1088,6 +1091,13 @@
     mejora = null
     segundosFlux2 = null
     ampliadaComparada = null
+    // Lo que el clasificador y el detector de estilos digan de ESTA imagen. Se limpia aquí: antes, si
+    // alguno fallaba o no alcanzaba a contestar, la bitácora y los contadores (explícitos, personajes)
+    // se quedaban con lo de la imagen anterior.
+    const turnoAnalisis = ++analisisEnCurso
+    lastClassification = null
+    lastEstilos = []
+    estadoCaravaggio = 'sin estilo agregado'
     // Fuera del try: el catch también lo usa, para anotar el error en la bitácora.
     let cleanedPrompt = ''
     // Para la bitácora (también la de errores): cómo se mejoró el prompt de esta imagen y el texto que
@@ -1108,7 +1118,8 @@
             const { classifyPrompt, summarizeLabels } = m
             const cls = await classifyPrompt(textContent)
             if (cls.ok) {
-              lastClassification = cls // Guardar clasificación para usar en registro
+              // Guardar clasificación para usar en registro (si ya se está creando otra imagen, no es de esa)
+              if (turnoAnalisis === analisisEnCurso) lastClassification = cls
               const summary = summarizeLabels(cls.labels)
               toastClassification = $t('evaluation.promptType') + summary
               console.log('✅ Clasificación:', cls.labels, '| Razones:', cls.reasons)
@@ -1143,24 +1154,25 @@
             const estilosDetectados = await detectarEstilos(cleanedPrompt)
             console.log('🎨 Resultado de detección:', estilosDetectados)
             if (estilosDetectados.ok) {
-              lastEstilos = estilosDetectados.estilos // Guardar para usar en registro
+              // Guardar para usar en registro (si ya se está creando otra imagen, no son de esa)
+              if (turnoAnalisis === analisisEnCurso) lastEstilos = estilosDetectados.estilos
               console.log('💾 lastEstilos guardado:', lastEstilos)
               if (estilosDetectados.estilos.length > 0) {
                 toastEstilos = $t('evaluation.styles') + estilosDetectados.estilos.join(', ')
                 console.log('✅ Estilos encontrados:', estilosDetectados.estilos)
-                estadoCaravaggio = 'sin estilo agregado' // El usuario escribió el estilo, no fue automático
+                if (turnoAnalisis === analisisEnCurso) estadoCaravaggio = 'sin estilo agregado' // El usuario escribió el estilo, no fue automático
               } else {
                 toastEstilos = $t('evaluation.noStyles')
                 console.log('ℹ️ Sin estilos detectados')
                 // Si no hay estilos, 50% de probabilidad de agregar "al estilo Caravaggio"
                 if (Math.random() < 0.5) {
                   cleanedPrompt = cleanedPrompt + ' al estilo Caravaggio'
-                  estadoCaravaggio = 'Caravaggio'
+                  if (turnoAnalisis === analisisEnCurso) estadoCaravaggio = 'Caravaggio'
                   toastCaravaggio = $t('evaluation.caravaggioDynamic')
                   console.log('🎨 Estilo automático agregado: Caravaggio')
                   console.log('📝 Prompt modificado:', cleanedPrompt)
                 } else {
-                  estadoCaravaggio = 'sin estilo agregado'
+                  if (turnoAnalisis === analisisEnCurso) estadoCaravaggio = 'sin estilo agregado'
                   toastCaravaggio = $t('evaluation.noAutoStyle')
                   console.log('ℹ️ Sin estilo Caravaggio agregado (probabilidad no cumplida)')
                 }
