@@ -129,14 +129,10 @@
   // Prueba «Face ID: dos caras» (bandera del mismo nombre, solo administradores): se puede subir además
   // la foto de otra persona. El InstantID de siempre solo sabe poner una cara; la segunda la usa el
   // recuadro «InstantID · dos caras» (el mismo InstantID con un cambio para dos personas, en un Space
-  // aparte) y, si están prendidos, los de FLUX.2 y FLUX.3 Image, que reciben entonces tres fotos.
+  // aparte). Los demás recuadros no la reciben.
   let uploadedFace2 = $state(null)
   let dosCaras = $derived(esAdmin && avisos.faceid_dos_caras === true)
   let conSegunda = $derived(dosCaras && uploadedFace2 !== null)
-  // Los FLUX que también la usarían, de los que están prendidos.
-  let fluxDeDos = $derived(
-    dosCaras ? [avisos.faceid_flux2 === true && 'FLUX.2', avisos.faceid_flux3_pro === true && 'FLUX.3 Image'].filter(Boolean) : []
-  )
   // Si la generación en curso pidió el InstantID de dos caras (false si la segunda cara se subió después
   // de darle a crear: esa vuelta ya no lo va a pedir).
   let duoEnCurso = $state(false)
@@ -151,9 +147,6 @@
         : null)
   )
   let recuadrosFaceid = $derived(1 + [tarjetaDuo, tarjetaPulid, tarjetaFlux2, tarjetaKlein, tarjetaPro, tarjetaRealvis].filter(Boolean).length + tarjetasLab.length)
-  // Si un recuadro es de dos caras: el que ya se pidió, según lo que se le mandó; el vacío, según lo
-  // que se le mandaría ahora.
-  const esDeDos = (c) => (c.vuelta ? c.modo === 'dos_caras' : conSegunda)
   // Los modelos y cuántas casillas hay se vuelven a leer al regresar a la página, por si se cambiaron en
   // /admin o se suspendió alguna.
   let hayLab = $derived(casillasLab > 0)
@@ -833,7 +826,7 @@
       console.log(`✅ Blob facial creado: ${faceBlob.size} bytes (${faceBlob.type})`)
       console.log(`✅ Blob de pose creado: ${poseBlob.size} bytes (${poseBlob.type})`)
 
-      // Prueba «Face ID: dos caras»: la segunda cara solo va a los recuadros que saben usarla.
+      // Prueba «Face ID: dos caras»: la segunda cara solo va al recuadro «InstantID · dos caras».
       let face2Blob = null
       if (compararDuo) {
         const segunda = await (await fetch(segundaFoto)).blob()
@@ -869,9 +862,9 @@
 
       // Las de la comparación salen a la par.
       if (compararDuo && face2Blob) lanzarFaceidComparada('duo', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla, cara2: face2Blob })
-      if (compararPro) lanzarFaceidComparada('pro', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose, cara2: face2Blob })
+      if (compararPro) lanzarFaceidComparada('pro', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose })
       if (compararPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), sugerida)
-      if (compararFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), sugerida, { cara2: face2Blob })
+      if (compararFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), sugerida)
       if (compararKlein) lanzarFaceidComparada('klein', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose })
       if (compararRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla })
       if (compararLab) {
@@ -969,9 +962,8 @@
 
   // Face ID: la misma petición con otro modelo ('pulid', 'flux2', 'realvis' o 'lab'), con las mismas
   // fotos y la misma cuenta sugerida. `extra`: la semilla compartida de los InstantID; para 'lab', la casilla (desde 1); para 'klein' y 'pro', la proporción de la pose;
-  // para 'duo', 'flux2' y 'pro', `cara2`: la segunda cara de la prueba «Face ID: dos caras», si se subió.
+  // para 'duo', `cara2`: la segunda cara de la prueba «Face ID: dos caras».
   function lanzarFaceidComparada(modelo, cara, pose, prompt, sugerida, extra = {}) {
-    const modo = extra.cara2 ? 'dos_caras' : null
     const llamada = () => {
       const datos = new FormData()
       datos.append('cara', cara, 'face.png')
@@ -992,14 +984,14 @@
     }
     if (modelo === 'pulid') lanzarComparada('PuLID-FLUX', llamada, null, () => faceComparaPulid, (v) => (faceComparaPulid = v))
     else if (modelo === 'realvis') lanzarComparada('InstantID + RealVisXL', llamada, null, () => faceComparaRealvis, (v) => (faceComparaRealvis = v))
-    else if (modelo === 'duo') lanzarComparada('InstantID · dos caras', llamada, modo, () => faceComparaDuo, (v) => (faceComparaDuo = v))
+    else if (modelo === 'duo') lanzarComparada('InstantID · dos caras', llamada, null, () => faceComparaDuo, (v) => (faceComparaDuo = v))
     else if (modelo === 'lab') {
       const i = extra.casilla - 1
       lanzarComparada(`Laboratorio ${extra.casilla}`, llamada, null, () => faceComparaLab[i], (v) => (faceComparaLab[i] = v))
     }
-    else if (modelo === 'pro') lanzarComparada('FLUX.3 Image (Face ID)', llamada, modo, () => faceComparaPro, (v) => (faceComparaPro = v))
+    else if (modelo === 'pro') lanzarComparada('FLUX.3 Image (Face ID)', llamada, null, () => faceComparaPro, (v) => (faceComparaPro = v))
     else if (modelo === 'klein') lanzarComparada('FLUX.3 Klein (Face ID)', llamada, null, () => faceComparaKlein, (v) => (faceComparaKlein = v))
-    else lanzarComparada('FLUX.2 (Face ID)', llamada, modo, () => faceComparaFlux2, (v) => (faceComparaFlux2 = v))
+    else lanzarComparada('FLUX.2 (Face ID)', llamada, null, () => faceComparaFlux2, (v) => (faceComparaFlux2 = v))
   }
 
   // El título del recuadro de una casilla: con el modelo que dijo tener cargado (antes de generar, el que
@@ -3394,7 +3386,7 @@
           />
         </div>
         <p class="segunda-nota">
-          La usa el recuadro «InstantID · dos caras»{fluxDeDos.length ? `, y también ${fluxDeDos.join(' y ')}` : ''}. En la foto de pose deben verse dos caras: la persona de la primera foto queda donde está la de la izquierda y esta, donde está la de la derecha. La imagen de siempre y los demás recuadros solo usan la primera cara.
+          La usa el recuadro «InstantID · dos caras». En la foto de pose deben verse dos caras: la persona de la primera foto queda donde está la de la izquierda y esta, donde está la de la derecha. La imagen de siempre y los demás recuadros solo usan la primera cara.
         </p>
         {#if uploadedFace2}
           <button type="button" class="segunda-quitar" onclick={() => (uploadedFace2 = null)}>Quitar la segunda cara</button>
@@ -3477,11 +3469,7 @@
       <p class="comparacion-modo">
         {tarjetaPulid ? 'PuLID solo usa la foto de la cara.' : ''}
         {tarjetaDuo ? '«InstantID · dos caras» es el mismo InstantID con un cambio para poner a dos personas: la de la primera foto donde está la cara izquierda de la foto de pose y la de la segunda, donde está la derecha.' : ''}
-        {#if conSegunda && fluxDeDos.length}
-          {fluxDeDos.join(' y ')} {fluxDeDos.length > 1 ? 'reciben' : 'recibe'} tres fotos (cara, segunda cara y pose) y, tras tu prompt, la indicación de poner a las dos personas, la de la primera foto a la izquierda. Los demás recuadros usan solo la primera cara.
-        {:else}
-          {tarjetaFlux2 || tarjetaKlein || tarjetaPro ? 'Los FLUX.2 y FLUX.3 reciben las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
-        {/if}
+        {tarjetaFlux2 || tarjetaKlein || tarjetaPro ? 'Los FLUX.2 y FLUX.3 reciben las dos fotos y, tras tu prompt, la indicación de tomar la persona de la primera y la pose de la segunda.' : ''}
         {tarjetaRealvis ? 'InstantID + RealVisXL es el mismo InstantID con otro modelo base.' : ''}
         {tarjetasLab.length ? 'Cada «Lab» es el mismo InstantID con el modelo base de su casilla.' : ''}
         {tarjetaRealvis || tarjetasLab.length || tarjetaDuo ? 'Todos los InstantID usan la misma semilla.' : ''}
@@ -3520,13 +3508,13 @@
         {@render comparada(c, tituloLab(c, i), `lab${i + 1}`, '')}
       {/each}
       {#if tarjetaFlux2}
-        {@render comparada(tarjetaFlux2, esDeDos(tarjetaFlux2) ? 'FLUX.2 [dev] · dos caras' : 'FLUX.2 [dev]', 'flux2-faceid', '')}
+        {@render comparada(tarjetaFlux2, 'FLUX.2 [dev]', 'flux2-faceid', '')}
       {/if}
       {#if tarjetaKlein}
         {@render comparada(tarjetaKlein, 'FLUX.3 Klein', 'klein-faceid', '')}
       {/if}
       {#if tarjetaPro}
-        {@render comparada(tarjetaPro, esDeDos(tarjetaPro) ? 'FLUX.3 Image (fal.ai) · dos caras' : 'FLUX.3 Image (fal.ai)', 'pro-faceid', '')}
+        {@render comparada(tarjetaPro, 'FLUX.3 Image (fal.ai)', 'pro-faceid', '')}
       {/if}
     </div>
     {/if}

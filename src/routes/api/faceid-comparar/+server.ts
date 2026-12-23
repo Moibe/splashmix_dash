@@ -18,9 +18,8 @@ import { exigirAdmin } from '$lib/server/sesion';
 // recibe las dos fotos y la `proporcion`, pero lo genera fal.ai y lo paga FAL_KEY, no esa cuota.
 // `cara2` (prueba «Face ID: dos caras»): la foto de otra persona. 'duo' es el InstantID de dos caras
 // (FACEID_DUO_SPACE): la exige, y pone a la de `cara` donde está la cara izquierda de la foto de pose y a
-// la de `cara2` donde está la derecha, con la misma `seed` que los demás InstantID. Para 'flux2' y 'pro'
-// es opcional: con ella reciben tres fotos (cara, segunda cara y pose) y la indicación de poner a las dos
-// personas. A los demás modelos no se les pasa.
+// la de `cara2` donde está la derecha, con la misma `seed` que los demás InstantID. A los demás modelos
+// no se les pasa: siguen con una sola cara.
 const TAREAS = { pulid: 'faceid_pulid', flux2: 'faceid_flux2', klein: 'faceid_klein', realvis: 'faceid_realvis', lab: 'faceid_lab', duo: 'faceid_duo' } as const;
 
 export async function POST({ request }) {
@@ -50,14 +49,15 @@ export async function POST({ request }) {
 		error(413, { message: 'Imagen demasiado grande (máximo 10 MB)', motivo: 'imagen' });
 	}
 	if (modelo === 'duo' && !segunda) error(400, { message: 'Falta la segunda cara', motivo: 'imagen' });
-	const cara2 = segunda && (modelo === 'flux2' || modelo === 'pro' || modelo === 'duo') ? segunda : null;
+	// Solo el InstantID de dos caras la usa.
+	const cara2 = modelo === 'duo' ? segunda : null;
 	const dosCaras = cara2 ? ' (dos caras)' : '';
 	if (modelo === 'pro') {
 		const inicio = Date.now();
 		try {
-			const resultado = await faceidFlux3Pro(cara, pose, prompt, Number(form.get('proporcion')), cara2);
+			const resultado = await faceidFlux3Pro(cara, pose, prompt, Number(form.get('proporcion')));
 			const segundos = (Date.now() - inicio) / 1000;
-			console.info(`[faceid_flux3pro] ok con fal.ai en ${segundos.toFixed(1)}s${dosCaras}`);
+			console.info(`[faceid_flux3pro] ok con fal.ai en ${segundos.toFixed(1)}s`);
 			return json({ ...resultado, segundos });
 		} catch (e) {
 			if (isHttpError(e)) throw e; // falta FAL_KEY
@@ -77,7 +77,7 @@ export async function POST({ request }) {
 
 	const generar = (token: string) => {
 		if (modelo === 'pulid') return faceidPulid(cara, prompt, token);
-		if (modelo === 'flux2') return faceidFlux2(cara, pose, prompt, token, cara2);
+		if (modelo === 'flux2') return faceidFlux2(cara, pose, prompt, token);
 		if (modelo === 'klein') return faceidKlein(cara, pose, prompt, token, Number(form.get('proporcion')));
 		if (modelo === 'duo') return faceid(cara, pose, prompt, seed, token, FACEID_DUO_SPACE(), cara2);
 		return faceid(cara, pose, prompt, seed, token, space ?? FACEID_REALVIS_SPACE());
