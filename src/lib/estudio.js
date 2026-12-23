@@ -44,7 +44,7 @@ function llegada() {
 }
 
 // Del documento del usuario, lo que sirve para el estudio. Sin nombre ni correo.
-const CAMPOS_USUARIO = ['creditos', 'usos', 'ritmo', 'streak', 'explicit_counter', 'esta_hora', 'personaje_counter', 'country_ip', 'country_header', 'fecha_registro', 'ultimo_uso', 'action_call', 'lifetime', 'open_use', 'exento_oferta', 'enabled_faceid']
+const CAMPOS_USUARIO = ['creditos', 'usos', 'ritmo', 'streak', 'explicit_counter', 'esta_hora', 'counter_personaje', 'country_ip', 'country_header', 'fecha_registro', 'ultimo_uso', 'action_call', 'lifetime', 'open_use', 'exento_oferta', 'enabled_faceid']
 
 function delUsuario(d) {
   const salida = {}
