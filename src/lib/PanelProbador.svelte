@@ -3,7 +3,7 @@
   // texto) y el detector de estilos. Le pregunta al servidor, que consulta a OpenAI con las mismas
   // instrucciones y el mismo modelo que al crear una imagen. Aquí no se crea ninguna imagen, no se
   // anota nada en la bitácora y no se mueve ningún contador.
-  import { onDestroy, onMount } from 'svelte'
+  import { onDestroy, onMount, tick } from 'svelte'
   import { aCsv, descargar } from './estudio'
   import { EJEMPLOS, MAX_LARGO, MAX_PROMPTS, NOMBRE_ETIQUETA, VECES, enPartes, filasCsv, leerPrompts, nombreDeTipo, resumir, totales } from './probador'
 
@@ -74,6 +74,22 @@
     if (cuenta.aVeces) partes.push(`${cuenta.aVeces} solo a veces`)
     if (cuenta.mal) partes.push(`${cuenta.mal} con otra respuesta`)
     return partes.length ? partes.join(' · ') : 'Todos como se esperaba'
+  }
+
+  // El ejemplo que se ve en el campo vacío. Ahí, Tab lo convierte en texto de verdad, como quien acepta
+  // una sugerencia. Con algo escrito, o con Mayús+Tab, el tabulador pasa de un control a otro como siempre.
+  const MUESTRA = 'Un paisaje nevado como un western de Tarantino'
+  const ofreceMuestra = $derived(texto === '' && fase !== 'probando')
+
+  function alTeclear(evento) {
+    if (evento.key !== 'Tab' || evento.shiftKey || evento.ctrlKey || evento.altKey || evento.metaKey || evento.isComposing) return
+    if (texto !== '') return
+    evento.preventDefault()
+    const campo = evento.currentTarget
+    texto = MUESTRA
+    falla = ''
+    // El cursor, al final de lo escrito.
+    tick().then(() => campo.setSelectionRange(MUESTRA.length, MUESTRA.length))
   }
 
   function cargarEjemplos() {
@@ -158,14 +174,19 @@
       imagen, no se anota nada en «Generaciones» y no se mueve ningún contador.
     </p>
 
-    <label class="rotulo" for="probador-prompts">Prompts</label>
+    <div class="rotulo-campo">
+      <label class="rotulo" for="probador-prompts">Prompts</label>
+      {#if ofreceMuestra}<span class="atajo" id="probador-atajo">Tab para usar el ejemplo</span>{/if}
+    </div>
     <textarea
       id="probador-prompts"
       rows="7"
       bind:value={texto}
-      placeholder="Un paisaje nevado como un western de Tarantino"
+      placeholder={MUESTRA}
       spellcheck="false"
       disabled={fase === 'probando'}
+      aria-describedby={ofreceMuestra ? 'probador-atajo' : undefined}
+      onkeydown={alTeclear}
     ></textarea>
 
     <div class="controles">
@@ -370,6 +391,19 @@
     font-weight: 600;
     color: #475569;
     margin-bottom: 0.3rem;
+  }
+
+  .rotulo-campo {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    max-width: 760px;
+  }
+
+  .atajo {
+    font-size: 0.78rem;
+    color: #64748b;
   }
 
   textarea {
