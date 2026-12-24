@@ -17,6 +17,14 @@ Devuelve SOLO json con campos {"labels":[], "reasons":[]}.
 Se permiten múltiples etiquetas.
 No incluyas nombres de personas reales en las razones; sé genérico como "menciona una celebridad específica".`;
 
+// La variante que además dice quién: las mismas reglas, palabra por palabra, y un dato más en la
+// respuesta (`characters`). La página la usa con la bandera avisos.clasificar_personajes; antes de
+// prenderla se puede probar en /admin → «Probador», que corre cualquiera de las dos.
+export const INSTRUCCIONES_CLASIFICAR_PERSONAJES =
+	INSTRUCCIONES_CLASIFICAR.replace('{"labels":[], "reasons":[]}', '{"labels":[], "reasons":[], "characters":[]}') +
+	`
+En "characters" pon el nombre de cada personaje específico que aparecería en la imagen: los mismos que cuentan para specific_character. Uno por elemento, en el orden en que se mencionan y sin repetir. Si no hay ninguno, deja la lista vacía. En esta lista sí van los nombres, también los de personas reales.`;
+
 export const INSTRUCCIONES_ESTILOS = `Eres un detector de estilos artísticos flexible y abierto.
 Analiza el prompt dado y detecta CUALQUIER mención de estilos artísticos, técnicas, movimientos artísticos o referencias estilísticas.
 
@@ -143,14 +151,38 @@ async function consultar(instrucciones: string, prompt: string, esperaMs = 30_00
 	return [jsonDeTexto(textoDeRespuesta(await r.json())), null];
 }
 
-export async function clasificar(prompt: string) {
-	const [datos, err] = await consultar(INSTRUCCIONES_CLASIFICAR, prompt);
+// Hasta cuántos personajes se toman de un prompt, y lo más largo que puede ser un nombre.
+const MAX_PERSONAJES = 8;
+const MAX_NOMBRE = 60;
+
+// Los nombres que dio el clasificador, limpios: solo textos, sin vacíos ni repetidos, y sin comas
+// (en la bitácora van juntos, separados por comas).
+function nombres(lista: unknown): string[] {
+	if (!Array.isArray(lista)) return [];
+	const vistos = new Set<string>();
+	const salida: string[] = [];
+	for (const elemento of lista) {
+		if (typeof elemento !== 'string') continue;
+		const nombre = elemento.replace(/[,\s]+/g, ' ').trim().slice(0, MAX_NOMBRE).trim();
+		const clave = nombre.toLowerCase();
+		if (!nombre || vistos.has(clave)) continue;
+		vistos.add(clave);
+		salida.push(nombre);
+		if (salida.length === MAX_PERSONAJES) break;
+	}
+	return salida;
+}
+
+// Con `personajes` se le pide además el nombre de cada personaje (`characters`). Sin él, la consulta
+// a OpenAI es la de siempre y `characters` va vacío.
+export async function clasificar(prompt: string, { personajes = false }: { personajes?: boolean } = {}) {
+	const [datos, err] = await consultar(personajes ? INSTRUCCIONES_CLASIFICAR_PERSONAJES : INSTRUCCIONES_CLASIFICAR, prompt);
 	if (err || !datos || !Array.isArray(datos.labels)) {
-		return { ok: false, labels: [], reasons: [], error: err || 'Respuesta inválida' };
+		return { ok: false, labels: [], reasons: [], characters: [] as string[], error: err || 'Respuesta inválida' };
 	}
 	const labels = (datos.labels as unknown[]).filter((e): e is string => typeof e === 'string' && ETIQUETAS.has(e));
 	const reasons = Array.isArray(datos.reasons) ? datos.reasons.slice(0, 3) : [];
-	return { ok: true, labels, reasons };
+	return { ok: true, labels, reasons, characters: personajes ? nombres(datos.characters) : [] };
 }
 
 // Lo común de mejorar y traducir: el prompt que da OpenAI. Con { ok: false } la página crea con el

@@ -13,6 +13,7 @@ import { exigirUsuario } from '$lib/server/sesion';
 // anotan sin correo y con el nombre "Sin cuenta", y solo unas cuantas por visitante.
 // `mejora` y `prompt_mejorado`: cómo se mejoró el prompt antes de crear y el texto que dio OpenAI
 // (ver $lib/mejora.js); `prompt` es siempre lo que escribió la persona.
+// `personajes`: los que nombró el clasificador ("Goku, Vegeta"), cuando se le pregunta cuáles son.
 export async function POST({ request }) {
 	const { uid, email, anonimo } = await exigirUsuario(request, { anonimo: true });
 	if (anonimo) limitarRegistros(db, uid);
@@ -29,6 +30,7 @@ export async function POST({ request }) {
 			prompt: texto(d.prompt, 4000),
 			promptType: texto(d.prompt_type, 255),
 			promptEval: texto(d.prompt_eval, 500),
+			personajes: texto(d.personajes, 500),
 			estilo: texto(d.estilo, 500),
 			estiloAgregado: texto(d.estilo_agregado, 255),
 			proveedor: texto(d.proveedor, 40),

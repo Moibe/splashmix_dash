@@ -1,0 +1,1 @@
+ALTER TABLE `creacion` ADD `personajes` text;

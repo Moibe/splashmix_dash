@@ -10,8 +10,9 @@ export async function GET({ request }) {
 	return json(estadoProbador());
 }
 
-// { prompts: string[], veces } → por cada prompt, lo que contestaron el clasificador y el detector de
-// estilos en cada intento, con lo que tardaron. No crea imágenes ni anota en la bitácora.
+// { prompts: string[], veces, personajes? } → por cada prompt, lo que contestaron el clasificador y el
+// detector de estilos en cada intento, con lo que tardaron. Con `personajes: true` se prueba el
+// clasificador que además dice cuáles personajes. No crea imágenes ni anota en la bitácora.
 export async function POST({ request }) {
 	await exigirAdmin(request);
 	const datos = await leerJson(request);
@@ -23,9 +24,12 @@ export async function POST({ request }) {
 	if (!Array.isArray(lista) || lista.length === 0 || lista.length * veces > MAX_INTENTOS) {
 		error(400, { message: `Cada petición prueba de 1 a ${MAX_INTENTOS} intentos (prompts × veces)`, motivo: 'formato' });
 	}
+	if (datos.personajes !== undefined && typeof datos.personajes !== 'boolean') {
+		error(400, { message: '«personajes» es sí o no', motivo: 'formato' });
+	}
 	const prompts = lista.map(validarPrompt);
 	const inicio = Date.now();
-	const respuesta = await probar(prompts, veces);
-	console.info(`[probador] ${prompts.length} prompt(s) × ${veces} en ${((Date.now() - inicio) / 1000).toFixed(1)}s`);
+	const respuesta = await probar(prompts, veces, datos.personajes === true);
+	console.info(`[probador] ${prompts.length} prompt(s) × ${veces}${datos.personajes === true ? ' (con personajes)' : ''} en ${((Date.now() - inicio) / 1000).toFixed(1)}s`);
 	return json(respuesta);
 }

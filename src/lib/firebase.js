@@ -5,7 +5,7 @@ import { dbQuota } from './firebaseQuota'
 import { precioDePais } from './precios'
 import { apuntarCompra, medirIrAPagar } from './analitica'
 import { proveedores, process_cost } from './proveedores'
-import { anotacionDe } from './tipoPrompt'
+import { anotacionDe, personajesDe } from './tipoPrompt'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -752,6 +752,7 @@ export async function registrarGeneracionEnAPI(user, prompt, seed, proveedor, cl
       ritmo: ritmo,
       prompt_type: prompt_type,
       prompt_eval: prompt_eval,
+      personajes: personajesDe(classification),
       estilo: (Array.isArray(estilos) && estilos.length > 0) ? estilos.join(', ') : null,
       estilo_agregado: estadoCaravaggio,
       mejora: mejora?.como ?? null,

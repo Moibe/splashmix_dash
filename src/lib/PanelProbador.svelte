@@ -4,11 +4,12 @@
   // instrucciones y el mismo modelo que al crear una imagen. Aquí no se crea ninguna imagen, no se
   // anota nada en la bitácora y no se mueve ningún contador.
   import { onDestroy, onMount, tick } from 'svelte'
+  import { escucharAvisos } from './banderas'
   import { aCsv, descargar } from './estudio'
   import { EJEMPLOS, MAX_LARGO, MAX_PROMPTS, NOMBRE_ETIQUETA, VECES, enPartes, filasCsv, leerPrompts, nombreDeTipo, resumir, totales } from './probador'
 
-  // leer(): { modelo, conClave, maxIntentos, instrucciones: { clasificar, estilos } }
-  // probar(prompts, veces): { modelo, conClave, resultados: [{ prompt, clasificacion: [...], estilos: [...] }] }
+  // leer(): { modelo, conClave, maxIntentos, instrucciones: { clasificar, clasificarPersonajes, estilos } }
+  // probar(prompts, veces, personajes): { modelo, conClave, resultados: [{ prompt, clasificacion: [...], estilos: [...] }] }
   let { leer, probar, ocupado = $bindable(false) } = $props()
 
   let texto = $state('')
@@ -26,12 +27,30 @@
   let corrida = 0
   // Las veces con que se llenó la tabla: «Repetir» pregunta igual aunque el selector haya cambiado después.
   let vecesDeLaTabla = 1
+  // Qué clasificador se prueba: el de solo etiquetas o el que además dice cuáles personajes.
+  let conPersonajes = $state(false)
+  // Con cuál se llenó la tabla: de eso dependen la columna «Personajes», «Repetir» y el CSV.
+  let personajesDeLaTabla = $state(false)
+  // Cuál usa la página en este momento (bandera «Guardar cuál personaje aparece»). null = aún no se sabe.
+  let enPagina = $state(null)
+  // Mientras la persona no mueva el selector, se queda en el que usa la página.
+  let eligio = false
+  let dejarDeEscuchar = null
+
+  function elegir(valor) {
+    eligio = true
+    conPersonajes = valor
+  }
 
   $effect(() => {
     ocupado = fase === 'probando'
   })
 
   onMount(async () => {
+    dejarDeEscuchar = escucharAvisos((avisos) => {
+      enPagina = avisos.clasificar_personajes === true
+      if (!eligio && fase !== 'probando') conPersonajes = enPagina
+    })
     try {
       servidor = await leer()
       modelo = servidor?.modelo ?? ''
@@ -42,6 +61,7 @@
 
   onDestroy(() => {
     corrida++
+    dejarDeEscuchar?.()
   })
 
   const COLOR = { explicit: 'rojo', specific_character: 'azul', text_heavy: 'ambar', normal: 'gris' }
@@ -98,7 +118,7 @@
   }
 
   // Pregunta los prompts por tandas y le pasa a `guardar` las filas de cada tanda.
-  async function correr(prompts, vecesAhora, guardar) {
+  async function correr(prompts, vecesAhora, personajesAhora, guardar) {
     const turno = ++corrida
     detenida = false
     fase = 'probando'
@@ -107,7 +127,7 @@
     try {
       for (const parte of enPartes(prompts, vecesAhora, servidor?.maxIntentos ?? 10)) {
         if (detenida || turno !== corrida) break
-        const respuesta = await probar(parte, vecesAhora)
+        const respuesta = await probar(parte, vecesAhora, personajesAhora)
         if (turno !== corrida) return
         if (respuesta.conClave === false) {
           servidor = { ...(servidor ?? {}), conClave: false }
@@ -145,7 +165,8 @@
 
     filas = []
     vecesDeLaTabla = veces
-    await correr(leido.prompts, veces, (nuevas) => {
+    personajesDeLaTabla = conPersonajes
+    await correr(leido.prompts, veces, conPersonajes, (nuevas) => {
       filas = [...filas, ...nuevas]
     })
   }
@@ -156,13 +177,13 @@
     if (faltan.length === 0) return
     falla = ''
     aviso = ''
-    await correr(faltan, vecesDeLaTabla, (nuevas) => {
+    await correr(faltan, vecesDeLaTabla, personajesDeLaTabla, (nuevas) => {
       const porPrompt = new Map(nuevas.map((nueva) => [nueva.prompt, nueva]))
       filas = filas.map((f) => porPrompt.get(f.prompt) ?? f)
     })
   }
 
-  const bajar = () => descargar(`splashmix-probador-${hoy()}.csv`, aCsv(filasCsv(filas, modelo)))
+  const bajar = () => descargar(`splashmix-probador-${hoy()}.csv`, aCsv(filasCsv(filas, modelo, personajesDeLaTabla)))
 </script>
 
 <div class="panel">
@@ -190,12 +211,21 @@
     ></textarea>
 
     <div class="controles">
-      <div class="veces">
-        <span class="rotulo" id="probador-veces">Veces por prompt</span>
-        <div class="segmentos" role="group" aria-labelledby="probador-veces">
-          {#each VECES as n (n)}
-            <button type="button" class="segmento" class:activo={veces === n} aria-pressed={veces === n} disabled={fase === 'probando'} onclick={() => (veces = n)}>{n}</button>
-          {/each}
+      <div class="ajustes">
+        <div class="veces">
+          <span class="rotulo" id="probador-veces">Veces por prompt</span>
+          <div class="segmentos" role="group" aria-labelledby="probador-veces">
+            {#each VECES as n (n)}
+              <button type="button" class="segmento" class:activo={veces === n} aria-pressed={veces === n} disabled={fase === 'probando'} onclick={() => (veces = n)}>{n}</button>
+            {/each}
+          </div>
+        </div>
+        <div class="clasificador">
+          <span class="rotulo" id="probador-clasificador">Clasificador</span>
+          <div class="segmentos" role="group" aria-labelledby="probador-clasificador">
+            <button type="button" class="segmento" class:activo={!conPersonajes} aria-pressed={!conPersonajes} disabled={fase === 'probando'} onclick={() => elegir(false)}>Solo etiquetas</button>
+            <button type="button" class="segmento" class:activo={conPersonajes} aria-pressed={conPersonajes} disabled={fase === 'probando'} onclick={() => elegir(true)}>Etiquetas y personajes</button>
+          </div>
         </div>
       </div>
       <div class="botones">
@@ -212,6 +242,15 @@
       </div>
     </div>
     <p class="pista">Con 3 o 5 veces se ve si la respuesta cambia de un intento a otro. Cada intento son dos consultas a OpenAI.</p>
+    {#if enPagina !== null}
+      <p class="pista" id="probador-en-pagina">
+        {#if enPagina}
+          La página usa hoy el clasificador de «Etiquetas y personajes»: además de etiquetar, dice cuáles personajes. Se apaga en «Banderas» → «Guardar cuál personaje aparece».
+        {:else}
+          La página usa hoy el clasificador de «Solo etiquetas». El de «Etiquetas y personajes» dice además cuáles personajes; se prende en «Banderas» → «Guardar cuál personaje aparece».
+        {/if}
+      </p>
+    {/if}
 
     <div aria-live="polite">
       {#if sinClave}
@@ -277,6 +316,7 @@
             <th>#</th>
             <th>Prompt</th>
             <th>Tipo</th>
+            {#if personajesDeLaTabla}<th>Personajes</th>{/if}
             <th>Estilos</th>
             {#if hayEsperado}<th>Esperado</th>{/if}
             <th class="num">Tardó<span class="sub">tipo · estilos</span></th>
@@ -307,6 +347,18 @@
                   <div class="variante sin">Sin respuesta: {enPalabras(s.error)}{#if repetido}{' '}<span class="cuantas">×{s.veces}</span>{/if}</div>
                 {/each}
               </td>
+              {#if personajesDeLaTabla}
+                <td class="largo">
+                  {#each f.r.personajes as v (v.clave)}
+                    <div class="variante">
+                      {#if v.lista.length > 0}{v.lista.join(', ')}{:else}<span class="ninguno">ninguno</span>{/if}
+                      {#if repetido}<span class="cuantas">×{v.veces}</span>{/if}
+                    </div>
+                  {:else}
+                    <span class="ninguno">—</span>
+                  {/each}
+                </td>
+              {/if}
               <td class="largo">
                 {#each f.r.estilos as v (v.clave)}
                   <div class="variante">
@@ -350,8 +402,12 @@
   {#if servidor?.instrucciones}
     <details class="instrucciones">
       <summary>Ver las instrucciones que usan hoy{servidor.modelo ? ` (modelo ${servidor.modelo})` : ''}</summary>
-      <h3>Clasificador del prompt</h3>
+      <h3>Clasificador del prompt · solo etiquetas</h3>
       <pre>{servidor.instrucciones.clasificar}</pre>
+      {#if servidor.instrucciones.clasificarPersonajes}
+        <h3>Clasificador del prompt · etiquetas y personajes</h3>
+        <pre>{servidor.instrucciones.clasificarPersonajes}</pre>
+      {/if}
       <h3>Detector de estilos</h3>
       <pre>{servidor.instrucciones.estilos}</pre>
     </details>
@@ -360,6 +416,7 @@
   <div class="notas">
     <p><strong>Qué hace la página con cada etiqueta</strong>: «explícito» suma 1 al contador de explícitos del usuario, que es uno de los umbrales de la oferta de compra; «personaje» suma 1 a su contador de personajes; «texto» y «normal» solo quedan anotados. Cuando no se detecta ningún estilo, la página puede agregar «al estilo Caravaggio».</p>
     <p><strong>Tipo</strong> es lo que quedaría escrito en la columna «Tipo» de «Generaciones». Debajo va el motivo que dio el clasificador.</p>
+    <p><strong>Personajes</strong> sale al probar el clasificador de «Etiquetas y personajes»: los nombres que dio, separados por comas cuando son varios, como quedarían en la columna «Personajes» de «Generaciones».</p>
     <p><strong>Esperado</strong> solo sale en los ejemplos: es la respuesta que corresponde a la regla como está escrita hoy. Los de «a tu criterio» son casos que la regla no deja claros.</p>
     <p>Cada intento son dos consultas a OpenAI (clasificar y estilos); toda la lista de ejemplos, una vez, cuesta unos centavos.</p>
   </div>
@@ -445,6 +502,12 @@
   .botones {
     display: flex;
     gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .ajustes {
+    display: flex;
+    gap: 1.2rem;
     flex-wrap: wrap;
   }
 

@@ -103,8 +103,8 @@ function agrupar(intentos, claveDe, detalle) {
 
 const promedio = (numeros) => (numeros.length ? numeros.reduce((a, b) => a + b, 0) / numeros.length : null)
 
-// Los mismos estilos escritos en otro orden o con otras mayúsculas cuentan como la misma respuesta.
-const claveDeEstilos = (estilos) => estilos.map((e) => e.trim().toLowerCase()).sort().join(' | ')
+// Los mismos estilos (o personajes) escritos en otro orden o con otras mayúsculas cuentan como la misma respuesta.
+const claveDeLista = (lista) => lista.map((e) => e.trim().toLowerCase()).sort().join(' | ')
 
 // 'bien' si todos los intentos que contestaron dieron lo esperado, 'mal' si ninguno, 'a_veces' si unos sí.
 function nota(aciertos) {
@@ -128,7 +128,9 @@ export function resumir(resultado) {
     return { tipo, etiquetas: tipo ? tipo.split(', ') : [], motivo }
   })
   const sinTipo = agrupar(resultado.clasificacion.filter((i) => !i.ok), (i) => i.error || 'sin respuesta', (i) => ({ error: i.error || 'sin respuesta' }))
-  const estilos = agrupar(conEstilos, (i) => claveDeEstilos(i.estilos), (i) => ({ lista: i.estilos }))
+  const estilos = agrupar(conEstilos, (i) => claveDeLista(i.estilos), (i) => ({ lista: i.estilos }))
+  // Los nombres que dio el clasificador cuando se le pregunta cuáles personajes (si no, la lista va vacía).
+  const personajes = agrupar(conTipo, (i) => claveDeLista(i.characters ?? []), (i) => ({ lista: i.characters ?? [] }))
   const sinEstilos = agrupar(resultado.estilos.filter((i) => !i.ok), (i) => i.error || 'sin respuesta', (i) => ({ error: i.error || 'sin respuesta' }))
 
   const hayEstilo = conEstilos.map((i) => i.estilos.length > 0)
@@ -136,6 +138,7 @@ export function resumir(resultado) {
     ejemplo,
     tipos,
     sinTipo,
+    personajes,
     estilos,
     sinEstilos,
     // Entre los intentos que contestaron: ¿salió más de un «Tipo»?, ¿unas veces con estilo y otras sin?
@@ -172,8 +175,11 @@ export function totales(filas) {
 
 const siNo = (valor) => (valor === null || valor === undefined ? '' : valor ? 'si' : 'no')
 
-/** Una fila por intento, para el CSV: lo que contestó cada uno y, en los ejemplos, si era lo esperado. */
-export function filasCsv(filas, modelo) {
+/**
+ * Una fila por intento, para el CSV: lo que contestó cada uno y, en los ejemplos, si era lo esperado.
+ * `conPersonajes`: si se probó el clasificador que además dice cuáles personajes.
+ */
+export function filasCsv(filas, modelo, conPersonajes = false) {
   const salida = []
   for (const f of filas) {
     const ejemplo = f.r.ejemplo
@@ -189,6 +195,7 @@ export function filasCsv(filas, modelo) {
         tipo,
         etiquetas: c?.ok ? c.labels.join(', ') : '',
         motivo: c?.ok ? (anotacionDe(c).motivo ?? '') : '',
+        personajes: c?.ok ? (c.characters ?? []).join(', ') : '',
         estilos: e?.ok ? e.estilos.join(', ') : '',
         hay_estilo: siNo(hayEstilo),
         segundos_clasificador: c ? (c.ms / 1000).toFixed(2) : '',
@@ -200,6 +207,7 @@ export function filasCsv(filas, modelo) {
         estilo_esperado: siNo(ejemplo?.estilo),
         acierta_tipo: ejemplo && ejemplo.tipo !== null && c?.ok ? siNo(tipo === ejemplo.tipo) : '',
         acierta_estilo: ejemplo && ejemplo.estilo !== null && hayEstilo !== null ? siNo(hayEstilo === ejemplo.estilo) : '',
+        clasificador: conPersonajes ? 'etiquetas y personajes' : 'solo etiquetas',
         modelo: modelo ?? ''
       })
     }

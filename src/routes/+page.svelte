@@ -1116,7 +1116,8 @@
         import('$lib/openaiClassifier').then(async (m) => {
           try {
             const { classifyPrompt, summarizeLabels } = m
-            const cls = await classifyPrompt(textContent)
+            // Con la bandera «Guardar cuál personaje aparece», el clasificador dice además cuáles son.
+            const cls = await classifyPrompt(textContent, { personajes: avisos.clasificar_personajes === true })
             if (cls.ok) {
               // Guardar clasificación para usar en registro (si ya se está creando otra imagen, no es de esa)
               if (turnoAnalisis === analisisEnCurso) lastClassification = cls

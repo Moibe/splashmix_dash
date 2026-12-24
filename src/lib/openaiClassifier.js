@@ -12,20 +12,25 @@ import { postJSON } from './api'
 
 const PERMITIDAS = new Set(['text_heavy', 'normal', 'specific_character', 'explicit'])
 
-export async function classifyPrompt(prompt) {
+/**
+ * Con `personajes` (bandera avisos.clasificar_personajes) el clasificador dice además el nombre de
+ * cada personaje, en `characters`. Sin él se pide lo de siempre y `characters` va vacío.
+ */
+export async function classifyPrompt(prompt, { personajes = false } = {}) {
   if (!prompt) {
-    return { labels: [], reasons: [], ok: false }
+    return { labels: [], reasons: [], characters: [], ok: false }
   }
   try {
-    const data = await postJSON('/clasificar', { prompt })
+    const data = await postJSON('/clasificar', personajes ? { prompt, personajes: true } : { prompt })
     if (!data?.ok || !Array.isArray(data.labels)) {
-      return { labels: [], reasons: [], ok: false }
+      return { labels: [], reasons: [], characters: [], ok: false }
     }
     const labels = data.labels.filter((l) => PERMITIDAS.has(l))
     const reasons = Array.isArray(data.reasons) ? data.reasons.slice(0, 3) : []
-    return { labels, reasons, ok: true }
+    const characters = Array.isArray(data.characters) ? data.characters.filter((n) => typeof n === 'string' && n.trim()) : []
+    return { labels, reasons, characters, ok: true }
   } catch (e) {
-    return { labels: [], reasons: [], ok: false, error: e?.message }
+    return { labels: [], reasons: [], characters: [], ok: false, error: e?.message }
   }
 }
 

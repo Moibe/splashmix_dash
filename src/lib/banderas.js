@@ -33,6 +33,11 @@ export const GRUPOS = [
     nota: 'Cómo se crean las imágenes de la pestaña «Imagen». Cambia al momento, también en las páginas que ya están abiertas.'
   },
   {
+    id: 'clasificador',
+    titulo: 'Clasificador del prompt',
+    nota: 'Lo que se le pregunta a OpenAI sobre cada prompt de la pestaña «Imagen» y queda anotado en /admin → «Generaciones». No cambia la imagen. Cambia al momento, también en las páginas que ya están abiertas.'
+  },
+  {
     id: 'secciones',
     titulo: 'Secciones',
     nota: 'Partes de la página que se pueden mostrar u ocultar. Cambian al momento, también en las páginas que ya están abiertas.'
@@ -236,6 +241,21 @@ export const BANDERAS = [
     // Solo pide confirmación al prenderla para todos.
     confirmar: {
       todos: 'Todas las imágenes de «Imagen», también las gratis sin cuenta, se crearán con el prompt reescrito por FLUX.2. Cambia al momento, también en las páginas que ya están abiertas.'
+    }
+  },
+  {
+    grupo: 'clasificador',
+    // Vive en el documento de los avisos: es el que la página escucha en vivo.
+    documento: 'avisos',
+    campo: 'clasificar_personajes',
+    tipo: 'si-no',
+    porOmision: false,
+    titulo: 'Guardar cuál personaje aparece',
+    descripcion: 'El clasificador ya dice si el prompt pide un personaje con nombre propio (ficticio, o una persona real famosa). Con esto prendido dice además cuál, y queda en /admin → «Generaciones», columna «Personajes»; si son varios van todos, separados por comas. No es una consulta más a OpenAI: es la misma, con un dato más en la respuesta.',
+    detalle: 'Cambia lo que se le pide al clasificador, así que conviene verlo antes en /admin → «Probador», que puede probar las dos formas. Apagada, el clasificador trabaja como siempre y la columna queda vacía. El contador de personajes del usuario no cambia: suma 1 por imagen con personaje, sean uno o varios. Face ID no usa el clasificador.',
+    // Solo pide confirmación al prenderla.
+    confirmar: {
+      true: 'Al clasificador se le pedirá además el nombre de cada personaje, en todas las imágenes de «Imagen». Es la misma consulta a OpenAI con una pregunta más, y puede cambiar un poco cómo etiqueta: conviene haberlo visto antes en /admin → «Probador». Cambia al momento, también en las páginas que ya están abiertas.'
     }
   },
   {

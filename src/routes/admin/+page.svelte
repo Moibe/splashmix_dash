@@ -40,6 +40,7 @@
         ['prompt', 'Prompt', 'largo'],
         ['mejora', 'Mejora', 'mejora'],
         ['promptType', 'Tipo'],
+        ['personajes', 'Personajes', 'medio'],
         ['estilo', 'Estilos', 'largo'],
         ['estiloAgregado', 'Estilo agregado'],
         ['proveedor', 'Proveedor'],
@@ -284,7 +285,7 @@
   // Lo que la pestaña "Probador" le pide al servidor: con qué modelo e instrucciones se prueba, y lo
   // que contestan el clasificador y el detector de estilos a cada prompt.
   const leerProbador = () => getJSON('/admin/probador')
-  const probarClasificadores = (prompts, veces) => postJSON('/admin/probador', { prompts, veces })
+  const probarClasificadores = (prompts, veces, personajes) => postJSON('/admin/probador', { prompts, veces, personajes })
 
   function cerrarEditorCuotas(huboCambios) {
     editandoCuotas = false
@@ -621,7 +622,7 @@
                   <tr class:error-fila={tablaId === 'creacion' && fila.prompt?.startsWith('error:')}>
                     <td class="id">{fila.id}</td>
                     {#each tabla.columnas as [campo, titulo, tipo] (titulo)}
-                      <td class:largo={tipo === 'largo'} class:estrellas={tipo === 'estrellas'} title={tipo === 'largo' ? fila[campo] ?? '' : undefined}>
+                      <td class:largo={tipo === 'largo' || tipo === 'medio'} class:medio={tipo === 'medio'} class:estrellas={tipo === 'estrellas'} title={tipo === 'largo' || tipo === 'medio' ? fila[campo] ?? '' : undefined}>
                         {celda(fila[campo], tipo)}
                         {#if tablaId === 'creacion' && campo === 'prompt' && fila.promptMejorado}
                           <span class="mejorado"><strong>{nombreDelTexto(fila.mejora)}:</strong> {fila.promptMejorado}</span>
@@ -929,6 +930,12 @@
     min-width: 220px;
     max-width: 420px;
     overflow-wrap: anywhere;
+  }
+
+  /* Texto que puede dar la vuelta pero casi siempre es corto (los personajes): su columna pide menos ancho. */
+  td.largo.medio {
+    min-width: 130px;
+    max-width: 280px;
   }
 
   /* El prompt mejorado o traducido con el que se creó la imagen, bajo el que escribió la persona. */

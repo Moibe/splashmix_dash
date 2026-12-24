@@ -23,6 +23,9 @@ export const creacion = sqliteTable(
 		prompt: text('prompt'),
 		promptType: text('prompt_type'),
 		promptEval: text('prompt_eval'),
+		// Los personajes con nombre propio que nombró el clasificador, separados por comas ("Goku, Vegeta").
+		// null = ninguno, o no se le preguntó cuáles (bandera avisos.clasificar_personajes apagada, o fila de antes).
+		personajes: text('personajes'),
 		estilo: text('estilo'),
 		estiloAgregado: text('estilo_agregado'),
 		calificacion: integer('calificacion'),

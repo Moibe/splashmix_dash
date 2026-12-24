@@ -223,7 +223,9 @@
 </div>
 
 {#if porConfirmar}
-  {@const etiqueta = opcionDe(porConfirmar.bandera, porConfirmar.valor)?.etiqueta ?? String(porConfirmar.valor)}
+  {@const etiqueta =
+    opcionDe(porConfirmar.bandera, porConfirmar.valor)?.etiqueta ??
+    (porConfirmar.valor === true ? 'Encendido' : porConfirmar.valor === false ? 'Apagado' : String(porConfirmar.valor))}
   <Confirmacion
     titulo={`${porConfirmar.bandera.titulo}: ¿cambiar a «${etiqueta}»?`}
     texto={porConfirmar.bandera.confirmar[porConfirmar.valor]}

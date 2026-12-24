@@ -19,3 +19,16 @@ export function anotacionDe(clasificacion) {
   const motivo = clasificacion.reasons && clasificacion.reasons.length > 0 ? clasificacion.reasons[0] : null
   return { tipo: etiquetas.join(', '), motivo }
 }
+
+/**
+ * Los personajes que nombró el clasificador, como se guardan en la bitácora (columna «Personajes»):
+ * "Goku, Vegeta". null = ninguno, o no se le preguntó cuáles.
+ */
+export function personajesDe(clasificacion) {
+  if (!(clasificacion && clasificacion.ok && Array.isArray(clasificacion.characters))) return null
+  const nombres = clasificacion.characters
+    .filter((nombre) => typeof nombre === 'string')
+    .map((nombre) => nombre.trim())
+    .filter(Boolean)
+  return nombres.length > 0 ? nombres.join(', ') : null
+}
