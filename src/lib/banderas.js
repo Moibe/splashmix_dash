@@ -249,7 +249,7 @@ export const BANDERAS = [
     documento: 'avisos',
     campo: 'clasificar_personajes',
     tipo: 'si-no',
-    porOmision: false,
+    porOmision: true,
     titulo: 'Guardar cuál personaje aparece',
     descripcion: 'El clasificador ya dice si el prompt pide un personaje con nombre propio (ficticio, o una persona real famosa). Con esto prendido dice además cuál, y queda en /admin → «Generaciones», columna «Personajes»; si son varios van todos, separados por comas. No es una consulta más a OpenAI: es la misma, con un dato más en la respuesta.',
     detalle: 'Cambia lo que se le pide al clasificador, así que conviene verlo antes en /admin → «Probador», que puede probar las dos formas. Apagada, el clasificador trabaja como siempre y la columna queda vacía. El contador de personajes del usuario no cambia: suma 1 por imagen con personaje, sean uno o varios. Face ID no usa el clasificador.',
