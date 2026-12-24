@@ -27,20 +27,12 @@
   let corrida = 0
   // Las veces con que se llenó la tabla: «Repetir» pregunta igual aunque el selector haya cambiado después.
   let vecesDeLaTabla = 1
-  // Qué clasificador se prueba: el de solo etiquetas o el que además dice cuáles personajes.
-  let conPersonajes = $state(false)
-  // Con cuál se llenó la tabla: de eso dependen la columna «Personajes», «Repetir» y el CSV.
-  let personajesDeLaTabla = $state(false)
-  // Cuál usa la página en este momento (bandera «Guardar cuál personaje aparece»). null = aún no se sabe.
+  // La prueba viene completa: siempre se le pide al clasificador que diga además cuáles personajes.
+  const conPersonajes = true
+  const personajesDeLaTabla = true
+  // Si la página ya guarda los personajes (bandera «Guardar cuál personaje aparece»). null = aún no se sabe.
   let enPagina = $state(null)
-  // Mientras la persona no mueva el selector, se queda en el que usa la página.
-  let eligio = false
   let dejarDeEscuchar = null
-
-  function elegir(valor) {
-    eligio = true
-    conPersonajes = valor
-  }
 
   $effect(() => {
     ocupado = fase === 'probando'
@@ -49,7 +41,6 @@
   onMount(async () => {
     dejarDeEscuchar = escucharAvisos((avisos) => {
       enPagina = avisos.clasificar_personajes === true
-      if (!eligio && fase !== 'probando') conPersonajes = enPagina
     })
     try {
       servidor = await leer()
@@ -165,7 +156,6 @@
 
     filas = []
     vecesDeLaTabla = veces
-    personajesDeLaTabla = conPersonajes
     await correr(leido.prompts, veces, conPersonajes, (nuevas) => {
       filas = [...filas, ...nuevas]
     })
@@ -220,13 +210,6 @@
             {/each}
           </div>
         </div>
-        <div class="clasificador">
-          <span class="rotulo" id="probador-clasificador">Clasificador</span>
-          <div class="segmentos" role="group" aria-labelledby="probador-clasificador">
-            <button type="button" class="segmento" class:activo={!conPersonajes} aria-pressed={!conPersonajes} disabled={fase === 'probando'} onclick={() => elegir(false)}>Solo etiquetas</button>
-            <button type="button" class="segmento" class:activo={conPersonajes} aria-pressed={conPersonajes} disabled={fase === 'probando'} onclick={() => elegir(true)}>Etiquetas y personajes</button>
-          </div>
-        </div>
       </div>
       <div class="botones">
         {#if fase === 'probando'}
@@ -242,13 +225,9 @@
       </div>
     </div>
     <p class="pista">Con 3 o 5 veces se ve si la respuesta cambia de un intento a otro. Cada intento son dos consultas a OpenAI.</p>
-    {#if enPagina !== null}
+    {#if enPagina === false}
       <p class="pista" id="probador-en-pagina">
-        {#if enPagina}
-          La página usa hoy el clasificador de «Etiquetas y personajes»: además de etiquetar, dice cuáles personajes. Se apaga en «Banderas» → «Guardar cuál personaje aparece».
-        {:else}
-          La página usa hoy el clasificador de «Solo etiquetas». El de «Etiquetas y personajes» dice además cuáles personajes; se prende en «Banderas» → «Guardar cuál personaje aparece».
-        {/if}
+        Aquí la prueba siempre dice cuáles personajes. La página todavía no los guarda: se prende en «Banderas» → «Guardar cuál personaje aparece».
       </p>
     {/if}
 
@@ -416,7 +395,7 @@
   <div class="notas">
     <p><strong>Qué hace la página con cada etiqueta</strong>: «explícito» suma 1 al contador de explícitos del usuario, que es uno de los umbrales de la oferta de compra; «personaje» suma 1 a su contador de personajes; «texto» y «normal» solo quedan anotados. Cuando no se detecta ningún estilo, la página puede agregar «al estilo Caravaggio».</p>
     <p><strong>Tipo</strong> es lo que quedaría escrito en la columna «Tipo» de «Generaciones». Debajo va el motivo que dio el clasificador.</p>
-    <p><strong>Personajes</strong> sale al probar el clasificador de «Etiquetas y personajes»: los nombres que dio, separados por comas cuando son varios, como quedarían en la columna «Personajes» de «Generaciones».</p>
+    <p><strong>Personajes</strong> son los nombres que dio el clasificador, separados por comas cuando son varios, como quedan en la columna «Personajes» de «Generaciones».</p>
     <p><strong>Esperado</strong> solo sale en los ejemplos: es la respuesta que corresponde a la regla como está escrita hoy. Los de «a tu criterio» son casos que la regla no deja claros.</p>
     <p>Cada intento son dos consultas a OpenAI (clasificar y estilos); toda la lista de ejemplos, una vez, cuesta unos centavos.</p>
   </div>
