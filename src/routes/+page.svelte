@@ -13,7 +13,7 @@
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
   import { medir, medirOferta, medirCompra, compraPorConfirmar } from '$lib/analitica'
-  import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, mejorarPrompt, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
+  import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, generarFamoso, mejorarPrompt, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
   import { comoSeMejoro } from '$lib/mejora'
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
@@ -90,6 +90,12 @@
   // La tercera (bandera «Comparar también con FLUX.3 Image»): FLUX.3 Image por fal.ai, de pago.
   let comparacionPro = $state(null)
   let segundosFlux2 = $state(null)
+  // Prueba «Famosos con Face ID» (bandera del mismo nombre, solo administradores): si el prompt pide a un
+  // famoso, la misma imagen con InstantID y su cara, que da famouset. `famoso`: { nombre, nota, ficha };
+  // con `nota` no se hizo, y dice por qué; `ficha` es quién salió y de quién es la foto. null = no aplica.
+  let famoso = $state(null)
+  let famosoFoto = $state(null) // con la pose de la foto
+  let famosoEscena = $state(null) // con la escena que hizo FLUX.2
   // Comparación de Face ID (banderas «Face ID: comparar con …», solo administradores): la misma
   // petición con PuLID-FLUX y con FLUX.2, junto a la de InstantID. null = no se está comparando.
   let faceComparaPulid = $state(null)
@@ -175,6 +181,8 @@
     ({
       klein: comparacion,
       pro: comparacionPro,
+      'famoso-foto': famosoFoto,
+      'famoso-escena': famosoEscena,
       pulid: faceComparaPulid,
       'flux2-faceid': faceComparaFlux2,
       'klein-faceid': faceComparaKlein,
@@ -946,10 +954,10 @@
           // Los dos avisos propios del InstantID de dos caras.
           : err?.motivo === 'sin_cara2' ? 'No encontramos una cara en la foto de la segunda cara. Sube una donde se vea de frente y con buena luz.'
           : err?.motivo === 'pose_sin_dos' ? 'En la foto de pose no se ven dos caras. Para dos personas hace falta una foto de pose donde salgan las dos, con la cara visible.'
-          : err?.motivo === 'lab' && err?.message ? err.message
+          : (err?.motivo === 'lab' || err?.motivo === 'famoso') && err?.message ? err.message
           : $t(`errores.${casoDeError(err)}`)
         // Esas no llegaron a generar: no hay segundos que decir.
-        poner({ vuelta, modo, estado: 'error', url: null, prompt: null, error: texto, segundos: err?.motivo === 'lab' ? null : (Date.now() - inicio) / 1000 })
+        poner({ vuelta, modo, estado: 'error', url: null, prompt: null, error: texto, segundos: err?.motivo === 'lab' || err?.motivo === 'famoso' ? null : (Date.now() - inicio) / 1000 })
       })
   }
 
@@ -959,6 +967,33 @@
 
   function lanzarFlux3Pro(pedido) {
     lanzarComparada('FLUX.3 Image', () => generarImagenFlux3Pro(pedido), pedido.modo, () => comparacionPro, (v) => (comparacionPro = v))
+  }
+
+  // Prueba «Famosos con Face ID»: con lo que dijo el clasificador (`cls`) de la imagen en curso, pide las dos
+  // con InstantID. `escena`: promesa con la dirección de la imagen de FLUX.2, o null si no salió.
+  function lanzarFamoso(cls, base, prompt, escena) {
+    if (!cls.labels.includes('specific_character') || cls.characters.length === 0) return
+    const [nombre] = cls.characters
+    const nota =
+      cls.labels.includes('explicit') ? 'Con contenido explícito no se usa la cara de un famoso.'
+      : cls.characters.length > 1 ? `Aquí hay ${cls.characters.length} personajes (${cls.characters.join(', ')}) y la prueba por ahora es con uno solo.`
+      : null
+    famoso = { nombre, nota, ficha: null }
+    if (nota) return
+    const turno = analisisEnCurso
+    const seed = String(Math.floor(Math.random() * 2147483647))
+    const pedir = async (extra) => {
+      const r = await generarFamoso({ prompt, nombre, base, seed, proveedor: await cuentaSugerida(), ...extra })
+      if (r?.proveedor) descontarCuota(r.proveedor)
+      if (turno === analisisEnCurso && r?.famoso) famoso.ficha = r.famoso
+      return r
+    }
+    lanzarComparada('Famoso · pose de la foto', () => pedir({}), null, () => famosoFoto, (v) => (famosoFoto = v))
+    lanzarComparada('Famoso · escena de FLUX.2', async () => {
+      const url = await escena
+      if (!url) throw Object.assign(new Error('No salió la imagen de FLUX.2, así que no hay escena que tomar.'), { motivo: 'famoso' })
+      return pedir({ escena: url })
+    }, null, () => famosoEscena, (v) => (famosoEscena = v))
   }
 
   const VECES_KLEIN = 3 // a 2K gasta alrededor de 3 imágenes normales (estimado con la fórmula de su Space)
@@ -1088,6 +1123,13 @@
     const compararPro = comparar && avisos.comparar_flux3_pro === true
     comparacion = null
     comparacionPro = null
+    // Prueba «Famosos con Face ID»: 'realvis' o 'instantid', el modelo base con que se hace; null = no aplica.
+    const baseFamosos = !sinCuenta && esAdmin && ['realvis', 'instantid'].includes(avisos.famosos_faceid) ? avisos.famosos_faceid : null
+    let darEscena
+    const escena = new Promise((resolver) => (darEscena = resolver))
+    famoso = null
+    famosoFoto = null
+    famosoEscena = null
     mejora = null
     segundosFlux2 = null
     ampliadaComparada = null
@@ -1117,10 +1159,14 @@
           try {
             const { classifyPrompt, summarizeLabels } = m
             // Con la bandera «Guardar cuál personaje aparece», el clasificador dice además cuáles son.
-            const cls = await classifyPrompt(textContent, { personajes: avisos.clasificar_personajes === true })
+            const cls = await classifyPrompt(textContent, { personajes: avisos.clasificar_personajes === true || baseFamosos !== null })
             if (cls.ok) {
               // Guardar clasificación para usar en registro (si ya se está creando otra imagen, no es de esa)
-              if (turnoAnalisis === analisisEnCurso) lastClassification = cls
+              if (turnoAnalisis === analisisEnCurso) {
+                // Los nombres que se pidieron solo para la prueba de los famosos no van a la estadística.
+                lastClassification = avisos.clasificar_personajes === true ? cls : { ...cls, characters: [] }
+                if (baseFamosos) lanzarFamoso(cls, baseFamosos, originalPrompt, escena)
+              }
               const summary = summarizeLabels(cls.labels)
               toastClassification = $t('evaluation.promptType') + summary
               console.log('✅ Clasificación:', cls.labels, '| Razones:', cls.reasons)
@@ -1259,6 +1305,7 @@
       const seed = result.seed ?? null
 
       generatedImage = imageUrl
+      darEscena(imageUrl)
       medir(sinCuenta ? 'imagen_gratis' : 'imagen_creada')
       fondo?.zaz()
       terminarGalaxia()
@@ -1378,6 +1425,7 @@
         await registrarErrorEnAPI(quien, cleanedPrompt, err.message, err.proveedor ?? 'ninguna', anotadoMejora)
       }
     } finally {
+      darEscena(null) // si ya se dio la imagen, esto no cambia nada
       clearInterval(progressInterval)
       isLoading = false
       anotando = false
@@ -2010,6 +2058,41 @@
     text-align: center;
     font-size: 0.9rem;
     color: rgba(255, 255, 255, 0.75);
+  }
+
+  /* Prueba «Famosos con Face ID»: de quién es la cara y el crédito de la foto. */
+  .famoso-ficha {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
+    gap: 0.9rem;
+    padding: 0.6rem 1rem;
+    border-radius: 12px;
+    background: rgba(4, 12, 40, 0.72);
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .famoso-ficha img {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .famoso-ficha p {
+    margin: 0;
+    max-width: 640px;
+    overflow-wrap: anywhere;
+  }
+
+  .famoso-ficha a {
+    color: inherit;
   }
 
   .comparada-aviso {
@@ -3335,6 +3418,30 @@
   {#if esAdmin && mejora}
     <div class="nota-mejora">{@render notaMejora()}</div>
   {/if}
+  {/if}
+
+  <!-- Prueba «Famosos con Face ID» (solo administradores): debajo de la imagen de siempre, que no cambia. -->
+  {#if famoso && !isLoading}
+  <div class="comparacion">
+    {#if famoso.nota}
+      <div class="famoso-ficha"><p>Famosos con Face ID: {famoso.nota}</p></div>
+    {:else}
+      <div class="famoso-ficha">
+        {#if famoso.ficha}
+          {@const f = famoso.ficha}
+          <img src={f.foto_url} alt="Foto de {f.nombre} que dio famouset" />
+          <p>
+            Con la cara de <strong>{f.nombre}</strong>{#if f.personaje}, que interpreta a {f.personaje}{:else if f.descripcion}{` (${f.descripcion})`}{/if}.
+            <a href={f.fuente_url} target="_blank" rel="noreferrer">Foto</a>: {f.autor ?? 'autor desconocido'}{#if f.licencia}{', '}{#if f.licencia_url}<a href={f.licencia_url} target="_blank" rel="noreferrer">{f.licencia}</a>{:else}{f.licencia}{/if}{/if}.
+          </p>
+        {:else}
+          <p>Famosos con Face ID: el clasificador detectó a <strong>{famoso.nombre}</strong>.</p>
+        {/if}
+      </div>
+      {#if famosoFoto}{@render comparada(famosoFoto, 'Face ID · pose de la foto', 'famoso-foto', '')}{/if}
+      {#if famosoEscena}{@render comparada(famosoEscena, 'Face ID · escena de FLUX.2', 'famoso-escena', '')}{/if}
+    {/if}
+  </div>
   {/if}
   </div>
   {/if}

@@ -244,6 +244,22 @@ export const BANDERAS = [
     }
   },
   {
+    grupo: 'imagen',
+    // Vive en el documento de los avisos: es el que la página escucha en vivo.
+    documento: 'avisos',
+    campo: 'famosos_faceid',
+    tipo: 'opcion',
+    opciones: [
+      { valor: 'no', etiqueta: 'Apagada' },
+      { valor: 'realvis', etiqueta: 'Con RealVisXL', marca: 'probando' },
+      { valor: 'instantid', etiqueta: 'Con el InstantID de siempre', marca: 'probando' }
+    ],
+    porOmision: 'realvis',
+    titulo: 'Famosos con Face ID (prueba, solo administradores)',
+    descripcion: 'Cuando el prompt de un administrador pide a un famoso, debajo de la imagen de FLUX.2 salen dos más hechas con InstantID y la cara de la foto que da famouset: una con la pose de esa misma foto y otra con la escena que hizo FLUX.2. «Con RealVisXL» usa el modelo base más fotográfico (Moibe/InstantID2-RealVis); la otra opción, el Space de Face ID de siempre. Nadie más lo ve: los demás siguen con una sola imagen de FLUX.2.',
+    detalle: 'Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las tres. No se hace con contenido explícito, con más de un personaje ni con personajes dibujados (de ellos famouset da la foto de quien les pone la voz). No necesita la pestaña «Face ID».'
+  },
+  {
     grupo: 'clasificador',
     // Vive en el documento de los avisos: es el que la página escucha en vivo.
     documento: 'avisos',
@@ -252,7 +268,7 @@ export const BANDERAS = [
     porOmision: true,
     titulo: 'Guardar cuál personaje aparece',
     descripcion: 'El clasificador ya dice si el prompt pide un personaje con nombre propio (ficticio, o una persona real famosa). Con esto prendido dice además cuál, y queda en /admin → «Generaciones», columna «Personajes»; si son varios van todos, separados por comas. No es una consulta más a OpenAI: es la misma, con un dato más en la respuesta.',
-    detalle: 'Cambia lo que se le pide al clasificador, así que conviene verlo antes en /admin → «Probador», que puede probar las dos formas. Apagada, el clasificador trabaja como siempre y la columna queda vacía. El contador de personajes del usuario no cambia: suma 1 por imagen con personaje, sean uno o varios. Face ID no usa el clasificador.',
+    detalle: 'Cambia lo que se le pide al clasificador, así que conviene verlo antes en /admin → «Probador». Apagada, el clasificador trabaja como siempre y la columna queda vacía. El contador de personajes del usuario no cambia: suma 1 por imagen con personaje, sean uno o varios. Face ID no usa el clasificador.',
     // Solo pide confirmación al prenderla.
     confirmar: {
       true: 'Al clasificador se le pedirá además el nombre de cada personaje, en todas las imágenes de «Imagen». Es la misma consulta a OpenAI con una pregunta más, y puede cambiar un poco cómo etiqueta: conviene haberlo visto antes en /admin → «Probador». Cambia al momento, también en las páginas que ya están abiertas.'

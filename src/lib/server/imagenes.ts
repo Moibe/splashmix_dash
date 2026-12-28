@@ -1,5 +1,6 @@
 // Llamadas a los Spaces de imagen con el token de una cuenta de Hugging Face (la elige conCuenta, en
 // rutas.ts). Todas pasan por el freno de los créditos prepagados (freno.ts) antes de salir.
+import { error } from '@sveltejs/kit';
 import { Client, handle_file } from '@gradio/client';
 import { FACEID_SPACE, FLUX3_SPACE, FLUX_SPACE, PULID_SPACE } from './config';
 import { apartar, CuotaAgotada, type Aparta } from './freno';
@@ -239,9 +240,10 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token:
 // la cara izquierda de la foto de pose y a la de `cara2` donde está la derecha, y avisa si en la pose no
 // se ven dos caras. Aparta más que los demás (APARTA.instantidDuo): después de la imagen completa redibuja
 // cada cara aparte, agrandada, y la pega, así que su código pide más duración de GPU.
+// Sin `pose` (prueba «Famosos con Face ID») la pose es la de la misma foto de la cara.
 export async function faceid(
 	cara: Blob,
-	pose: Blob,
+	pose: Blob | null,
 	prompt: string,
 	seed: number,
 	token: string,
@@ -250,7 +252,7 @@ export async function faceid(
 ) {
 	const datos = await predecir(src, token, '/generate_image', [
 		handle_file(cara),
-		handle_file(pose),
+		pose && handle_file(pose),
 		prompt,
 		'', // negative_prompt
 		'(No style)',
@@ -278,16 +280,35 @@ export async function faceid(
 // cuando tiene varias réplicas (PuLID-FLUX tiene 4): el archivo solo está en la que generó, y cada
 // petición cae en cualquiera. Las otras contestan 403 «File not allowed» (o 404), así que con esas
 // se reintenta.
-async function comoDataUrl(url: string, token: string, intentos = 12): Promise<string> {
+async function comoDataUrl(url: string, token: string): Promise<string> {
+	const imagen = await bajar(url, token);
+	return `data:${imagen.type};base64,${Buffer.from(await imagen.arrayBuffer()).toString('base64')}`;
+}
+
+// La imagen que hizo FLUX.2, a partir de la dirección que manda la página. Solo se baja si de verdad es un
+// archivo de su Space: el servidor no debe ir a buscar cualquier dirección que le pidan.
+export async function bajarDeFlux2(url: unknown): Promise<Blob> {
+	const destino = typeof url === 'string' && URL.canParse(url) ? new URL(url) : null;
+	if (destino?.origin !== new URL(FLUX_SPACE()).origin || !destino.pathname.startsWith('/gradio_api/file=')) {
+		error(400, { message: 'La escena no es una imagen de FLUX.2', motivo: 'imagen' });
+	}
+	try {
+		return await bajar(destino.href);
+	} catch {
+		error(502, { message: 'No se pudo bajar la imagen de FLUX.2 para tomar la escena.', motivo: 'famoso' });
+	}
+}
+
+async function bajar(url: string, token?: string, intentos = 12): Promise<Blob> {
 	let ultimo = 0;
 	for (let i = 0; i < intentos; i++) {
 		const r = await fetch(url, {
-			headers: { Authorization: `Bearer ${token}` },
+			headers: token ? { Authorization: `Bearer ${token}` } : {},
 			signal: AbortSignal.timeout(60_000)
 		});
 		if (r.ok) {
 			const tipo = (r.headers.get('content-type') || 'image/png').split(';')[0];
-			return `data:${tipo};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`;
+			return new Blob([await r.arrayBuffer()], { type: tipo });
 		}
 		ultimo = r.status;
 		await r.body?.cancel();

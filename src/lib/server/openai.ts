@@ -178,7 +178,7 @@ function nombres(lista: unknown): string[] {
 export async function clasificar(prompt: string, { personajes = false }: { personajes?: boolean } = {}) {
 	const [datos, err] = await consultar(personajes ? INSTRUCCIONES_CLASIFICAR_PERSONAJES : INSTRUCCIONES_CLASIFICAR, prompt);
 	if (err || !datos || !Array.isArray(datos.labels)) {
-		return { ok: false, labels: [], reasons: [], characters: [] as string[], error: err || 'Respuesta inválida' };
+		return { ok: false, labels: [] as string[], reasons: [], characters: [] as string[], error: err || 'Respuesta inválida' };
 	}
 	const labels = (datos.labels as unknown[]).filter((e): e is string => typeof e === 'string' && ETIQUETAS.has(e));
 	const reasons = Array.isArray(datos.reasons) ? datos.reasons.slice(0, 3) : [];
