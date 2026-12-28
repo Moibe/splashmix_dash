@@ -100,10 +100,11 @@ export function generarImagenFlux3({ prompt, seed, randomize_seed, proveedor, mo
 }
 
 // Prueba «Famosos con Face ID» (solo administradores): el mismo prompt con InstantID y la cara de la foto
-// que da famouset. `escena`: la imagen de FLUX.2 de la que se toma la composición; sin ella, la pose es la
-// de la foto. Devuelve { url, proveedor, segundos, famoso }.
-export function generarFamoso({ prompt, nombre, base, escena, seed, proveedor }) {
-  return postJSON('/famoso', { prompt, nombre, base, escena, seed, proveedor })
+// que da famouset. `escena`: la imagen de FLUX.2 de la que se toma la composición; sin ella, o si en ella no
+// se ve una cara, la pose es la de la foto. Devuelve { url, proveedor, segundos, pose, famoso }, donde pose
+// ('escena' o 'foto') es la que se usó.
+export function generarFamoso({ prompt, nombre, escena, proveedor }) {
+  return postJSON('/famoso', { prompt, nombre, escena, proveedor })
 }
 
 // La tercera imagen de la comparación: FLUX.3 Image por fal.ai (de pago; solo administradores).

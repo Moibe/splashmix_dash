@@ -91,11 +91,11 @@
   let comparacionPro = $state(null)
   let segundosFlux2 = $state(null)
   // Prueba «Famosos con Face ID» (bandera del mismo nombre, solo administradores): si el prompt pide a un
-  // famoso, la misma imagen con InstantID y su cara, que da famouset. `famoso`: { nombre, nota, ficha };
-  // con `nota` no se hizo, y dice por qué; `ficha` es quién salió y de quién es la foto. null = no aplica.
+  // famoso, la misma imagen con InstantID y su cara, que da famouset. `famoso`: { nombre, nota, ficha,
+  // sinEscena }; con `nota` no se hizo, y dice por qué; `ficha` es quién salió y de quién es la foto;
+  // `sinEscena` = en la imagen de FLUX.2 no se vio una cara y la pose es la de su foto. null = no aplica.
   let famoso = $state(null)
-  let famosoFoto = $state(null) // con la pose de la foto
-  let famosoEscena = $state(null) // con la escena que hizo FLUX.2
+  let famosoImagen = $state(null) // su recuadro, desde que sale la imagen de FLUX.2
   // Comparación de Face ID (banderas «Face ID: comparar con …», solo administradores): la misma
   // petición con PuLID-FLUX y con FLUX.2, junto a la de InstantID. null = no se está comparando.
   let faceComparaPulid = $state(null)
@@ -181,8 +181,7 @@
     ({
       klein: comparacion,
       pro: comparacionPro,
-      'famoso-foto': famosoFoto,
-      'famoso-escena': famosoEscena,
+      famoso: famosoImagen,
       pulid: faceComparaPulid,
       'flux2-faceid': faceComparaFlux2,
       'klein-faceid': faceComparaKlein,
@@ -969,31 +968,34 @@
     lanzarComparada('FLUX.3 Image', () => generarImagenFlux3Pro(pedido), pedido.modo, () => comparacionPro, (v) => (comparacionPro = v))
   }
 
-  // Prueba «Famosos con Face ID»: con lo que dijo el clasificador (`cls`) de la imagen en curso, pide las dos
-  // con InstantID. `escena`: promesa con la dirección de la imagen de FLUX.2, o null si no salió.
-  function lanzarFamoso(cls, base, prompt, escena) {
+  // Prueba «Famosos con Face ID»: con lo que dijo el clasificador (`cls`) de la imagen en curso, pide la del
+  // famoso en cuanto sale la de FLUX.2. `modo`: 'escena' (copia la composición de esa imagen) o 'foto' (la
+  // pose de su foto). `escena`: promesa con la dirección de la imagen de FLUX.2, o null si no salió.
+  function lanzarFamoso(cls, modo, prompt, escena) {
     if (!cls.labels.includes('specific_character') || cls.characters.length === 0) return
     const [nombre] = cls.characters
     const nota =
       cls.labels.includes('explicit') ? 'Con contenido explícito no se usa la cara de un famoso.'
       : cls.characters.length > 1 ? `Aquí hay ${cls.characters.length} personajes (${cls.characters.join(', ')}) y la prueba por ahora es con uno solo.`
       : null
-    famoso = { nombre, nota, ficha: null }
+    famoso = { nombre, nota, ficha: null, sinEscena: false }
     if (nota) return
     const turno = analisisEnCurso
-    const seed = String(Math.floor(Math.random() * 2147483647))
-    const pedir = async (extra) => {
-      const r = await generarFamoso({ prompt, nombre, base, seed, proveedor: await cuentaSugerida(), ...extra })
+    const pedir = async (url) => {
+      const r = await generarFamoso({ prompt, nombre, proveedor: await cuentaSugerida(), ...(modo === 'escena' ? { escena: url } : {}) })
       if (r?.proveedor) descontarCuota(r.proveedor)
-      if (turno === analisisEnCurso && r?.famoso) famoso.ficha = r.famoso
+      if (turno === analisisEnCurso && r?.famoso) {
+        famoso.ficha = r.famoso
+        famoso.sinEscena = modo === 'escena' && r.pose === 'foto'
+      }
       return r
     }
-    lanzarComparada('Famoso · pose de la foto', () => pedir({}), null, () => famosoFoto, (v) => (famosoFoto = v))
-    lanzarComparada('Famoso · escena de FLUX.2', async () => {
-      const url = await escena
-      if (!url) throw Object.assign(new Error('No salió la imagen de FLUX.2, así que no hay escena que tomar.'), { motivo: 'famoso' })
-      return pedir({ escena: url })
-    }, null, () => famosoEscena, (v) => (famosoEscena = v))
+    escena.then((url) => {
+      if (turno !== analisisEnCurso) return
+      // Si FLUX.2 no dio imagen (por ejemplo, porque su filtro rechazó el prompt), la del famoso tampoco se hace.
+      if (url) lanzarComparada('Famoso', () => pedir(url), null, () => famosoImagen, (v) => (famosoImagen = v))
+      else famoso.nota = `FLUX.2 no dio imagen, así que la de ${nombre} no se hizo.`
+    })
   }
 
   const VECES_KLEIN = 3 // a 2K gasta alrededor de 3 imágenes normales (estimado con la fórmula de su Space)
@@ -1117,19 +1119,18 @@
     showFullImage = false
     // Con la bandera prendida, un administrador ve además la misma imagen hecha con FLUX.3.
     // 'tal_cual' (los dos reciben el prompt sin reescribir) o 'reescrito' (cada Space lo enriquece).
-    const modoComparar = avisos.comparar_flux3 === 'tal_cual' || avisos.comparar_flux3 === 'reescrito' ? avisos.comparar_flux3 : null
+    const modoComparar = avisos.comparar_flux3_klein === 'tal_cual' || avisos.comparar_flux3_klein === 'reescrito' ? avisos.comparar_flux3_klein : null
     const comparar = !sinCuenta && esAdmin && modoComparar !== null
     // La tercera, FLUX.3 Image por fal.ai (de pago), solo si además está prendida su bandera.
-    const compararPro = comparar && avisos.comparar_flux3_pro === true
+    const compararPro = comparar && avisos.comparar_flux3_image === true
     comparacion = null
     comparacionPro = null
-    // Prueba «Famosos con Face ID»: 'realvis' o 'instantid', el modelo base con que se hace; null = no aplica.
-    const baseFamosos = !sinCuenta && esAdmin && ['realvis', 'instantid'].includes(avisos.famosos_faceid) ? avisos.famosos_faceid : null
+    // Prueba «Famosos con Face ID»: 'escena' o 'foto', de dónde sale la pose; null = no aplica.
+    const modoFamosos = !sinCuenta && esAdmin && ['escena', 'foto'].includes(avisos.famosos_faceid) ? avisos.famosos_faceid : null
     let darEscena
     const escena = new Promise((resolver) => (darEscena = resolver))
     famoso = null
-    famosoFoto = null
-    famosoEscena = null
+    famosoImagen = null
     mejora = null
     segundosFlux2 = null
     ampliadaComparada = null
@@ -1159,13 +1160,13 @@
           try {
             const { classifyPrompt, summarizeLabels } = m
             // Con la bandera «Guardar cuál personaje aparece», el clasificador dice además cuáles son.
-            const cls = await classifyPrompt(textContent, { personajes: avisos.clasificar_personajes === true || baseFamosos !== null })
+            const cls = await classifyPrompt(textContent, { personajes: avisos.clasificar_personajes === true || modoFamosos !== null })
             if (cls.ok) {
               // Guardar clasificación para usar en registro (si ya se está creando otra imagen, no es de esa)
               if (turnoAnalisis === analisisEnCurso) {
                 // Los nombres que se pidieron solo para la prueba de los famosos no van a la estadística.
                 lastClassification = avisos.clasificar_personajes === true ? cls : { ...cls, characters: [] }
-                if (baseFamosos) lanzarFamoso(cls, baseFamosos, originalPrompt, escena)
+                if (modoFamosos) lanzarFamoso(cls, modoFamosos, originalPrompt, escena)
               }
               const summary = summarizeLabels(cls.labels)
               toastClassification = $t('evaluation.promptType') + summary
@@ -2062,11 +2063,9 @@
 
   /* Prueba «Famosos con Face ID»: de quién es la cara y el crédito de la foto. */
   .famoso-ficha {
-    grid-column: 1 / -1;
+    margin-top: 1.25rem;
     display: flex;
     align-items: center;
-    justify-content: center;
-    justify-self: center;
     gap: 0.9rem;
     padding: 0.6rem 1rem;
     border-radius: 12px;
@@ -3358,17 +3357,21 @@
   {/if}
   
   <!-- El recuadro de la imagen sale hasta que hay imagen; mientras, el prompt queda al centro. -->
-  {#if comparacion && !isLoading}
-  <!-- Comparación (solo administradores): la misma petición con FLUX.2 y con FLUX.3, lado a lado. -->
-  <div class="comparacion" class:tres={comparacionPro !== null}>
+  {#if (comparacion || famosoImagen) && !isLoading}
+  <!-- Solo administradores: la imagen de FLUX.2 junto a la misma petición con FLUX.3 (comparación) o con la
+       cara del famoso (prueba «Famosos con Face ID»). -->
+  {@const cuantas = 1 + [comparacion, comparacionPro, famosoImagen].filter(Boolean).length}
+  <div class="comparacion" class:tres={cuantas === 3} class:cuatro={cuantas === 4}>
+    {#if comparacion}
     <p class="comparacion-modo">
       {#if mejora?.estado === 'ok'}
         {@const como = mejora.modo === 'traducir' ? 'traducido al inglés' : 'mejorado con OpenAI'}
-        {comparacion.modo === 'tal_cual' ? `${comparacionPro ? 'Los tres' : 'Los dos'} recibieron tu prompt ya ${como}.` : `Cada uno reescribió con su propio modelo el prompt ya ${como}.`}
+        {comparacion.modo === 'tal_cual' ? `FLUX.2 y FLUX.3 recibieron tu prompt ya ${como}.` : `Cada uno reescribió con su propio modelo el prompt ya ${como}.`}
       {:else}
-        {comparacion.modo === 'tal_cual' ? `${comparacionPro ? 'Los tres' : 'Los dos'} recibieron tu prompt tal cual.` : 'Cada uno reescribió tu prompt con su propio modelo antes de generar.'}
+        {comparacion.modo === 'tal_cual' ? 'FLUX.2 y FLUX.3 recibieron tu prompt tal cual.' : 'Cada uno reescribió tu prompt con su propio modelo antes de generar.'}
       {/if}
     </p>
+    {/if}
     {#if mejora}
       <div class="nota-mejora en-comparacion">{@render notaMejora()}</div>
     {/if}
@@ -3385,16 +3388,21 @@
             <button class="action-btn" onclick={downloadImage} title="Descargar imagen" aria-label="Descargar la imagen de FLUX.2">⬇️</button>
           </div>
         </div>
-        {#if comparacion.modo === 'reescrito'}
+        {#if comparacion?.modo === 'reescrito'}
           <p class="comparada-aviso">Su Space no dice cómo quedó el prompt reescrito.</p>
         {/if}
       {:else}
         <p class="comparada-nota">No salió: el motivo está arriba.</p>
       {/if}
     </figure>
-    {@render comparada(comparacion, 'FLUX.3 Klein', 'klein', comparacion.modo === 'tal_cual' ? 'Lo que recibió (tu prompt y la caja que evita que lo reescriba)' : 'Cómo quedó el prompt reescrito')}
+    {#if comparacion}
+      {@render comparada(comparacion, 'FLUX.3 Klein', 'klein', comparacion.modo === 'tal_cual' ? 'Lo que recibió (tu prompt y la caja que evita que lo reescriba)' : 'Cómo quedó el prompt reescrito')}
+    {/if}
     {#if comparacionPro}
       {@render comparada(comparacionPro, 'FLUX.3 Image', 'pro', 'Cómo quedó el prompt expandido')}
+    {/if}
+    {#if famosoImagen}
+      {@render comparada(famosoImagen, `InstantID · ${famoso.nombre}`, 'famoso', '')}
     {/if}
   </div>
   {:else if generatedImage}
@@ -3420,26 +3428,21 @@
   {/if}
   {/if}
 
-  <!-- Prueba «Famosos con Face ID» (solo administradores): debajo de la imagen de siempre, que no cambia. -->
+  <!-- Prueba «Famosos con Face ID» (solo administradores): de quién es la cara, o por qué no se hizo. -->
   {#if famoso && !isLoading}
-  <div class="comparacion">
+  <div class="famoso-ficha">
     {#if famoso.nota}
-      <div class="famoso-ficha"><p>Famosos con Face ID: {famoso.nota}</p></div>
+      <p>Famosos con Face ID: {famoso.nota}</p>
+    {:else if famoso.ficha}
+      {@const f = famoso.ficha}
+      <img src={f.foto_url} alt="Foto de {f.nombre} que dio famouset" />
+      <p>
+        Con la cara de <strong>{f.nombre}</strong>{#if f.personaje}, que interpreta a {f.personaje}{:else if f.descripcion}{` (${f.descripcion})`}{/if}.
+        <a href={f.fuente_url} target="_blank" rel="noreferrer">Foto</a>: {f.autor ?? 'autor desconocido'}{#if f.licencia}{', '}{#if f.licencia_url}<a href={f.licencia_url} target="_blank" rel="noreferrer">{f.licencia}</a>{:else}{f.licencia}{/if}{/if}.
+        {#if famoso.sinEscena}En la imagen de FLUX.2 no se ve una cara, así que la pose es la de esta foto.{/if}
+      </p>
     {:else}
-      <div class="famoso-ficha">
-        {#if famoso.ficha}
-          {@const f = famoso.ficha}
-          <img src={f.foto_url} alt="Foto de {f.nombre} que dio famouset" />
-          <p>
-            Con la cara de <strong>{f.nombre}</strong>{#if f.personaje}, que interpreta a {f.personaje}{:else if f.descripcion}{` (${f.descripcion})`}{/if}.
-            <a href={f.fuente_url} target="_blank" rel="noreferrer">Foto</a>: {f.autor ?? 'autor desconocido'}{#if f.licencia}{', '}{#if f.licencia_url}<a href={f.licencia_url} target="_blank" rel="noreferrer">{f.licencia}</a>{:else}{f.licencia}{/if}{/if}.
-          </p>
-        {:else}
-          <p>Famosos con Face ID: el clasificador detectó a <strong>{famoso.nombre}</strong>.</p>
-        {/if}
-      </div>
-      {#if famosoFoto}{@render comparada(famosoFoto, 'Face ID · pose de la foto', 'famoso-foto', '')}{/if}
-      {#if famosoEscena}{@render comparada(famosoEscena, 'Face ID · escena de FLUX.2', 'famoso-escena', '')}{/if}
+      <p>Famosos con Face ID: el clasificador detectó a <strong>{famoso.nombre}</strong>.</p>
     {/if}
   </div>
   {/if}

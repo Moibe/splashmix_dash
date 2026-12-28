@@ -251,13 +251,13 @@ export const BANDERAS = [
     tipo: 'opcion',
     opciones: [
       { valor: 'no', etiqueta: 'Apagada' },
-      { valor: 'realvis', etiqueta: 'Con RealVisXL', marca: 'probando' },
-      { valor: 'instantid', etiqueta: 'Con el InstantID de siempre', marca: 'probando' }
+      { valor: 'escena', etiqueta: 'Con la escena de FLUX.2', marca: 'probando' },
+      { valor: 'foto', etiqueta: 'Con la pose de su foto', marca: 'probando' }
     ],
-    porOmision: 'realvis',
+    porOmision: 'escena',
     titulo: 'Famosos con Face ID (prueba, solo administradores)',
-    descripcion: 'Cuando el prompt de un administrador pide a un famoso, debajo de la imagen de FLUX.2 salen dos más hechas con InstantID y la cara de la foto que da famouset: una con la pose de esa misma foto y otra con la escena que hizo FLUX.2. «Con RealVisXL» usa el modelo base más fotográfico (Moibe/InstantID2-RealVis); la otra opción, el Space de Face ID de siempre. Nadie más lo ve: los demás siguen con una sola imagen de FLUX.2.',
-    detalle: 'Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las tres. No se hace con contenido explícito, con más de un personaje ni con personajes dibujados (de ellos famouset da la foto de quien les pone la voz). No necesita la pestaña «Face ID».'
+    descripcion: 'Cuando el prompt de un administrador pide a un famoso, junto a la imagen de FLUX.2 sale otra hecha con el InstantID de siempre y la cara de la foto que da famouset. «Con la escena de FLUX.2» copia la composición de esa imagen y le pone la cara del famoso (si ahí no se ve una cara, usa la pose de su foto). «Con la pose de su foto» copia la de la foto: la cara suele quedar más grande y más parecida, pero la escena se apega menos al prompt. Nadie más lo ve: los demás siguen con una sola imagen de FLUX.2.',
+    detalle: 'Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las dos. No se hace si FLUX.2 no dio imagen, con contenido explícito, con más de un personaje ni con personajes dibujados (de ellos famouset da la foto de quien les pone la voz). No necesita la pestaña «Face ID».'
   },
   {
     grupo: 'clasificador',
@@ -287,7 +287,9 @@ export const BANDERAS = [
   {
     grupo: 'secciones',
     documento: 'avisos',
-    campo: 'comparar_flux3',
+    // Esta y la siguiente se llamaban 'comparar_flux3' y 'comparar_flux3_pro' y estaban prendidas; con otro
+    // nombre vuelven a empezar apagadas (2026-12-28: para probar solo los famosos con Face ID).
+    campo: 'comparar_flux3_klein',
     tipo: 'opcion',
     opciones: [
       { valor: 'no', etiqueta: 'Apagada' },
@@ -302,7 +304,7 @@ export const BANDERAS = [
   {
     grupo: 'secciones',
     documento: 'avisos',
-    campo: 'comparar_flux3_pro',
+    campo: 'comparar_flux3_image',
     tipo: 'si-no',
     porOmision: false,
     titulo: 'Comparar también con FLUX.3 Image (de pago)',
