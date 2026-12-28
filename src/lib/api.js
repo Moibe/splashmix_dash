@@ -100,11 +100,25 @@ export function generarImagenFlux3({ prompt, seed, randomize_seed, proveedor, mo
 }
 
 // Prueba «Famosos con Face ID» (solo administradores): el mismo prompt con InstantID y la cara de la foto
-// que da famouset. `escena`: la imagen de FLUX.2 de la que se toma la composición; sin ella, o si en ella no
-// se ve una cara, la pose es la de la foto. Devuelve { url, proveedor, segundos, pose, famoso }, donde pose
-// ('escena' o 'foto') es la que se usó.
-export function generarFamoso({ prompt, nombre, escena, proveedor }) {
-  return postJSON('/famoso', { prompt, nombre, escena, proveedor })
+// que da famouset. `sinNombre`: usar el prompt que dio quitarNombreFamoso, el que recibió FLUX.2. `escena`: la
+// imagen de FLUX.2 de la que se toma la composición; sin ella, o si en ella no se ve una cara, la pose es la
+// de la foto. Devuelve { url, proveedor, segundos, pose, famoso }, donde pose ('escena' o 'foto') es la que se usó.
+export function generarFamoso({ prompt, nombre, sinNombre = false, escena, proveedor }) {
+  return postJSON('/famoso', { prompt, nombre, ...(sinNombre ? { sinNombre: true } : {}), escena, proveedor })
+}
+
+// Para esa misma prueba, antes de crear: el prompt en inglés con una descripción del famoso, sacada de su
+// foto, en lugar de su nombre. Devuelve { prompt }; { falla } si no se pudo quitar (se crea con el nombre), o
+// { nota } si con ese prompt no se hace la imagen del famoso. Nunca lanza.
+export async function quitarNombreFamoso({ prompt, nombre }) {
+  try {
+    const r = await postJSON('/famoso/preparar', { prompt, nombre })
+    if (typeof r?.prompt === 'string' && r.prompt.trim()) return { prompt: r.prompt }
+    return { falla: typeof r?.falla === 'string' ? r.falla : 'respuesta inesperada' }
+  } catch (e) {
+    console.warn('⚠️ No se pudo quitar el nombre del famoso:', e?.message || e)
+    return e?.motivo === 'famoso' ? { nota: e.message } : { falla: e?.message || 'no hubo respuesta' }
+  }
 }
 
 // La tercera imagen de la comparación: FLUX.3 Image por fal.ai (de pago; solo administradores).

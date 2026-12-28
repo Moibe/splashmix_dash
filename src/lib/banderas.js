@@ -260,6 +260,17 @@ export const BANDERAS = [
     detalle: 'Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las dos. No se hace si FLUX.2 no dio imagen, con contenido explícito, con más de un personaje ni con personajes dibujados (de ellos famouset da la foto de quien les pone la voz). No necesita la pestaña «Face ID».'
   },
   {
+    grupo: 'imagen',
+    // Vive en el documento de los avisos: es el que la página escucha en vivo.
+    documento: 'avisos',
+    campo: 'famosos_sin_nombre',
+    tipo: 'si-no',
+    porOmision: true,
+    titulo: 'Famosos: quitar su nombre del prompt (prueba, solo administradores)',
+    descripcion: 'Antes de crear, OpenAI ve la foto que da famouset y cambia el nombre del famoso por una descripción corta: «Belinda tocando guitarra» pasa a ser «Mujer joven de cabello largo castaño, tocando guitarra». Ese prompt, ya en inglés, es el que reciben FLUX.2 e InstantID; el parecido lo pone la foto. La página muestra cómo quedó. Apagada, los dos reciben el nombre. Solo cuenta si «Famosos con Face ID» está prendida.',
+    detalle: 'Con esto prendido, las imágenes de un administrador esperan primero al clasificador y, si piden a un famoso, también a la foto y a la descripción: son unos segundos más. A esas no se les aplica «Mejorar el prompt con OpenAI» ni «Traducir el prompt al inglés». Si el nombre no se puede quitar, o tarda demasiado, las dos salen con él y la página lo dice. Como sin el nombre FLUX.2 ya no sabe que es una persona real, aquí se revisa antes: en una escena sexual, humillante, sangrienta o que parezca un delito no se usa su cara.'
+  },
+  {
     grupo: 'clasificador',
     // Vive en el documento de los avisos: es el que la página escucha en vivo.
     documento: 'avisos',

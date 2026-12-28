@@ -13,7 +13,7 @@
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
   import { medir, medirOferta, medirCompra, compraPorConfirmar } from '$lib/analitica'
-  import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, generarFamoso, mejorarPrompt, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
+  import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, generarFamoso, quitarNombreFamoso, mejorarPrompt, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
   import { comoSeMejoro } from '$lib/mejora'
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
@@ -91,9 +91,11 @@
   let comparacionPro = $state(null)
   let segundosFlux2 = $state(null)
   // Prueba «Famosos con Face ID» (bandera del mismo nombre, solo administradores): si el prompt pide a un
-  // famoso, la misma imagen con InstantID y su cara, que da famouset. `famoso`: { nombre, nota, ficha,
-  // sinEscena }; con `nota` no se hizo, y dice por qué; `ficha` es quién salió y de quién es la foto;
-  // `sinEscena` = en la imagen de FLUX.2 no se vio una cara y la pose es la de su foto. null = no aplica.
+  // famoso, la misma imagen con InstantID y su cara, que da famouset. `famoso`: { nombre, nota, prompt,
+  // aviso, ficha, sinEscena }; con `nota` no se hizo, y dice por qué; `prompt` es el que recibieron las dos,
+  // con una descripción en lugar del nombre, y `aviso` dice por qué salieron con él si no se pudo quitar;
+  // `ficha` es quién salió y de quién es la foto; `sinEscena` = en la imagen de FLUX.2 no se vio una cara y
+  // la pose es la de su foto. null = no aplica.
   let famoso = $state(null)
   let famosoImagen = $state(null) // su recuadro, desde que sale la imagen de FLUX.2
   // Comparación de Face ID (banderas «Face ID: comparar con …», solo administradores): la misma
@@ -968,34 +970,52 @@
     lanzarComparada('FLUX.3 Image', () => generarImagenFlux3Pro(pedido), pedido.modo, () => comparacionPro, (v) => (comparacionPro = v))
   }
 
+  // Cuánto espera FLUX.2 al prompt sin el nombre del famoso: el clasificador, la foto (la primera vez que
+  // famouset busca a alguien tarda unos 10 s) y la descripción. Si no llega, va con el nombre.
+  const ESPERA_SIN_NOMBRE_MS = 25000
+
   // Prueba «Famosos con Face ID»: con lo que dijo el clasificador (`cls`) de la imagen en curso, pide la del
   // famoso en cuanto sale la de FLUX.2. `modo`: 'escena' (copia la composición de esa imagen) o 'foto' (la
-  // pose de su foto). `escena`: promesa con la dirección de la imagen de FLUX.2, o null si no salió.
-  function lanzarFamoso(cls, modo, prompt, escena) {
-    if (!cls.labels.includes('specific_character') || cls.characters.length === 0) return
+  // pose de su foto). `escena`: promesa con { url, sinNombre } de la imagen de FLUX.2; sin url, no salió.
+  // Con `quitarNombre`, antes pide el prompt con una descripción del famoso en lugar de su nombre, y lo
+  // regresa para que FLUX.2 lo use también. null = FLUX.2 va con el prompt de siempre.
+  async function lanzarFamoso(cls, { modo, quitarNombre, prompt, escena }) {
+    if (!cls.labels.includes('specific_character') || cls.characters.length === 0) return null
     const [nombre] = cls.characters
     const nota =
       cls.labels.includes('explicit') ? 'Con contenido explícito no se usa la cara de un famoso.'
       : cls.characters.length > 1 ? `Aquí hay ${cls.characters.length} personajes (${cls.characters.join(', ')}) y la prueba por ahora es con uno solo.`
       : null
-    famoso = { nombre, nota, ficha: null, sinEscena: false }
-    if (nota) return
+    famoso = { nombre, nota, prompt: null, aviso: null, ficha: null, sinEscena: false }
+    if (nota) return null
     const turno = analisisEnCurso
-    const pedir = async (url) => {
-      const r = await generarFamoso({ prompt, nombre, proveedor: await cuentaSugerida(), ...(modo === 'escena' ? { escena: url } : {}) })
+    const vigente = () => turno === analisisEnCurso
+    const preparado = quitarNombre ? await quitarNombreFamoso({ prompt, nombre }) : {}
+    if (!vigente()) return null
+    if (preparado.nota) {
+      famoso.nota = preparado.nota
+      return null
+    }
+    const pedir = async (url, sinNombre) => {
+      const r = await generarFamoso({ prompt, nombre, sinNombre, proveedor: await cuentaSugerida(), ...(modo === 'escena' ? { escena: url } : {}) })
       if (r?.proveedor) descontarCuota(r.proveedor)
-      if (turno === analisisEnCurso && r?.famoso) {
+      if (vigente() && r?.famoso) {
         famoso.ficha = r.famoso
         famoso.sinEscena = modo === 'escena' && r.pose === 'foto'
       }
       return r
     }
-    escena.then((url) => {
-      if (turno !== analisisEnCurso) return
+    escena.then(({ url, sinNombre }) => {
+      if (!vigente()) return
       // Si FLUX.2 no dio imagen (por ejemplo, porque su filtro rechazó el prompt), la del famoso tampoco se hace.
-      if (url) lanzarComparada('Famoso', () => pedir(url), null, () => famosoImagen, (v) => (famosoImagen = v))
-      else famoso.nota = `FLUX.2 no dio imagen, así que la de ${nombre} no se hizo.`
+      if (!url) {
+        famoso.nota = `FLUX.2 no dio imagen, así que la de ${nombre} no se hizo.`
+        return
+      }
+      if (quitarNombre && !sinNombre) famoso.aviso = `No se pudo quitar el nombre de ${nombre} del prompt (${preparado.falla ?? 'tardó demasiado'}), así que las imágenes salieron con él.`
+      lanzarComparada('Famoso', () => pedir(url, sinNombre), null, () => famosoImagen, (v) => (famosoImagen = v))
     })
+    return preparado.prompt ?? null
   }
 
   const VECES_KLEIN = 3 // a 2K gasta alrededor de 3 imágenes normales (estimado con la fórmula de su Space)
@@ -1127,8 +1147,12 @@
     comparacionPro = null
     // Prueba «Famosos con Face ID»: 'escena' o 'foto', de dónde sale la pose; null = no aplica.
     const modoFamosos = !sinCuenta && esAdmin && ['escena', 'foto'].includes(avisos.famosos_faceid) ? avisos.famosos_faceid : null
-    let darEscena
-    const escena = new Promise((resolver) => (darEscena = resolver))
+    // Con la bandera «Famosos: quitar su nombre del prompt», FLUX.2 espera a saber si el prompt pide a un
+    // famoso y, si es así, lo recibe sin su nombre.
+    const quitarNombre = modoFamosos !== null && avisos.famosos_sin_nombre === true
+    let darSinNombre, darEscena
+    const promptSinNombre = new Promise((resolver) => (darSinNombre = resolver)) // ese prompt, o null si va el de siempre
+    const escena = new Promise((resolver) => (darEscena = resolver)) // la imagen de FLUX.2: { url, sinNombre }
     famoso = null
     famosoImagen = null
     mejora = null
@@ -1166,7 +1190,7 @@
               if (turnoAnalisis === analisisEnCurso) {
                 // Los nombres que se pidieron solo para la prueba de los famosos no van a la estadística.
                 lastClassification = avisos.clasificar_personajes === true ? cls : { ...cls, characters: [] }
-                if (modoFamosos) lanzarFamoso(cls, modoFamosos, originalPrompt, escena)
+                if (modoFamosos) darSinNombre(lanzarFamoso(cls, { modo: modoFamosos, quitarNombre, prompt: originalPrompt, escena }))
               }
               const summary = summarizeLabels(cls.labels)
               toastClassification = $t('evaluation.promptType') + summary
@@ -1191,7 +1215,7 @@
             }
             showToast = false // Ocultar el toast inicial "Analizando prompt"
           }
-        })
+        }).finally(() => darSinNombre(null)) // si ya se dio, esto no cambia nada
 
         // Detectar estilos artísticos
         import('$lib/openaiStyleDetector').then(async (m) => {
@@ -1269,7 +1293,12 @@
       const sugerida = await cuentaSugerida()
       // Si OpenAI no pudo, se crea con el prompt como está en este momento, igual que sin las banderas.
       const talCual = cleanedPrompt
-      const respuestaMejora = pideMejora ? await pideMejora : null
+      // El prompt sin el nombre del famoso ya viene en inglés y con su descripción: ni se mejora ni se traduce.
+      const sinNombre = quitarNombre
+        ? ((await Promise.race([promptSinNombre, new Promise((seguir) => setTimeout(seguir, ESPERA_SIN_NOMBRE_MS))])) ?? null)
+        : null
+      if (sinNombre) famoso.prompt = sinNombre
+      const respuestaMejora = pideMejora && !sinNombre ? await pideMejora : null
       // Al traducir, un prompt que ya estaba en inglés regresa igual: no cambió nada.
       const comparable = (texto) => texto.replace(/\s+/g, ' ').trim().toLowerCase()
       const estadoOpenAI = !respuestaMejora ? null
@@ -1279,7 +1308,7 @@
       const deOpenAI = estadoOpenAI === 'ok' ? respuestaMejora.prompt : null
       if (estadoOpenAI) mejora = { modo: modoOpenAI, estado: estadoOpenAI, prompt: deOpenAI, motivo: respuestaMejora.error }
       const pedido = {
-        prompt: deOpenAI ?? talCual,
+        prompt: sinNombre ?? deOpenAI ?? talCual,
         seed: useRandom ? 0 : explicitSeed,
         randomize_seed: useRandom,
         proveedor: sugerida
@@ -1287,9 +1316,10 @@
       // Bandera «Mejorar el prompt con FLUX.2»: lo reescribe el reescritor de su Space, salvo que OpenAI
       // ya lo haya mejorado (no se reescribe dos veces). Uno solo traducido sí se le manda a reescribir.
       // Con la comparación prendida manda su modo, para que FLUX.2 y FLUX.3 reciban lo mismo.
-      const refinar = aplica(avisos.refinar_prompt) && !(modoOpenAI === 'mejorar' && deOpenAI)
+      const refinar = aplica(avisos.refinar_prompt) && !sinNombre && !(modoOpenAI === 'mejorar' && deOpenAI)
       const reescribir = comparar ? modoComparar === 'reescrito' : refinar
-      anotadoMejora = { como: comoSeMejoro(estadoOpenAI ? { modo: modoOpenAI, estado: estadoOpenAI } : null, reescribir), prompt: deOpenAI }
+      const conOpenAI = sinNombre ? { modo: 'sin_nombre', estado: 'ok' } : estadoOpenAI ? { modo: modoOpenAI, estado: estadoOpenAI } : null
+      anotadoMejora = { como: comoSeMejoro(conOpenAI, reescribir), prompt: sinNombre ?? deOpenAI }
       const inicioFlux2 = Date.now()
       const principal = generarImagen({ ...pedido, reescribir })
       // FLUX.3 sale a la par con el mismo prompt y semilla.
@@ -1306,7 +1336,7 @@
       const seed = result.seed ?? null
 
       generatedImage = imageUrl
-      darEscena(imageUrl)
+      darEscena({ url: imageUrl, sinNombre: sinNombre !== null })
       medir(sinCuenta ? 'imagen_gratis' : 'imagen_creada')
       fondo?.zaz()
       terminarGalaxia()
@@ -1426,7 +1456,7 @@
         await registrarErrorEnAPI(quien, cleanedPrompt, err.message, err.proveedor ?? 'ninguna', anotadoMejora)
       }
     } finally {
-      darEscena(null) // si ya se dio la imagen, esto no cambia nada
+      darEscena({ url: null }) // si ya se dio la imagen, esto no cambia nada
       clearInterval(progressInterval)
       isLoading = false
       anotando = false
@@ -2059,6 +2089,16 @@
     text-align: center;
     font-size: 0.9rem;
     color: rgba(255, 255, 255, 0.75);
+  }
+
+  /* Prueba «Famosos con Face ID»: con qué prompt salieron. Es texto para leerse: lleva fondo, como la ficha. */
+  .comparacion-modo.famoso-prompt {
+    justify-self: center;
+    padding: 0.6rem 1rem;
+    border-radius: 12px;
+    background: rgba(4, 12, 40, 0.72);
+    color: rgba(255, 255, 255, 0.85);
+    overflow-wrap: anywhere;
   }
 
   /* Prueba «Famosos con Face ID»: de quién es la cara y el crédito de la foto. */
@@ -3362,7 +3402,12 @@
        cara del famoso (prueba «Famosos con Face ID»). -->
   {@const cuantas = 1 + [comparacion, comparacionPro, famosoImagen].filter(Boolean).length}
   <div class="comparacion" class:tres={cuantas === 3} class:cuatro={cuantas === 4}>
-    {#if comparacion}
+    {#if famoso?.aviso}
+    <p class="comparacion-modo famoso-prompt">{famoso.aviso}</p>
+    {/if}
+    {#if famoso?.prompt}
+    <p class="comparacion-modo famoso-prompt">Estas imágenes salieron de tu prompt sin el nombre de {famoso.nombre}: «{famoso.prompt}»</p>
+    {:else if comparacion}
     <p class="comparacion-modo">
       {#if mejora?.estado === 'ok'}
         {@const como = mejora.modo === 'traducir' ? 'traducido al inglés' : 'mejorado con OpenAI'}
