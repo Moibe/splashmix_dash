@@ -448,7 +448,7 @@ export const BANDERAS = [
     tipo: 'si-no',
     porOmision: true,
     titulo: 'Aviso del estilo automático',
-    descripcion: 'Si el prompt no trae estilo, a veces la app le agrega «al estilo Caravaggio» y lo avisa. Apagarlo solo quita el aviso: el estilo se sigue agregando.'
+    descripcion: 'Si el prompt no trae estilo, la app sortea (50 y 50) si le agrega «al estilo Caravaggio», y avisa si se agregó o no. A un administrador se lo dice además junto a la imagen, con el motivo. Apagarlo solo quita los avisos: el sorteo sigue igual.'
   },
   {
     grupo: 'consola',

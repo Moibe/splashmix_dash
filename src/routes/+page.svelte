@@ -267,6 +267,10 @@
   let showToastCaravaggio = $state(false)
   let toastCaravaggio = $state('')
   let estadoCaravaggio = 'sin estilo agregado' // Rastrear si se agregó Caravaggio
+  // Para el aviso junto a la imagen (solo administradores): { resultado, tarde, estilos }, donde resultado es
+  // 'toco' | 'no_toco' (el sorteo) | 'traia' (el prompt ya tenía estilo) | 'fallo'; null = aún no se sabe.
+  let estiloAutomatico = $state(null)
+  let caravaggioEnImagen = $state(false) // si el prompt con que se pidió la imagen lo llevaba
   let lastClassification = null // Almacenar clasificación para usar en registro de API
   let lastEstilos = [] // Almacenar estilos detectados para usar en registro
   // Número de la imagen en curso: lo que el clasificador o el detector de estilos contesten de una
@@ -1165,6 +1169,13 @@
     lastClassification = null
     lastEstilos = []
     estadoCaravaggio = 'sin estilo agregado'
+    estiloAutomatico = null
+    caravaggioEnImagen = false
+    // Desde que se toma el prompt para pedir la imagen, lo que se le agregue ya no llega a ella.
+    let promptTomado = false
+    const anotarEstilo = (resultado, estilos = []) => {
+      if (turnoAnalisis === analisisEnCurso) estiloAutomatico = { resultado, tarde: promptTomado, estilos }
+    }
     // Fuera del try: el catch también lo usa, para anotar el error en la bitácora.
     let cleanedPrompt = ''
     // Para la bitácora (también la de errores): cómo se mejoró el prompt de esta imagen y el texto que
@@ -1233,6 +1244,7 @@
                 toastEstilos = $t('evaluation.styles') + estilosDetectados.estilos.join(', ')
                 console.log('✅ Estilos encontrados:', estilosDetectados.estilos)
                 if (turnoAnalisis === analisisEnCurso) estadoCaravaggio = 'sin estilo agregado' // El usuario escribió el estilo, no fue automático
+                anotarEstilo('traia', estilosDetectados.estilos)
               } else {
                 toastEstilos = $t('evaluation.noStyles')
                 console.log('ℹ️ Sin estilos detectados')
@@ -1240,12 +1252,15 @@
                 if (Math.random() < 0.5) {
                   cleanedPrompt = cleanedPrompt + ' al estilo Caravaggio'
                   if (turnoAnalisis === analisisEnCurso) estadoCaravaggio = 'Caravaggio'
-                  toastCaravaggio = $t('evaluation.caravaggioDynamic')
+                  // Si la imagen ya se pidió, el estilo no llegó a ella: el aviso dice lo que de verdad pasó.
+                  toastCaravaggio = $t(promptTomado ? 'evaluation.noAutoStyle' : 'evaluation.caravaggioDynamic')
+                  anotarEstilo('toco')
                   console.log('🎨 Estilo automático agregado: Caravaggio')
                   console.log('📝 Prompt modificado:', cleanedPrompt)
                 } else {
                   if (turnoAnalisis === analisisEnCurso) estadoCaravaggio = 'sin estilo agregado'
                   toastCaravaggio = $t('evaluation.noAutoStyle')
+                  anotarEstilo('no_toco')
                   console.log('ℹ️ Sin estilo Caravaggio agregado (probabilidad no cumplida)')
                 }
                 showToastCaravaggio = avisos.caravaggio
@@ -1254,6 +1269,7 @@
               console.log('📤 Toast estilos:', toastEstilos)
             } else {
               console.warn('⚠️ Error en detección de estilos')
+              anotarEstilo('fallo')
               toastEstilos = $t('evaluation.styleDetectionError')
             }
             showToastEstilos = avisos.estilos
@@ -1261,6 +1277,7 @@
             setTimeout(() => { showToastEstilos = false }, 4000)
           } catch (e) {
             console.warn('⚠️ Error en detección de estilos:', e?.message)
+            anotarEstilo('fallo')
             toastEstilos = '⚠️ Error detectando estilos'
             showToastEstilos = avisos.estilos
             showToast = false // Ocultar el toast inicial "Analizando prompt"
@@ -1293,6 +1310,7 @@
       const sugerida = await cuentaSugerida()
       // Si OpenAI no pudo, se crea con el prompt como está en este momento, igual que sin las banderas.
       const talCual = cleanedPrompt
+      promptTomado = true
       // El prompt sin el nombre del famoso ya viene en inglés y con su descripción: ni se mejora ni se traduce.
       const sinNombre = quitarNombre
         ? ((await Promise.race([promptSinNombre, new Promise((seguir) => setTimeout(seguir, ESPERA_SIN_NOMBRE_MS))])) ?? null)
@@ -1313,6 +1331,7 @@
         randomize_seed: useRandom,
         proveedor: sugerida
       }
+      caravaggioEnImagen = talCual !== originalPrompt && pedido.prompt === talCual
       // Bandera «Mejorar el prompt con FLUX.2»: lo reescribe el reescritor de su Space, salvo que OpenAI
       // ya lo haya mejorado (no se reescribe dos veces). Uno solo traducido sí se le manda a reescribir.
       // Con la comparación prendida manda su modo, para que FLUX.2 y FLUX.3 reciban lo mismo.
@@ -2099,6 +2118,11 @@
     background: rgba(4, 12, 40, 0.72);
     color: rgba(255, 255, 255, 0.85);
     overflow-wrap: anywhere;
+  }
+
+  /* Bajo una imagen sola no hay rejilla que la separe. */
+  .nota-caravaggio.suelta {
+    margin-top: 1.25rem;
   }
 
   /* Prueba «Famosos con Face ID»: de quién es la cara y el crédito de la foto. */
@@ -3169,6 +3193,21 @@
     {/if}
   {/snippet}
 
+  <!-- Si a la imagen se le agregó o no el estilo automático, y por qué (solo administradores). -->
+  {#snippet notaCaravaggio()}
+    {@const e = estiloAutomatico}
+    {#if caravaggioEnImagen}
+      <strong>Caravaggio: sí se agregó.</strong> Tu prompt no traía estilo, así que la imagen se pidió con «al estilo Caravaggio» al final.
+    {:else}
+      <strong>Caravaggio: no se agregó.</strong>
+      {#if e.resultado === 'traia'}Tu prompt ya traía estilo: {e.estilos.join(', ')}.
+      {:else if e.resultado === 'no_toco'}Tu prompt no traía estilo, pero en el sorteo (50 y 50) no le tocó.
+      {:else if e.resultado === 'fallo'}No se pudo revisar si tu prompt traía estilo.
+      {:else if e.tarde}En el sorteo sí le tocó, pero se supo cuando la imagen ya se estaba creando.
+      {:else}En el sorteo sí le tocó, pero la imagen salió del prompt que preparó OpenAI, que va sin él.{/if}
+    {/if}
+  {/snippet}
+
   <!-- Un recuadro de las comparaciones de modelos (Imagen y Face ID, solo administradores). -->
   {#snippet comparada(c, titulo, clave, resumenPrompt)}
   <figure class="comparada">
@@ -3417,6 +3456,9 @@
       {/if}
     </p>
     {/if}
+    {#if avisos.caravaggio && estiloAutomatico}
+    <p class="comparacion-modo famoso-prompt nota-caravaggio">{@render notaCaravaggio()}</p>
+    {/if}
     {#if mejora}
       <div class="nota-mejora en-comparacion">{@render notaMejora()}</div>
     {/if}
@@ -3468,6 +3510,9 @@
       {/key}
     </div>
   </div>
+  {#if esAdmin && avisos.caravaggio && estiloAutomatico}
+    <p class="comparacion-modo famoso-prompt nota-caravaggio suelta">{@render notaCaravaggio()}</p>
+  {/if}
   {#if esAdmin && mejora}
     <div class="nota-mejora">{@render notaMejora()}</div>
   {/if}
