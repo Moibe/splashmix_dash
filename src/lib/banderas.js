@@ -163,7 +163,9 @@ export const BANDERAS = [
     tipo: 'numero',
     porOmision: 5,
     titulo: 'Racha',
-    descripcion: 'El contador de racha del usuario (streak).'
+    descripcion: 'La racha mide constancia: cuántos días seguidos ha vuelto una persona a crear imágenes. La idea es ofrecerle la compra a quien ya tiene la costumbre de usar Splashmix, aunque haga pocas al día. La oferta sale al llegar a este número.',
+    // Al hacer que la racha cuente de verdad, quitar este aviso.
+    detalle: 'Por ahora no tiene efecto: cada cuenta empieza con racha 1 y la página todavía no la aumenta, así que con 2 o más nadie llega por aquí a la oferta. No la pongas en 1: les saldría a todos después de su primera imagen.'
   },
   {
     grupo: 'oferta',
