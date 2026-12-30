@@ -10,6 +10,7 @@
   import { anotarLlegada, anotarMomento } from '$lib/estudio'
   import { user, loading } from '$lib/authStore'
   import { auth } from '$lib/firebase'
+  import { conCaravaggio } from '$lib/estiloAutomatico'
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
   import { medir, medirOferta, medirCompra, compraPorConfirmar } from '$lib/analitica'
@@ -978,9 +979,13 @@
   // famouset busca a alguien tarda unos 10 s) y la descripción. Si no llega, va con el nombre.
   const ESPERA_SIN_NOMBRE_MS = 25000
 
+  // Cuánto espera la imagen, desde que se pica «Crear», a saber si el prompt trae estilo (y si no, al sorteo
+  // de Caravaggio). Lo normal son uno o dos segundos; si no llega, se crea sin él.
+  const ESPERA_ESTILO_MS = 8000
+
   // Prueba «Famosos con Face ID»: con lo que dijo el clasificador (`cls`) de la imagen en curso, pide la del
   // famoso en cuanto sale la de FLUX.2. `modo`: 'escena' (copia la composición de esa imagen) o 'foto' (la
-  // pose de su foto). `escena`: promesa con { url, sinNombre } de la imagen de FLUX.2; sin url, no salió.
+  // pose de su foto). `escena`: promesa con { url, sinNombre, caravaggio } de la imagen de FLUX.2; sin url, no salió.
   // Con `quitarNombre`, antes pide el prompt con una descripción del famoso en lugar de su nombre, y lo
   // regresa para que FLUX.2 lo use también. null = FLUX.2 va con el prompt de siempre.
   async function lanzarFamoso(cls, { modo, quitarNombre, prompt, escena }) {
@@ -1000,8 +1005,8 @@
       famoso.nota = preparado.nota
       return null
     }
-    const pedir = async (url, sinNombre) => {
-      const r = await generarFamoso({ prompt, nombre, sinNombre, proveedor: await cuentaSugerida(), ...(modo === 'escena' ? { escena: url } : {}) })
+    const pedir = async (url, sinNombre, caravaggio) => {
+      const r = await generarFamoso({ prompt, nombre, sinNombre, caravaggio, proveedor: await cuentaSugerida(), ...(modo === 'escena' ? { escena: url } : {}) })
       if (r?.proveedor) descontarCuota(r.proveedor)
       if (vigente() && r?.famoso) {
         famoso.ficha = r.famoso
@@ -1009,7 +1014,7 @@
       }
       return r
     }
-    escena.then(({ url, sinNombre }) => {
+    escena.then(({ url, sinNombre, caravaggio }) => {
       if (!vigente()) return
       // Si FLUX.2 no dio imagen (por ejemplo, porque su filtro rechazó el prompt), la del famoso tampoco se hace.
       if (!url) {
@@ -1017,7 +1022,7 @@
         return
       }
       if (quitarNombre && !sinNombre) famoso.aviso = `No se pudo quitar el nombre de ${nombre} del prompt (${preparado.falla ?? 'tardó demasiado'}), así que las imágenes salieron con él.`
-      lanzarComparada('Famoso', () => pedir(url, sinNombre), null, () => famosoImagen, (v) => (famosoImagen = v))
+      lanzarComparada('Famoso', () => pedir(url, sinNombre, caravaggio), null, () => famosoImagen, (v) => (famosoImagen = v))
     })
     return preparado.prompt ?? null
   }
@@ -1156,7 +1161,7 @@
     const quitarNombre = modoFamosos !== null && avisos.famosos_sin_nombre === true
     let darSinNombre, darEscena
     const promptSinNombre = new Promise((resolver) => (darSinNombre = resolver)) // ese prompt, o null si va el de siempre
-    const escena = new Promise((resolver) => (darEscena = resolver)) // la imagen de FLUX.2: { url, sinNombre }
+    const escena = new Promise((resolver) => (darEscena = resolver)) // la imagen de FLUX.2: { url, sinNombre, caravaggio }
     famoso = null
     famosoImagen = null
     mejora = null
@@ -1171,8 +1176,11 @@
     estadoCaravaggio = 'sin estilo agregado'
     estiloAutomatico = null
     caravaggioEnImagen = false
-    // Desde que se toma el prompt para pedir la imagen, lo que se le agregue ya no llega a ella.
-    let promptTomado = false
+    // La imagen espera a saber si el prompt trae estilo y, si no, si en el sorteo le tocó Caravaggio.
+    let tocoCaravaggio = false
+    let promptTomado = false // ya se dejó de esperar: lo que llegue después no entra en la imagen
+    let darEstilo
+    const estiloRevisado = Promise.race([new Promise((resolver) => (darEstilo = resolver)), new Promise((seguir) => setTimeout(seguir, ESPERA_ESTILO_MS))])
     const anotarEstilo = (resultado, estilos = []) => {
       if (turnoAnalisis === analisisEnCurso) estiloAutomatico = { resultado, tarde: promptTomado, estilos }
     }
@@ -1243,22 +1251,18 @@
               if (estilosDetectados.estilos.length > 0) {
                 toastEstilos = $t('evaluation.styles') + estilosDetectados.estilos.join(', ')
                 console.log('✅ Estilos encontrados:', estilosDetectados.estilos)
-                if (turnoAnalisis === analisisEnCurso) estadoCaravaggio = 'sin estilo agregado' // El usuario escribió el estilo, no fue automático
                 anotarEstilo('traia', estilosDetectados.estilos)
               } else {
                 toastEstilos = $t('evaluation.noStyles')
                 console.log('ℹ️ Sin estilos detectados')
                 // Si no hay estilos, 50% de probabilidad de agregar "al estilo Caravaggio"
                 if (Math.random() < 0.5) {
-                  cleanedPrompt = cleanedPrompt + ' al estilo Caravaggio'
-                  if (turnoAnalisis === analisisEnCurso) estadoCaravaggio = 'Caravaggio'
+                  tocoCaravaggio = true // se agrega al pedir la imagen
                   // Si la imagen ya se pidió, el estilo no llegó a ella: el aviso dice lo que de verdad pasó.
                   toastCaravaggio = $t(promptTomado ? 'evaluation.noAutoStyle' : 'evaluation.caravaggioDynamic')
                   anotarEstilo('toco')
-                  console.log('🎨 Estilo automático agregado: Caravaggio')
-                  console.log('📝 Prompt modificado:', cleanedPrompt)
+                  console.log('🎨 Estilo automático: le tocó Caravaggio')
                 } else {
-                  if (turnoAnalisis === analisisEnCurso) estadoCaravaggio = 'sin estilo agregado'
                   toastCaravaggio = $t('evaluation.noAutoStyle')
                   anotarEstilo('no_toco')
                   console.log('ℹ️ Sin estilo Caravaggio agregado (probabilidad no cumplida)')
@@ -1283,8 +1287,9 @@
             showToast = false // Ocultar el toast inicial "Analizando prompt"
             setTimeout(() => { showToastEstilos = false }, 4000)
           }
-        })
+        }).finally(() => darEstilo())
       } else {
+        darEstilo()
         console.info('ℹ️ OpenAI no disponible, se omite la clasificación y detección de estilos')
       }
       
@@ -1308,9 +1313,6 @@
       const paraOpenAI = cleanedPrompt
       const pideMejora = modoOpenAI ? mejorarPrompt(paraOpenAI, modoOpenAI) : null
       const sugerida = await cuentaSugerida()
-      // Si OpenAI no pudo, se crea con el prompt como está en este momento, igual que sin las banderas.
-      const talCual = cleanedPrompt
-      promptTomado = true
       // El prompt sin el nombre del famoso ya viene en inglés y con su descripción: ni se mejora ni se traduce.
       const sinNombre = quitarNombre
         ? ((await Promise.race([promptSinNombre, new Promise((seguir) => setTimeout(seguir, ESPERA_SIN_NOMBRE_MS))])) ?? null)
@@ -1324,14 +1326,24 @@
         : modoOpenAI === 'traducir' && comparable(respuestaMejora.prompt) === comparable(paraOpenAI) ? 'igual'
         : 'ok'
       const deOpenAI = estadoOpenAI === 'ok' ? respuestaMejora.prompt : null
+      await estiloRevisado
+      promptTomado = true
+      // Si OpenAI no preparó el prompt, se crea con el que escribió la persona. Caravaggio, si le tocó, va al
+      // final del que se use, en su idioma.
+      const sinEstilo = sinNombre ?? deOpenAI ?? originalPrompt
+      const conEstilo = tocoCaravaggio ? conCaravaggio(sinEstilo, sinNombre || deOpenAI || estadoOpenAI === 'igual' ? 'en' : 'es') : null
+      caravaggioEnImagen = conEstilo !== null
+      if (caravaggioEnImagen) {
+        cleanedPrompt = conCaravaggio(originalPrompt, 'es') ?? originalPrompt // para la bitácora, si la imagen falla
+        estadoCaravaggio = 'Caravaggio'
+      }
       if (estadoOpenAI) mejora = { modo: modoOpenAI, estado: estadoOpenAI, prompt: deOpenAI, motivo: respuestaMejora.error }
       const pedido = {
-        prompt: sinNombre ?? deOpenAI ?? talCual,
+        prompt: conEstilo ?? sinEstilo,
         seed: useRandom ? 0 : explicitSeed,
         randomize_seed: useRandom,
         proveedor: sugerida
       }
-      caravaggioEnImagen = talCual !== originalPrompt && pedido.prompt === talCual
       // Bandera «Mejorar el prompt con FLUX.2»: lo reescribe el reescritor de su Space, salvo que OpenAI
       // ya lo haya mejorado (no se reescribe dos veces). Uno solo traducido sí se le manda a reescribir.
       // Con la comparación prendida manda su modo, para que FLUX.2 y FLUX.3 reciban lo mismo.
@@ -1355,7 +1367,7 @@
       const seed = result.seed ?? null
 
       generatedImage = imageUrl
-      darEscena({ url: imageUrl, sinNombre: sinNombre !== null })
+      darEscena({ url: imageUrl, sinNombre: sinNombre !== null, caravaggio: caravaggioEnImagen })
       medir(sinCuenta ? 'imagen_gratis' : 'imagen_creada')
       fondo?.zaz()
       terminarGalaxia()
@@ -3197,14 +3209,14 @@
   {#snippet notaCaravaggio()}
     {@const e = estiloAutomatico}
     {#if caravaggioEnImagen}
-      <strong>Caravaggio: sí se agregó.</strong> Tu prompt no traía estilo, así que la imagen se pidió con «al estilo Caravaggio» al final.
+      <strong>Caravaggio: sí se agregó.</strong> Tu prompt no traía estilo y en el sorteo (50 y 50) sí le tocó.
     {:else}
       <strong>Caravaggio: no se agregó.</strong>
       {#if e.resultado === 'traia'}Tu prompt ya traía estilo: {e.estilos.join(', ')}.
       {:else if e.resultado === 'no_toco'}Tu prompt no traía estilo, pero en el sorteo (50 y 50) no le tocó.
       {:else if e.resultado === 'fallo'}No se pudo revisar si tu prompt traía estilo.
-      {:else if e.tarde}En el sorteo sí le tocó, pero se supo cuando la imagen ya se estaba creando.
-      {:else}En el sorteo sí le tocó, pero la imagen salió del prompt que preparó OpenAI, que va sin él.{/if}
+      {:else if e.tarde}En el sorteo sí le tocó, pero OpenAI tardó de más en revisar tu prompt y la imagen ya se había pedido.
+      {:else}En el sorteo sí le tocó, pero tu prompt es tan largo que ya no cabía.{/if}
     {/if}
   {/snippet}
 

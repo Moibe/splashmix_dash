@@ -102,9 +102,10 @@ export function generarImagenFlux3({ prompt, seed, randomize_seed, proveedor, mo
 // Prueba «Famosos con Face ID» (solo administradores): el mismo prompt con InstantID y la cara de la foto
 // que da famouset. `sinNombre`: usar el prompt que dio quitarNombreFamoso, el que recibió FLUX.2. `escena`: la
 // imagen de FLUX.2 de la que se toma la composición; sin ella, o si en ella no se ve una cara, la pose es la
-// de la foto. Devuelve { url, proveedor, segundos, pose, famoso }, donde pose ('escena' o 'foto') es la que se usó.
-export function generarFamoso({ prompt, nombre, sinNombre = false, escena, proveedor }) {
-  return postJSON('/famoso', { prompt, nombre, ...(sinNombre ? { sinNombre: true } : {}), escena, proveedor })
+// de la foto. `caravaggio`: agregarle el estilo automático, como a la de FLUX.2.
+// Devuelve { url, proveedor, segundos, pose, famoso }, donde pose ('escena' o 'foto') es la que se usó.
+export function generarFamoso({ prompt, nombre, sinNombre = false, caravaggio = false, escena, proveedor }) {
+  return postJSON('/famoso', { prompt, nombre, ...(sinNombre ? { sinNombre: true } : {}), ...(caravaggio ? { caravaggio: true } : {}), escena, proveedor })
 }
 
 // Para esa misma prueba, antes de crear: el prompt en inglés con una descripción del famoso, sacada de su
