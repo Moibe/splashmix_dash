@@ -1,6 +1,6 @@
 <script>
-  // Cuota de GPU usada, para /admin: un medidor por cada cuenta en rotación y una barra con la suma. Es la que
-  // reporta Hugging Face, con la que el servidor decide si una cuenta se puede usar (server/freno.ts).
+  // Cuota de GPU usada, para /admin: una barra con la suma y, debajo, un renglón por cada cuenta en
+  // rotación. Es la que reporta Hugging Face, con la que el servidor decide si una cuenta se puede usar (server/freno.ts).
   import Medidor from './Medidor.svelte'
   import { cuandoVuelve } from './recarga'
 
@@ -30,12 +30,11 @@
   {#if enRotacion.length === 0}
     <p class="leyenda">Ninguna cuenta de la rotación tiene token, así que no hay cuotas que mostrar.</p>
   {:else}
-    <p class="leyenda">Segundos de GPU que lleva cada cuenta en rotación desde su último reinicio, según Hugging Face.</p>
-    <!-- El total va aparte y en barra, para que no se confunda con el medidor de una cuenta. -->
+    <p class="leyenda">Segundos de GPU que lleva cada cuenta en rotación desde su último reinicio, según Hugging Face. Van en el orden de la rotación.</p>
+    <!-- El total va aparte y más grande, para que no se confunda con la barra de una cuenta. -->
     {#if enRotacion.length > 1}
       <div class="total">
         <Medidor
-          forma="barra"
           titulo="Total en rotación"
           subtitulo="{leidas.length < enRotacion.length ? `${leidas.length} de ` : ''}{enRotacion.length} cuentas"
           restante={leidas.length ? suma(leidas, (c) => c.cuota.restante) : null}
@@ -48,8 +47,10 @@
     <div class="medidores">
       {#each enRotacion as c (c.nombre)}
         <Medidor
+          forma="renglon"
           titulo={c.nombre}
-          subtitulo="{c.turno}.º en la rotación{c.hf?.pro ? ' · PRO' : ''}"
+          subtitulo="{c.turno}.º"
+          marca={c.hf?.pro ? 'PRO' : ''}
           restante={c.cuota?.restante ?? null}
           limite={c.cuota?.base ?? null}
           agotada={agotada(c)}
@@ -94,10 +95,15 @@
   }
 
   .medidores {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 1rem;
     margin-top: 0.9rem;
+    padding: 0.3rem 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: white;
+  }
+
+  .medidores > :global(* + *) {
+    border-top: 1px solid #f1f5f9;
   }
 
   @media (prefers-reduced-motion: reduce) {

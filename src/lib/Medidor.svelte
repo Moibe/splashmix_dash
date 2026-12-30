@@ -1,12 +1,13 @@
 <script>
-  // Medidor de cuánto de un límite ya se usó: media luna (gauge) o, con forma="barra", una barra
-  // horizontal a todo lo ancho (la del total, para que no se confunda con las de cada cuenta).
+  // Barra de cuánto de un límite ya se usó: una tarjeta a todo lo ancho (la del total) o, con
+  // forma="renglon", un solo renglón con lo mismo, para poner varias en lista (las de cada cuenta).
   // El relleno lleva el estado (azul → ámbar → rojo) y la pista es un tono claro del mismo color;
   // los textos van siempre en tinta normal, y el estado se repite con icono y palabra.
   let {
-    forma = 'arco', // 'arco' | 'barra'
+    forma = 'tarjeta', // 'tarjeta' | 'renglon'
     titulo,
-    subtitulo = '',
+    subtitulo = '', // en el renglón va antes del título
+    marca = '', // etiqueta corta junto al título ("PRO")
     restante = null, // segundos que quedan; null = no se sabe
     limite = null, // segundos del límite
     agotada = false, // lo que queda ya no alcanza para nada
@@ -40,41 +41,8 @@
 
   const n = (v) => Math.round(v).toLocaleString('es-MX')
 
-  // Geometría: media luna con centro (100,100), de 0 % a la izquierda a 100 % a la derecha.
-  const CX = 100
-  const CY = 100
-  const R_EXT = 92
-  const R_INT = 78
-  const ESQUINA = 4
-
-  function punto(radio, t) {
-    const angulo = Math.PI * (1 - t)
-    return `${(CX + radio * Math.cos(angulo)).toFixed(2)} ${(CY - radio * Math.sin(angulo)).toFixed(2)}`
-  }
-
-  // Banda de 0 a p: recta en el arranque y con las esquinas del extremo redondeadas, salvo
-  // cuando es tan corta que no caben o cuando llega al final (ahí tapa la pista completa).
-  function banda(p) {
-    const dExt = ESQUINA / R_EXT / Math.PI
-    const dInt = ESQUINA / R_INT / Math.PI
-    const inicio = `M ${punto(R_EXT, 0)} A ${R_EXT} ${R_EXT} 0 0 1`
-    const regreso = `A ${R_INT} ${R_INT} 0 0 0 ${punto(R_INT, 0)} Z`
-    if (p >= 0.999 || p < 2.5 * dInt) {
-      return `${inicio} ${punto(R_EXT, p)} L ${punto(R_INT, p)} ${regreso}`
-    }
-    return [
-      `${inicio} ${punto(R_EXT, p - dExt)}`,
-      `Q ${punto(R_EXT, p)} ${punto(R_EXT - ESQUINA, p)}`,
-      `L ${punto(R_INT + ESQUINA, p)}`,
-      `Q ${punto(R_INT, p)} ${punto(R_INT, p - dInt)}`,
-      regreso
-    ].join(' ')
-  }
-
-  const pista = banda(1)
   // Un uso mínimo se dibuja como una astilla visible (1 %) para que no parezca intacto.
   const visible = $derived(Math.min(1, Math.max(fraccion, 0.01)))
-  const relleno = $derived(usado > 0 ? banda(visible) : null)
 
   const descripcion = $derived(
     hayDatos
@@ -94,23 +62,13 @@
   {/if}
 {/snippet}
 
-<div class="medidor" class:barra={forma === 'barra'} data-estado={estado}>
-  {#if forma === 'barra'}
-    <div class="cabeza">
-      <div>
-        <div class="titulo">{titulo}</div>
-        {#if subtitulo}<div class="subtitulo">{subtitulo}</div>{/if}
-      </div>
-      {#if hayDatos}
-        <div class="cifra-barra">{porcentaje}<span class="signo">%</span> <span class="rotulo">usado</span></div>
-      {/if}
+{#snippet tira(conEscala)}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="grafica" role="img" aria-label={descripcion} tabindex="0">
+    <div class="pista">
+      {#if usado > 0}<div class="relleno" style:width="{visible * 100}%"></div>{/if}
     </div>
-
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="grafica tira" role="img" aria-label={descripcion} tabindex="0">
-      <div class="pista-barra">
-        {#if usado > 0}<div class="relleno-barra" style:width="{visible * 100}%"></div>{/if}
-      </div>
+    {#if conEscala}
       <div class="escala">
         {#if hayDatos}
           <span>0</span><span>{n(tope)} s</span>
@@ -118,40 +76,49 @@
           <span>Sin lectura</span>
         {/if}
       </div>
-      {@render globo()}
-    </div>
-  {:else}
-    <div class="titulo">{titulo}</div>
-    {#if subtitulo}<div class="subtitulo">{subtitulo}</div>{/if}
+    {/if}
+    {@render globo()}
+  </div>
+{/snippet}
 
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="grafica arco" role="img" aria-label={descripcion} tabindex="0">
-      <svg viewBox="0 0 200 120" aria-hidden="true">
-        <path class="pista" d={pista} />
-        {#if relleno}<path class="relleno" d={relleno} />{/if}
-        {#if hayDatos}
-          <text class="rotulo" x="100" y="62">Usado</text>
-          <text class="cifra" x="100" y="96">{porcentaje}<tspan class="signo" dx="2">%</tspan></text>
-          <text class="extremo" x="15" y="115">0</text>
-          <text class="extremo" x="185" y="115">{n(tope)} s</text>
-        {:else}
-          <text class="rotulo" x="100" y="88">Sin lectura</text>
-        {/if}
-      </svg>
-      {@render globo()}
+{#snippet cifra()}
+  <div class="cifra">
+    {#if hayDatos}{porcentaje}<span class="signo">%</span> <span class="rotulo">usado</span>{/if}
+  </div>
+{/snippet}
+
+<div class="medidor {forma}" data-estado={estado}>
+  {#if forma === 'renglon'}
+    <div class="titulo">
+      {#if subtitulo}<span class="subtitulo">{subtitulo}</span>{/if}
+      {titulo}
+      {#if marca}<span class="marca">{marca}</span>{/if}
     </div>
+    {@render tira(false)}
+    {@render cifra()}
+  {:else}
+    <div class="cabeza">
+      <div>
+        <div class="titulo">{titulo}</div>
+        {#if subtitulo}<div class="subtitulo">{subtitulo}</div>{/if}
+      </div>
+      {@render cifra()}
+    </div>
+    {@render tira(true)}
   {/if}
 
   <div class="pie">
     {#if hayDatos}
       <div class="estado"><i class="fa-solid {ESTADOS[estado].icono}" aria-hidden="true"></i> {ESTADOS[estado].etiqueta}</div>
-      <div class="linea">Quedan <strong>{n(queda)} s</strong></div>
+      <div class="linea queda">Quedan <strong>{n(queda)}{forma === 'renglon' ? '' : ' s'}</strong>{#if forma === 'renglon'}&nbsp;de {n(tope)} s{/if}</div>
+    {:else if forma === 'renglon'}
+      <div class="estado sin-lectura"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Sin lectura</div>
     {/if}
     {#if usos24h !== null}
-      <div class="linea"><strong>{n(usos24h)}</strong> {usos24h === 1 ? 'uso' : 'usos'} en 24 h</div>
+      <div class="linea usos"><strong>{n(usos24h)}</strong> {usos24h === 1 ? 'uso' : 'usos'} en 24 h</div>
     {/if}
     {#if vuelve}
-      <div class="linea">Se reinicia <strong>{vuelve}</strong></div>
+      <div class="linea vuelve">Se reinicia <strong>{vuelve}</strong></div>
     {/if}
     <!-- Los avisos van con icono y palabras, no solo con color. -->
     {#if creditos > 0}
@@ -171,12 +138,7 @@
     --relleno: #2563eb;
     --pista: #dbeafe;
 
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    padding: 0.9rem 1rem 1rem;
-    text-align: center;
     color: var(--tinta);
-    background: white;
     min-width: 0;
   }
 
@@ -205,11 +167,43 @@
     color: var(--tinta-2);
     font-size: 0.78rem;
     margin-top: 0.1rem;
-    overflow-wrap: anywhere;
+  }
+
+  .marca {
+    margin-left: 0.25rem;
+    padding: 0.05rem 0.35rem;
+    border-radius: 4px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 0.68rem;
+    vertical-align: 1px;
+  }
+
+  .cifra {
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .signo,
+  .rotulo {
+    color: var(--tinta-2);
+  }
+
+  .signo {
+    margin-left: 0.1rem;
+  }
+
+  .rotulo {
+    font-size: 0.78rem;
+    font-weight: 400;
+    margin-left: 0.2rem;
   }
 
   .grafica {
     position: relative;
+    padding: 2px 0;
     border-radius: 8px;
     outline: none;
   }
@@ -218,50 +212,7 @@
     box-shadow: 0 0 0 2px #4a90e2;
   }
 
-  .arco {
-    max-width: 220px;
-    margin: 0.5rem auto 0.2rem;
-  }
-
-  /* --- Forma de barra: tarjeta a todo lo ancho, alineada a la izquierda. --- */
-  .medidor.barra {
-    text-align: left;
-    padding: 0.9rem 1.1rem 0.95rem;
-  }
-
-  .cabeza {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 1rem;
-  }
-
-  .cifra-barra {
-    font-size: 1.9rem;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
-  }
-
-  .cifra-barra .signo {
-    font-size: 1.05rem;
-    margin-left: 0.1rem;
-    color: var(--tinta-2);
-  }
-
-  .cifra-barra .rotulo {
-    font-size: 0.78rem;
-    font-weight: 400;
-    margin-left: 0.2rem;
-    color: var(--tinta-2);
-  }
-
-  .tira {
-    margin: 0.65rem 0 0.15rem;
-    padding: 2px 0;
-  }
-
-  .pista-barra {
+  .pista {
     height: 14px;
     border-radius: 4px;
     background: var(--pista);
@@ -269,11 +220,16 @@
   }
 
   /* Arranca recta desde el cero; el extremo del dato va redondeado. */
-  .relleno-barra {
+  .relleno {
     height: 100%;
     border-radius: 0 4px 4px 0;
     background: var(--relleno);
     transition: filter 0.15s ease;
+  }
+
+  .grafica:hover .relleno,
+  .grafica:focus-visible .relleno {
+    filter: brightness(1.12);
   }
 
   .escala {
@@ -282,69 +238,6 @@
     margin-top: 0.3rem;
     color: var(--tinta-2);
     font-size: 0.72rem;
-  }
-
-  /* El estado y las cifras van en un renglón (se acomodan en varios si no caben). */
-  .barra .pie {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.2rem 1.4rem;
-    margin-top: 0.35rem;
-  }
-
-  .barra .pie > * {
-    margin-top: 0;
-  }
-
-  svg {
-    display: block;
-    width: 100%;
-    height: auto;
-    overflow: visible;
-  }
-
-  .pista {
-    fill: var(--pista);
-  }
-
-  .relleno {
-    fill: var(--relleno);
-    transition: filter 0.15s ease;
-  }
-
-  .grafica:hover .relleno,
-  .grafica:focus-visible .relleno,
-  .grafica:hover .relleno-barra,
-  .grafica:focus-visible .relleno-barra {
-    filter: brightness(1.12);
-  }
-
-  text {
-    text-anchor: middle;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
-  }
-
-  .rotulo {
-    fill: var(--tinta-2);
-    font-size: 12px;
-  }
-
-  .cifra {
-    fill: var(--tinta);
-    font-size: 34px;
-    font-weight: 600;
-  }
-
-  .signo {
-    font-size: 18px;
-    font-weight: 500;
-    fill: var(--tinta-2);
-  }
-
-  .extremo {
-    fill: var(--tinta-2);
-    font-size: 11px;
   }
 
   .globo {
@@ -389,7 +282,6 @@
   .estado {
     font-size: 0.88rem;
     font-weight: 600;
-    margin-top: 0.2rem;
   }
 
   .estado i {
@@ -400,7 +292,6 @@
   .linea {
     color: var(--tinta-2);
     font-size: 0.82rem;
-    margin-top: 0.2rem;
   }
 
   /* Una cifra o una fecha no se parte en dos renglones. */
@@ -415,9 +306,126 @@
     margin-right: 0.15rem;
   }
 
+  /* --- Tarjeta a todo lo ancho. --- */
+  .tarjeta {
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 0.9rem 1.1rem 0.95rem;
+    background: white;
+  }
+
+  .cabeza {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+  }
+
+  .tarjeta .cifra {
+    font-size: 1.9rem;
+  }
+
+  .tarjeta .signo {
+    font-size: 1.05rem;
+  }
+
+  .tarjeta .grafica {
+    margin: 0.65rem 0 0.15rem;
+  }
+
+  /* El estado y las cifras van en un renglón (se acomodan en varios si no caben). */
+  .pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 1.4rem;
+  }
+
+  .tarjeta .pie {
+    margin-top: 0.35rem;
+  }
+
+  /* --- Renglón: columnas de ancho fijo, para que las cifras de la lista queden una bajo otra. --- */
+  .renglon {
+    display: grid;
+    grid-template-columns: 10rem minmax(6rem, 1fr) 5.2rem 35.5rem;
+    align-items: center;
+    column-gap: 1rem;
+    padding: 0.5rem 1.1rem;
+  }
+
+  .renglon .pista {
+    height: 10px;
+  }
+
+  .renglon .signo {
+    font-size: 0.8rem;
+  }
+
+  .renglon .pie {
+    display: grid;
+    grid-template-columns: 6.5rem 9.5rem 6.5rem 1fr;
+    column-gap: 0.8rem;
+  }
+
+  .renglon .queda {
+    grid-column: 2;
+  }
+
+  .renglon .usos {
+    grid-column: 3;
+  }
+
+  .renglon .vuelve {
+    grid-column: 4;
+  }
+
+  .renglon .linea {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .renglon .alerta {
+    grid-column: 1 / -1;
+  }
+
+  .sin-lectura {
+    color: var(--tinta-2);
+  }
+
+  .sin-lectura i {
+    color: #94a3b8;
+  }
+
+  /* Sin espacio a lo ancho: nombre y porcentaje arriba, la barra debajo y luego las cifras. */
+  @media (max-width: 1080px) {
+    .renglon {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.25rem;
+      padding: 0.6rem 0.9rem;
+    }
+
+    .renglon .grafica,
+    .renglon .pie {
+      grid-column: 1 / -1;
+    }
+
+    .renglon .grafica {
+      order: 1;
+    }
+
+    .renglon .pie {
+      order: 2;
+      display: flex;
+      gap: 0.1rem 1rem;
+    }
+
+    .renglon .alerta {
+      flex-basis: 100%;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .relleno,
-    .relleno-barra,
     .globo {
       transition: none;
     }
