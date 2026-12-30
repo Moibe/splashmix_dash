@@ -6,6 +6,7 @@ import { precioDePais } from './precios'
 import { apuntarCompra, medirIrAPagar } from './analitica'
 import { proveedores, process_cost } from './proveedores'
 import { anotacionDe, personajesDe } from './tipoPrompt'
+import { siguienteRacha } from './racha'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -523,7 +524,8 @@ export async function getCounterFromFirestore(userId) {
   }
 }
 
-// Función para contar generaciones en la última hora sin usar log_ig
+// Función para contar generaciones en la última hora sin usar log_ig. De paso lleva la racha (días
+// seguidos creando imágenes): las dos salen de cuándo fue la imagen anterior.
 export async function actualizarEstahora(userUid) {
   try {
     const userDocRef = await getUserDocRefByUid(userUid)
@@ -561,13 +563,16 @@ export async function actualizarEstahora(userUid) {
       estahora = 1
     }
     
+    const racha = siguienteRacha(userData.streak, ultimaGeneracionHora, ahora)
+    
     // Actualizar documento con new count y timestamp
     await setDoc(userDocRef, { 
       esta_hora: estahora,
+      streak: racha,
       ultima_generacion_hora: ahora.toISOString()
     }, { merge: true })
     
-    console.log(`⏰ Campo esta_hora actualizado a: ${estahora}`)
+    console.log(`⏰ Campo esta_hora actualizado a: ${estahora} | racha: ${racha}`)
     return true
   } catch (error) {
     console.error('❌ Error actualizando esta_hora:', error)
