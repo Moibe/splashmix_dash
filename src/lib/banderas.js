@@ -272,6 +272,22 @@ export const BANDERAS = [
     detalle: 'Con esto prendido, las imágenes de un administrador esperan primero al clasificador y, si piden a un famoso, también a la foto y a la descripción: son unos segundos más. A esas no se les aplica «Mejorar el prompt con OpenAI» ni «Traducir el prompt al inglés». Si el nombre no se puede quitar, o tarda demasiado, las dos salen con él y la página lo dice. Como sin el nombre FLUX.2 ya no sabe que es una persona real, aquí se revisa antes: en una escena sexual, humillante, sangrienta o que parezca un delito no se usa su cara.'
   },
   {
+    grupo: 'imagen',
+    // Vive en el documento de los avisos: es el que la página escucha en vivo.
+    documento: 'avisos',
+    campo: 'instantid_estilo',
+    tipo: 'opcion',
+    opciones: [
+      { valor: 'libre', etiqueta: 'Libre' },
+      { valor: 'mitad', etiqueta: '50 y 50: anime o libre' },
+      { valor: 'anime', etiqueta: 'Anime' }
+    ],
+    porOmision: 'libre',
+    titulo: 'InstantID: anime o libre',
+    descripcion: 'El estilo de las imágenes que hace InstantID. «Libre»: salen como diga el prompt, sin agregarle nada. «50 y 50»: en cada imagen se sortea si va en anime o libre. «Anime»: todas van en anime, aunque el prompt pida otro estilo. Aplica a la imagen del famoso (que por ahora solo ven los administradores) y, si se prende la pestaña «Face ID», a las de InstantID de esa pestaña, para todos.',
+    detalle: 'Para el anime se le agrega a lo que recibe InstantID una indicación en inglés, y se le pide evitar el aspecto de foto. Las imágenes de FLUX y PuLID no cambian, y Caravaggio tampoco: sigue solo en las de FLUX. Cuando en Face ID se comparan varios InstantID, el sorteo es uno para todos. A un administrador se le dice junto a la imagen si lleva anime y por qué (se quita con «Aviso del estilo automático»).'
+  },
+  {
     grupo: 'clasificador',
     // Vive en el documento de los avisos: es el que la página escucha en vivo.
     documento: 'avisos',
@@ -457,7 +473,7 @@ export const BANDERAS = [
     tipo: 'si-no',
     porOmision: true,
     titulo: 'Aviso del estilo automático',
-    descripcion: 'Si el prompt no trae estilo ni pide a un personaje famoso, la app sortea (50 y 50) si le agrega «al estilo Caravaggio», y avisa si se agregó o no. Solo va en las imágenes de FLUX: las de InstantID nunca lo llevan. A un administrador se lo dice además junto a la imagen, con el motivo. Apagarlo solo quita los avisos: el sorteo sigue igual. La imagen espera a saberlo, normalmente uno o dos segundos; si OpenAI tarda más de 8, se crea sin agregarle nada.'
+    descripcion: 'Si el prompt no trae estilo ni pide a un personaje famoso, la app sortea (50 y 50) si le agrega «al estilo Caravaggio», y avisa si se agregó o no. Solo va en las imágenes de FLUX: las de InstantID nunca lo llevan. A un administrador se lo dice además junto a la imagen, con el motivo; y si la de InstantID puede llevar anime («InstantID: anime o libre»), también si lo lleva. Apagarlo solo quita los avisos: los sorteos siguen igual. La imagen espera a saberlo, normalmente uno o dos segundos; si OpenAI tarda más de 8, se crea sin agregarle nada.'
   },
   {
     grupo: 'consola',

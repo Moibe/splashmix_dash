@@ -13,7 +13,8 @@ import { exigirAdmin } from '$lib/server/sesion';
 // InstantID con RealVisXL de modelo base (FACEID_REALVIS_SPACE); 'lab' es una casilla del laboratorio
 // (campo `casilla`, desde 1) y además devuelve `modelo`, el modelo base que dice tener cargado.
 // Los InstantID usan la `seed` que mande la página (la misma que la imagen principal), para que lo
-// único distinto entre ellos sea el modelo base. Usan la cuota de GPU de una cuenta de Hugging Face, como
+// único distinto entre ellos sea el modelo base; y van en anime si trae `anime` = '1', también como ella (a los
+// demás modelos no se les pasa). Usan la cuota de GPU de una cuenta de Hugging Face, como
 // la imagen de InstantID (ver conCuenta), pero no gastan crédito del usuario. 'pro' es FLUX.3 Image: también
 // recibe las dos fotos y la `proporcion`, pero lo genera fal.ai y lo paga FAL_KEY, no esa cuota.
 // `cara2` (prueba «Face ID: dos caras»): la foto de otra persona. 'duo' es el InstantID de dos caras
@@ -66,6 +67,7 @@ export async function POST({ request }) {
 	}
 	const tarea = TAREAS[modelo as keyof typeof TAREAS];
 	const seed = semillaDe(form.get('seed'));
+	const anime = form.get('anime') === '1';
 	// La casilla del laboratorio: si su Space no existe o se está reiniciando, se dice sin esperar.
 	const space = modelo === 'lab' ? spaceDeCasilla(form.get('casilla')) : null;
 	// Lo mismo con el Space de dos caras.
@@ -79,8 +81,8 @@ export async function POST({ request }) {
 		if (modelo === 'pulid') return faceidPulid(cara, prompt, token);
 		if (modelo === 'flux2') return faceidFlux2(cara, pose, prompt, token);
 		if (modelo === 'klein') return faceidKlein(cara, pose, prompt, token, Number(form.get('proporcion')));
-		if (modelo === 'duo') return faceid(cara, pose, prompt, seed, token, FACEID_DUO_SPACE(), cara2);
-		return faceid(cara, pose, prompt, seed, token, space ?? FACEID_REALVIS_SPACE());
+		if (modelo === 'duo') return faceid(cara, pose, prompt, seed, token, { src: FACEID_DUO_SPACE(), cara2, anime });
+		return faceid(cara, pose, prompt, seed, token, { src: space ?? FACEID_REALVIS_SPACE(), anime });
 	};
 	const [{ resultado, proveedor, segundos }, base] = await Promise.all([
 		conCuenta({ preferida: form.get('proveedor'), tarea, uid, nota: space ? ` (${space})` : dosCaras }, generar),

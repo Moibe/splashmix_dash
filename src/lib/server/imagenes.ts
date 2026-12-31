@@ -232,6 +232,13 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token:
 	return { url };
 }
 
+// Cómo se le pide anime a InstantID: la receta más usada con los modelos SDXL como el suyo (el estilo «anime» de
+// Stability AI), con lo que se pide y lo que se evita. Las plantillas de su Space no traen ese estilo.
+const ANIME = {
+	pide: (prompt: string) => `anime artwork ${prompt.replace(/[\s.]+$/, '')} . anime style, key visual, vibrant, studio anime, highly detailed`,
+	evita: 'photo, deformed, black and white, realism, disfigured, low contrast'
+};
+
 // Imagen con la cara de una foto y la pose de otra (InstantID). Devuelve la imagen como data URL,
 // porque el Space puede ser privado y sus archivos no se ven sin token.
 // `src`: otro Space de InstantID con el mismo código (el de la comparación con otro modelo base).
@@ -241,20 +248,20 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token:
 // se ven dos caras. Aparta más que los demás (APARTA.instantidDuo): después de la imagen completa redibuja
 // cada cara aparte, agrandada, y la pega, así que su código pide más duración de GPU.
 // Sin `pose` (prueba «Famosos con Face ID») la pose es la de la misma foto de la cara.
+// `anime` (bandera «InstantID: anime o libre»): que salga en ese estilo; sin él, sale como diga el prompt.
 export async function faceid(
 	cara: Blob,
 	pose: Blob | null,
 	prompt: string,
 	seed: number,
 	token: string,
-	src = FACEID_SPACE(),
-	cara2: Blob | null = null
+	{ src = FACEID_SPACE(), cara2 = null, anime = false }: { src?: string; cara2?: Blob | null; anime?: boolean } = {}
 ) {
 	const datos = await predecir(src, token, '/generate_image', [
 		handle_file(cara),
 		pose && handle_file(pose),
-		prompt,
-		'', // negative_prompt
+		anime ? ANIME.pide(prompt) : prompt,
+		anime ? ANIME.evita : '', // negative_prompt
 		'(No style)',
 		30, // num_steps
 		0.8, // identitynet_strength_ratio
