@@ -99,25 +99,27 @@ export function generarImagenFlux3({ prompt, seed, randomize_seed, proveedor, mo
   return postJSON('/comparar', { prompt, seed, randomize_seed, proveedor, modo })
 }
 
-// Prueba «Famosos con Face ID» (solo administradores): el mismo prompt con InstantID y la cara de la foto
-// que da famouset. `sinNombre`: usar el prompt que dio quitarNombreFamoso, el que recibió FLUX.2. `escena`: la
-// imagen de FLUX.2 de la que se toma la composición; sin ella, o si en ella no se ve una cara, la pose es la
-// de la foto. `estilo`: el id de uno de ESTILOS_INSTANTID. Devuelve { url, proveedor, segundos, pose, famoso }, donde pose
-// ('escena' o 'foto') es la que se usó.
-export function generarFamoso({ prompt, nombre, sinNombre = false, escena, estilo = null, proveedor }) {
-  return postJSON('/famoso', { prompt, nombre, ...(sinNombre ? { sinNombre: true } : {}), ...(estilo ? { estilo } : {}), escena, proveedor })
+// Prueba «Famosos con Face ID» (solo administradores): el mismo prompt con InstantID y la cara de cada famoso de
+// `nombres` (uno o dos), de la foto que da famouset. `sinNombre`: usar el prompt que dio quitarNombresFamosos, el
+// que recibió FLUX.2. `escena`: la imagen de FLUX.2 de la que se toma la composición. Con dos siempre hace falta;
+// con uno, sin ella, o si en ella no se ve una cara, la pose es la de la foto. `estilo`: el id de uno de
+// ESTILOS_INSTANTID. Devuelve { url, proveedor, segundos, pose, famosos }, donde pose ('escena' o 'foto') es la que
+// se usó y famosos, quién salió: con dos, de izquierda a derecha.
+export function generarFamoso({ prompt, nombres, sinNombre = false, escena, estilo = null, proveedor }) {
+  return postJSON('/famoso', { prompt, nombres, ...(sinNombre ? { sinNombre: true } : {}), ...(estilo ? { estilo } : {}), escena, proveedor })
 }
 
-// Para esa misma prueba, antes de crear: el prompt en inglés con una descripción del famoso, sacada de su
-// foto, en lugar de su nombre. Devuelve { prompt }; { falla } si no se pudo quitar (se crea con el nombre), o
-// { nota } si con ese prompt no se hace la imagen del famoso. Nunca lanza.
-export async function quitarNombreFamoso({ prompt, nombre }) {
+// Para esa misma prueba, antes de crear: el prompt en inglés con una descripción de cada famoso, sacada de su
+// foto, en lugar de su nombre. Devuelve { prompt, nombres, aviso } (los que salen en la imagen y, si a uno solo se le
+// menciona, el aviso); { falla } si no se pudieron quitar (se crea con los nombres), o { nota } si con ese prompt no
+// se hace la imagen de los famosos. Nunca lanza.
+export async function quitarNombresFamosos({ prompt, nombres }) {
   try {
-    const r = await postJSON('/famoso/preparar', { prompt, nombre })
-    if (typeof r?.prompt === 'string' && r.prompt.trim()) return { prompt: r.prompt }
+    const r = await postJSON('/famoso/preparar', { prompt, nombres })
+    if (typeof r?.prompt === 'string' && r.prompt.trim()) return { prompt: r.prompt, nombres: r.nombres, aviso: r.aviso }
     return { falla: typeof r?.falla === 'string' ? r.falla : 'respuesta inesperada' }
   } catch (e) {
-    console.warn('⚠️ No se pudo quitar el nombre del famoso:', e?.message || e)
+    console.warn('⚠️ No se pudieron quitar los nombres de los famosos:', e?.message || e)
     return e?.motivo === 'famoso' ? { nota: e.message } : { falla: e?.message || 'no hubo respuesta' }
   }
 }

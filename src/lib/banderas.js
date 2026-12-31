@@ -257,8 +257,8 @@ export const BANDERAS = [
     ],
     porOmision: 'escena',
     titulo: 'Famosos con Face ID (prueba, solo administradores)',
-    descripcion: 'Cuando el prompt de un administrador pide a un famoso, junto a la imagen de FLUX.2 sale otra hecha con el InstantID de siempre y la cara de la foto que da famouset. «Con la escena de FLUX.2» copia la composición de esa imagen y le pone la cara del famoso (si ahí no se ve una cara, usa la pose de su foto). «Con la pose de su foto» copia la de la foto: la cara suele quedar más grande y más parecida, pero la escena se apega menos al prompt. Nadie más lo ve: los demás siguen con una sola imagen de FLUX.2.',
-    detalle: 'Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las dos. No se hace si FLUX.2 no dio imagen, con contenido explícito, con más de un personaje ni con personajes dibujados (de ellos famouset da la foto de quien les pone la voz). No necesita la pestaña «Face ID».'
+    descripcion: 'Cuando el prompt de un administrador pide a un famoso, o a dos, junto a la imagen de FLUX.2 sale otra hecha con InstantID y la cara de la foto que da famouset. «Con la escena de FLUX.2» copia la composición de esa imagen y le pone la cara del famoso (si ahí no se ve una cara, usa la pose de su foto). «Con la pose de su foto» copia la de la foto: la cara suele quedar más grande y más parecida, pero la escena se apega menos al prompt. Con dos famosos la hace el InstantID de dos caras y siempre copia la escena, así que en la imagen de FLUX.2 tienen que verse las dos caras. Nadie más lo ve: los demás siguen con una sola imagen de FLUX.2.',
+    detalle: 'Gasta un crédito, como siempre, pero la cuenta de Hugging Face pone GPU para las dos imágenes. No se hace si FLUX.2 no dio imagen, con contenido explícito, con más de dos personajes ni con personajes dibujados (de ellos famouset da la foto de quien les pone la voz). No necesita la pestaña «Face ID».'
   },
   {
     grupo: 'imagen',
@@ -268,8 +268,8 @@ export const BANDERAS = [
     tipo: 'si-no',
     porOmision: true,
     titulo: 'Famosos: quitar su nombre del prompt (prueba, solo administradores)',
-    descripcion: 'Antes de crear, OpenAI ve la foto que da famouset y cambia el nombre del famoso por una descripción corta: «Belinda tocando guitarra» pasa a ser «Mujer joven de cabello largo castaño, tocando guitarra». Ese prompt, ya en inglés, es el que reciben FLUX.2 e InstantID; el parecido lo pone la foto. La página muestra cómo quedó. Apagada, los dos reciben el nombre. Solo cuenta si «Famosos con Face ID» está prendida.',
-    detalle: 'Con esto prendido, las imágenes de un administrador esperan primero al clasificador y, si piden a un famoso, también a la foto y a la descripción: son unos segundos más. A esas no se les aplica «Mejorar el prompt con OpenAI» ni «Traducir el prompt al inglés». Si el nombre no se puede quitar, o tarda demasiado, las dos salen con él y la página lo dice. Como sin el nombre FLUX.2 ya no sabe que es una persona real, aquí se revisa antes: en una escena sexual, humillante, sangrienta o que parezca un delito no se usa su cara.'
+    descripcion: 'Antes de crear, OpenAI ve la foto que da famouset y cambia el nombre del famoso por una descripción corta: «Belinda tocando guitarra» pasa a ser «Mujer joven de cabello largo castaño, tocando guitarra». Ese prompt, ya en inglés, es el que reciben FLUX.2 e InstantID; el parecido lo pone la foto. La página muestra cómo quedó. Con dos famosos dice además quién va a la izquierda y quién a la derecha, y cuando FLUX.2 los pone al revés las caras se intercambian solas. Apagada, los dos modelos reciben los nombres. Solo cuenta si «Famosos con Face ID» está prendida.',
+    detalle: 'Con esto prendido, las imágenes de un administrador esperan primero al clasificador y, si piden a un famoso, también a la foto y a la descripción: son unos segundos más. A esas no se les aplica «Mejorar el prompt con OpenAI» ni «Traducir el prompt al inglés». Si el nombre no se puede quitar, o tarda demasiado, las dos salen con él y la página lo dice. Como sin el nombre FLUX.2 ya no sabe que es una persona real, aquí se revisa antes: en una escena sexual, humillante, sangrienta o que parezca un delito no se usa su cara; con dos, tampoco en un momento íntimo entre ellos (un beso en la boca, por ejemplo).'
   },
   {
     grupo: 'imagen',

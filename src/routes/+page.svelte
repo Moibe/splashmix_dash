@@ -15,7 +15,7 @@
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
   import { medir, medirOferta, medirCompra, compraPorConfirmar } from '$lib/analitica'
-  import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, generarFamoso, quitarNombreFamoso, mejorarPrompt, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
+  import { generarImagen, generarImagenFlux3, generarImagenFlux3Pro, generarFamoso, quitarNombresFamosos, mejorarPrompt, postForm, postJSON, getJSON, getJSONPublico } from '$lib/api'
   import { comoSeMejoro } from '$lib/mejora'
   import { cargarReto, pedirToken } from '$lib/reto'
   import { casoDeError, SE_PUEDE_REINTENTAR, PIDEN_CUENTA } from '$lib/mensajesError'
@@ -92,12 +92,13 @@
   // La tercera (bandera «Comparar también con FLUX.3 Image»): FLUX.3 Image por fal.ai, de pago.
   let comparacionPro = $state(null)
   let segundosFlux2 = $state(null)
-  // Prueba «Famosos con Face ID» (bandera del mismo nombre, solo administradores): si el prompt pide a un
-  // famoso, la misma imagen con InstantID y su cara, que da famouset. `famoso`: { nombre, nota, prompt,
-  // aviso, ficha, sinEscena }; con `nota` no se hizo, y dice por qué; `prompt` es el que recibieron las dos,
-  // con una descripción en lugar del nombre, y `aviso` dice por qué salieron con él si no se pudo quitar;
-  // `ficha` es quién salió y de quién es la foto; `sinEscena` = en la imagen de FLUX.2 no se vio una cara y
-  // la pose es la de su foto. null = no aplica.
+  // Prueba «Famosos con Face ID» (bandera del mismo nombre, solo administradores): si el prompt pide a uno o
+  // a dos famosos, la misma imagen con InstantID y sus caras, que da famouset. `famoso`: { nombres, nota, prompt,
+  // aviso, fichas, sinEscena, estilo }; con `nota` no se hizo, y dice por qué; `prompt` es el que recibieron las dos
+  // imágenes, con una descripción en lugar de cada nombre, y `aviso` dice por qué salieron con ellos si no se
+  // pudieron quitar, o que a uno solo se le menciona; `fichas` es quién salió y de quién es cada foto (con dos, de
+  // izquierda a derecha); `sinEscena` = en la imagen de FLUX.2 no se vio una cara y la pose es la de su foto. null =
+  // no aplica.
   let famoso = $state(null)
   let famosoImagen = $state(null) // su recuadro, desde que sale la imagen de FLUX.2
   // Comparación de Face ID (banderas «Face ID: comparar con …», solo administradores): la misma
@@ -276,7 +277,8 @@
   // 'sin_clasificar' (no se pudo revisar si traía estilo, o si pide a un famoso); null = aún no se sabe.
   let estiloAutomatico = $state(null)
   let caravaggioEnImagen = $state(false) // si el prompt con que se pidió la imagen lo llevaba
-  const TURNOS = new Intl.ListFormat('es').format(ESTILOS_INSTANTID.map((e) => e.nombre)) // «manga, óleo y anime»
+  const enLista = new Intl.ListFormat('es')
+  const TURNOS = enLista.format(ESTILOS_INSTANTID.map((e) => e.nombre)) // «manga, óleo y anime»
   let lastClassification = null // Almacenar clasificación para usar en registro de API
   let lastEstilos = [] // Almacenar estilos detectados para usar en registro
   // Número de la imagen en curso: lo que el clasificador o el detector de estilos contesten de una
@@ -999,8 +1001,10 @@
   }
 
   // Cuánto espera FLUX.2 al prompt sin el nombre del famoso: el clasificador, la foto (la primera vez que
-  // famouset busca a alguien tarda unos 10 s) y la descripción. Si no llega, va con el nombre.
+  // famouset busca a alguien tarda unos 10 s) y la descripción. Con dos espera más, porque famouset los busca uno
+  // tras otro. Si no llega, va con los nombres.
   const ESPERA_SIN_NOMBRE_MS = 25000
+  const ESPERA_SEGUNDO_FAMOSO_MS = 15000
 
   // Cuánto espera la imagen, desde que se pica «Crear», a saber si lleva Caravaggio. Lo normal son uno o dos
   // segundos; si no se sabe a tiempo, se crea sin él.
@@ -1011,29 +1015,37 @@
   // pose de su foto). `escena`: promesa con { url, sinNombre } de la imagen de FLUX.2; sin url, no salió.
   // Con `quitarNombre`, antes pide el prompt con una descripción del famoso en lugar de su nombre, y lo
   // regresa para que FLUX.2 lo use también. null = FLUX.2 va con el prompt de siempre.
+  // Con dos famosos la hace el InstantID de dos caras, y siempre con la escena: ninguna foto los trae juntos.
   async function lanzarFamoso(cls, { modo, quitarNombre, prompt, escena }) {
     if (!cls.labels.includes('specific_character') || cls.characters.length === 0) return null
-    const [nombre] = cls.characters
+    const nombres = cls.characters
     const nota =
       cls.labels.includes('explicit') ? 'Con contenido explícito no se usa la cara de un famoso.'
-      : cls.characters.length > 1 ? `Aquí hay ${cls.characters.length} personajes (${cls.characters.join(', ')}) y la prueba por ahora es con uno solo.`
+      : nombres.length > 2 ? `Aquí hay ${nombres.length} personajes (${nombres.join(', ')}) y la prueba por ahora es con uno o con dos.`
       : null
     const estilo = estiloInstantid(avisos.instantid_estilo)
-    famoso = { nombre, nota, prompt: null, aviso: null, ficha: null, sinEscena: false, estilo }
+    famoso = { nombres, nota, prompt: null, aviso: null, fichas: null, sinEscena: false, estilo }
     if (nota) return null
     const turno = analisisEnCurso
     const vigente = () => turno === analisisEnCurso
-    const preparado = quitarNombre ? await quitarNombreFamoso({ prompt, nombre }) : {}
+    const preparado = quitarNombre ? await quitarNombresFamosos({ prompt, nombres }) : {}
     if (!vigente()) return null
     if (preparado.nota) {
       famoso.nota = preparado.nota
       return null
     }
+    // Los que de verdad salen: si a uno de los dos solo se le menciona, queda el otro.
+    const salen = preparado.nombres ?? nombres
+    famoso.nombres = salen
+    famoso.aviso = preparado.aviso ?? null
+    const quienes = enLista.format(salen)
+    const dos = salen.length > 1
     const pedir = async (url, sinNombre) => {
-      const r = await generarFamoso({ prompt, nombre, sinNombre, estilo: estilo?.id, proveedor: await cuentaSugerida(), ...(modo === 'escena' ? { escena: url } : {}) })
+      // Con `sinNombre` van los de siempre: con ellos guardó el servidor el prompt que preparó.
+      const r = await generarFamoso({ prompt, nombres: sinNombre ? nombres : salen, sinNombre, estilo: estilo?.id, proveedor: await cuentaSugerida(), ...(modo === 'escena' || dos ? { escena: url } : {}) })
       if (r?.proveedor) descontarCuota(r.proveedor)
-      if (vigente() && r?.famoso) {
-        famoso.ficha = r.famoso
+      if (vigente() && r?.famosos) {
+        famoso.fichas = r.famosos
         famoso.sinEscena = modo === 'escena' && r.pose === 'foto'
       }
       // Solo cuenta la que se alcanza a ver: si ya se está creando otra imagen, esa lleva este mismo estilo.
@@ -1044,10 +1056,12 @@
       if (!vigente()) return
       // Si FLUX.2 no dio imagen (por ejemplo, porque su filtro rechazó el prompt), la del famoso tampoco se hace.
       if (!url) {
-        famoso.nota = `FLUX.2 no dio imagen, así que la de ${nombre} no se hizo.`
+        famoso.nota = `FLUX.2 no dio imagen, así que la de ${quienes} no se hizo.`
         return
       }
-      if (quitarNombre && !sinNombre) famoso.aviso = `No se pudo quitar el nombre de ${nombre} del prompt (${preparado.falla ?? 'tardó demasiado'}), así que las imágenes salieron con él.`
+      if (quitarNombre && !sinNombre) {
+        famoso.aviso = `No se ${dos ? 'pudieron quitar los nombres' : 'pudo quitar el nombre'} de ${quienes} del prompt (${preparado.falla ?? 'tardó demasiado'}), así que las imágenes salieron con ${dos ? 'ellos' : 'él'}.`
+      }
       lanzarComparada('Famoso', () => pedir(url, sinNombre), null, () => famosoImagen, (v) => (famosoImagen = v))
     })
     return preparado.prompt ?? null
@@ -1353,9 +1367,10 @@
       const pideMejora = modoOpenAI ? mejorarPrompt(paraOpenAI, modoOpenAI) : null
       const sugerida = await cuentaSugerida()
       // El prompt sin el nombre del famoso ya viene en inglés y con su descripción: ni se mejora ni se traduce.
-      const sinNombre = quitarNombre
-        ? ((await Promise.race([promptSinNombre, new Promise((seguir) => setTimeout(seguir, ESPERA_SIN_NOMBRE_MS))])) ?? null)
-        : null
+      const esperarSinNombre = (ms) => Promise.race([promptSinNombre, new Promise((seguir) => setTimeout(seguir, ms))])
+      let sinNombre = quitarNombre ? await esperarSinNombre(ESPERA_SIN_NOMBRE_MS) : null // undefined = aún no llega
+      if (sinNombre === undefined && famoso?.nombres.length > 1) sinNombre = await esperarSinNombre(ESPERA_SEGUNDO_FAMOSO_MS)
+      sinNombre ??= null
       if (sinNombre) famoso.prompt = sinNombre
       const respuestaMejora = pideMejora && !sinNombre ? await pideMejora : null
       // Al traducir, un prompt que ya estaba en inglés regresa igual: no cambió nada.
@@ -2177,18 +2192,35 @@
     margin-top: 1.25rem;
   }
 
-  /* Prueba «Famosos con Face ID»: de quién es la cara y el crédito de la foto. */
+  /* Prueba «Famosos con Face ID»: de quién es cada cara y el crédito de la foto. Con dos, lado a lado como en la
+     imagen (una sobre otra en el teléfono). */
   .famoso-ficha {
     margin-top: 1.25rem;
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
+    display: grid;
+    gap: 0.6rem 2rem;
     padding: 0.6rem 1rem;
     border-radius: 12px;
     background: rgba(4, 12, 40, 0.72);
     font-size: 0.9rem;
     line-height: 1.45;
     color: rgba(255, 255, 255, 0.85);
+  }
+
+  .famoso-ficha.dos {
+    max-width: 1100px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 720px) {
+    .famoso-ficha.dos {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .famoso-persona {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
   }
 
   .famoso-ficha img {
@@ -3507,7 +3539,7 @@
     <p class="comparacion-modo famoso-prompt">{famoso.aviso}</p>
     {/if}
     {#if famoso?.prompt}
-    <p class="comparacion-modo famoso-prompt">Estas imágenes salieron de tu prompt sin el nombre de {famoso.nombre}: «{famoso.prompt}»</p>
+    <p class="comparacion-modo famoso-prompt">Estas imágenes salieron de tu prompt sin {famoso.nombres.length > 1 ? 'los nombres' : 'el nombre'} de {enLista.format(famoso.nombres)}: «{famoso.prompt}»</p>
     {:else if comparacion}
     <p class="comparacion-modo">
       {#if mejora?.estado === 'ok'}
@@ -3554,7 +3586,7 @@
       {@render comparada(comparacionPro, 'FLUX.3 Image', 'pro', 'Cómo quedó el prompt expandido')}
     {/if}
     {#if famosoImagen}
-      {@render comparada(famosoImagen, `InstantID · ${famoso.nombre}`, 'famoso', '')}
+      {@render comparada(famosoImagen, `InstantID · ${enLista.format(famoso.nombres)}`, 'famoso', '')}
     {/if}
   </div>
   {:else if generatedImage}
@@ -3583,21 +3615,24 @@
   {/if}
   {/if}
 
-  <!-- Prueba «Famosos con Face ID» (solo administradores): de quién es la cara, o por qué no se hizo. -->
+  <!-- Prueba «Famosos con Face ID» (solo administradores): de quién es cada cara, o por qué no se hizo. -->
   {#if famoso && !isLoading}
-  <div class="famoso-ficha">
+  <div class="famoso-ficha" class:dos={!famoso.nota && famoso.fichas?.length === 2}>
     {#if famoso.nota}
       <p>Famosos con Face ID: {famoso.nota}</p>
-    {:else if famoso.ficha}
-      {@const f = famoso.ficha}
-      <img src={f.foto_url} alt="Foto de {f.nombre} que dio famouset" />
-      <p>
-        Con la cara de <strong>{f.nombre}</strong>{#if f.personaje}, que interpreta a {f.personaje}{:else if f.descripcion}{` (${f.descripcion})`}{/if}.
-        <a href={f.fuente_url} target="_blank" rel="noreferrer">Foto</a>: {f.autor ?? 'autor desconocido'}{#if f.licencia}{', '}{#if f.licencia_url}<a href={f.licencia_url} target="_blank" rel="noreferrer">{f.licencia}</a>{:else}{f.licencia}{/if}{/if}.
-        {#if famoso.sinEscena}En la imagen de FLUX.2 no se ve una cara, así que la pose es la de esta foto.{/if}
-      </p>
+    {:else if famoso.fichas}
+      {#each famoso.fichas as f, i}
+        <div class="famoso-persona">
+          <img src={f.foto_url} alt="Foto de {f.nombre} que dio famouset" />
+          <p>
+            {famoso.fichas.length === 1 ? 'Con la cara de' : i === 0 ? 'A la izquierda,' : 'A la derecha,'} <strong>{f.nombre}</strong>{#if f.personaje}, que interpreta a {f.personaje}{:else if f.descripcion}{` (${f.descripcion})`}{/if}.
+            <a href={f.fuente_url} target="_blank" rel="noreferrer">Foto</a>: {f.autor ?? 'autor desconocido'}{#if f.licencia}{', '}{#if f.licencia_url}<a href={f.licencia_url} target="_blank" rel="noreferrer">{f.licencia}</a>{:else}{f.licencia}{/if}{/if}.
+            {#if famoso.sinEscena}En la imagen de FLUX.2 no se ve una cara, así que la pose es la de esta foto.{/if}
+          </p>
+        </div>
+      {/each}
     {:else}
-      <p>Famosos con Face ID: el clasificador detectó a <strong>{famoso.nombre}</strong>.</p>
+      <p>Famosos con Face ID: el clasificador detectó a <strong>{enLista.format(famoso.nombres)}</strong>.</p>
     {/if}
   </div>
   {/if}
