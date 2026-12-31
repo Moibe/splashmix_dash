@@ -232,12 +232,29 @@ export async function faceidKlein(cara: Blob, pose: Blob, prompt: string, token:
 	return { url };
 }
 
-// Cómo se le pide anime a InstantID: la receta más usada con los modelos SDXL como el suyo (el estilo «anime» de
-// Stability AI), con lo que se pide y lo que se evita. Las plantillas de su Space no traen ese estilo.
-const ANIME = {
-	pide: (prompt: string) => `anime artwork ${prompt.replace(/[\s.]+$/, '')} . anime style, key visual, vibrant, studio anime, highly detailed`,
-	evita: 'photo, deformed, black and white, realism, disfigured, low contrast'
+// Los estilos que se le pueden pedir a InstantID, con lo que se pide y lo que se evita (la página los turna:
+// ESTILOS_INSTANTID en estiloAutomatico.js). Manga y anime son las recetas más usadas con los modelos SDXL como el
+// suyo; la de óleo está hecha como la de acuarela, que es también una de las plantillas de su Space.
+const ESTILOS = {
+	manga: {
+		pide: (prompt: string) => `manga style ${prompt} . vibrant, high-energy, detailed, iconic, Japanese comic style`,
+		evita: 'ugly, deformed, noisy, blurry, low contrast, realism, photorealistic, Western comic style'
+	},
+	oleo: {
+		pide: (prompt: string) => `oil painting ${prompt} . visible brush strokes, rich colors, painterly, detailed, textural, artistic`,
+		evita: 'anime, photorealistic, 35mm film, deformed, glitch, low contrast, noisy'
+	},
+	anime: {
+		pide: (prompt: string) => `anime artwork ${prompt} . anime style, key visual, vibrant, studio anime, highly detailed`,
+		evita: 'photo, deformed, black and white, realism, disfigured, low contrast'
+	}
 };
+export type Estilo = keyof typeof ESTILOS;
+
+/** El estilo que manda la página, o null (sale como diga el prompt) si no es uno de esos. */
+export function estiloDe(valor: unknown): Estilo | null {
+	return typeof valor === 'string' && Object.hasOwn(ESTILOS, valor) ? (valor as Estilo) : null;
+}
 
 // Imagen con la cara de una foto y la pose de otra (InstantID). Devuelve la imagen como data URL,
 // porque el Space puede ser privado y sus archivos no se ven sin token.
@@ -248,20 +265,21 @@ const ANIME = {
 // se ven dos caras. Aparta más que los demás (APARTA.instantidDuo): después de la imagen completa redibuja
 // cada cara aparte, agrandada, y la pega, así que su código pide más duración de GPU.
 // Sin `pose` (prueba «Famosos con Face ID») la pose es la de la misma foto de la cara.
-// `anime` (bandera «InstantID: anime o libre»): que salga en ese estilo; sin él, sale como diga el prompt.
+// `estilo` (bandera «InstantID: con estilo o libre»): uno de ESTILOS; sin él, sale como diga el prompt.
 export async function faceid(
 	cara: Blob,
 	pose: Blob | null,
 	prompt: string,
 	seed: number,
 	token: string,
-	{ src = FACEID_SPACE(), cara2 = null, anime = false }: { src?: string; cara2?: Blob | null; anime?: boolean } = {}
+	{ src = FACEID_SPACE(), cara2 = null, estilo = null }: { src?: string; cara2?: Blob | null; estilo?: Estilo | null } = {}
 ) {
+	const receta = estilo && ESTILOS[estilo];
 	const datos = await predecir(src, token, '/generate_image', [
 		handle_file(cara),
 		pose && handle_file(pose),
-		anime ? ANIME.pide(prompt) : prompt,
-		anime ? ANIME.evita : '', // negative_prompt
+		receta ? receta.pide(prompt.replace(/[\s.]+$/, '')) : prompt,
+		receta ? receta.evita : '', // negative_prompt
 		'(No style)',
 		30, // num_steps
 		0.8, // identitynet_strength_ratio

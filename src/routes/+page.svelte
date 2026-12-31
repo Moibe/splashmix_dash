@@ -11,7 +11,7 @@
   import { anotarLlegada, anotarMomento } from '$lib/estudio'
   import { user, loading } from '$lib/authStore'
   import { auth } from '$lib/firebase'
-  import { conCaravaggio, sortearAnime } from '$lib/estiloAutomatico'
+  import { conCaravaggio, ESTILOS_INSTANTID, estiloInstantid, pasarTurno } from '$lib/estiloAutomatico'
   import { signInAnonymously } from 'firebase/auth'
   import { entrarConGoogle } from '$lib/entrar'
   import { medir, medirOferta, medirCompra, compraPorConfirmar } from '$lib/analitica'
@@ -119,8 +119,8 @@
   let estadoFaceid = $state('vacio')
   // Por qué no salió la imagen de InstantID (el mismo texto del aviso, que se va a los segundos).
   let errorFaceid = $state(null)
-  // Si los InstantID de Face ID van en anime (sortearAnime), para el aviso de los administradores.
-  let animeFaceid = $state(null)
+  // El estilo de los InstantID de Face ID (estiloInstantid), para el aviso de los administradores.
+  let estiloFaceid = $state(null)
   // El modelo de cada casilla del laboratorio, para titular su recuadro desde antes de generar.
   let modelosLab = $state([])
   // Los recuadros de la comparación salen desde que se abre Face ID: mientras no haya resultado, cada
@@ -276,6 +276,7 @@
   // 'sin_clasificar' (no se pudo revisar si traía estilo, o si pide a un famoso); null = aún no se sabe.
   let estiloAutomatico = $state(null)
   let caravaggioEnImagen = $state(false) // si el prompt con que se pidió la imagen lo llevaba
+  const TURNOS = new Intl.ListFormat('es').format(ESTILOS_INSTANTID.map((e) => e.nombre)) // «manga, óleo y anime»
   let lastClassification = null // Almacenar clasificación para usar en registro de API
   let lastEstilos = [] // Almacenar estilos detectados para usar en registro
   // Número de la imagen en curso: lo que el clasificador o el detector de estilos contesten de una
@@ -828,7 +829,7 @@
     duoEnCurso = compararDuo
     faceComparaLab = []
     segundosInstantid = null
-    animeFaceid = null
+    estiloFaceid = null
     ampliadaComparada = null
 
     try {
@@ -882,16 +883,16 @@
       // El servidor sube las imágenes al Space de InstantID con la cuenta de Hugging Face a la que le
       // alcance la cuota; aquí solo se le sugiere por cuál empezar.
       const sugerida = await cuentaSugerida()
-      // Un solo sorteo para todos los InstantID de esta vez: si no, no se podrían comparar.
-      const anime = sortearAnime(avisos.instantid_estilo)
-      animeFaceid = anime
+      // El mismo estilo para todos los InstantID de esta vez: si no, no se podrían comparar.
+      const estilo = estiloInstantid(avisos.instantid_estilo)
+      estiloFaceid = estilo
       const formData = new FormData()
       formData.append("cara", faceBlob, "face.png")
       formData.append("pose", poseBlob, "pose.png")
       formData.append("prompt", textContent.trim())
       formData.append("proveedor", sugerida)
       if (semilla) formData.append("seed", semilla)
-      if (anime?.va) formData.append("anime", "1")
+      if (estilo?.id) formData.append("estilo", estilo.id)
 
       // La principal sale primero: el navegador solo manda 6 peticiones a la vez y, si no, se queda
       // formada detrás de las de la comparación.
@@ -899,15 +900,15 @@
       const principal = postForm("/faceid", formData)
 
       // Las de la comparación salen a la par.
-      if (compararDuo && face2Blob) lanzarFaceidComparada('duo', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla, anime: anime?.va, cara2: face2Blob })
+      if (compararDuo && face2Blob) lanzarFaceidComparada('duo', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla, estilo: estilo?.id, cara2: face2Blob })
       if (compararPro) lanzarFaceidComparada('pro', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose })
       if (compararPulid) lanzarFaceidComparada('pulid', faceBlob, poseBlob, textContent.trim(), sugerida)
       if (compararFlux2) lanzarFaceidComparada('flux2', faceBlob, poseBlob, textContent.trim(), sugerida)
       if (compararKlein) lanzarFaceidComparada('klein', faceBlob, poseBlob, textContent.trim(), sugerida, { proporcion: proporcionPose })
-      if (compararRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla, anime: anime?.va })
+      if (compararRealvis) lanzarFaceidComparada('realvis', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla, estilo: estilo?.id })
       if (compararLab) {
         for (let casilla = 1; casilla <= casillasLab; casilla++) {
-          lanzarFaceidComparada('lab', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla, anime: anime?.va, casilla })
+          lanzarFaceidComparada('lab', faceBlob, poseBlob, textContent.trim(), sugerida, { seed: semilla, estilo: estilo?.id, casilla })
         }
       }
       const result = await principal
@@ -922,6 +923,7 @@
       progress = 100
       faceIDGeneratedImage = imageUrl
       estadoFaceid = 'lista'
+      if (estilo?.id) pasarTurno(estilo.id)
       medir('faceid_creada')
       fondo?.zaz()
       terminarGalaxia()
@@ -1016,8 +1018,8 @@
       cls.labels.includes('explicit') ? 'Con contenido explícito no se usa la cara de un famoso.'
       : cls.characters.length > 1 ? `Aquí hay ${cls.characters.length} personajes (${cls.characters.join(', ')}) y la prueba por ahora es con uno solo.`
       : null
-    const anime = sortearAnime(avisos.instantid_estilo)
-    famoso = { nombre, nota, prompt: null, aviso: null, ficha: null, sinEscena: false, anime }
+    const estilo = estiloInstantid(avisos.instantid_estilo)
+    famoso = { nombre, nota, prompt: null, aviso: null, ficha: null, sinEscena: false, estilo }
     if (nota) return null
     const turno = analisisEnCurso
     const vigente = () => turno === analisisEnCurso
@@ -1028,12 +1030,14 @@
       return null
     }
     const pedir = async (url, sinNombre) => {
-      const r = await generarFamoso({ prompt, nombre, sinNombre, anime: anime?.va, proveedor: await cuentaSugerida(), ...(modo === 'escena' ? { escena: url } : {}) })
+      const r = await generarFamoso({ prompt, nombre, sinNombre, estilo: estilo?.id, proveedor: await cuentaSugerida(), ...(modo === 'escena' ? { escena: url } : {}) })
       if (r?.proveedor) descontarCuota(r.proveedor)
       if (vigente() && r?.famoso) {
         famoso.ficha = r.famoso
         famoso.sinEscena = modo === 'escena' && r.pose === 'foto'
       }
+      // Solo cuenta la que se alcanza a ver: si ya se está creando otra imagen, esa lleva este mismo estilo.
+      if (vigente() && r?.url && estilo?.id) pasarTurno(estilo.id)
       return r
     }
     escena.then(({ url, sinNombre }) => {
@@ -1052,7 +1056,7 @@
   const VECES_KLEIN = 3 // a 2K gasta alrededor de 3 imágenes normales (estimado con la fórmula de su Space)
 
   // Face ID: la misma petición con otro modelo ('pulid', 'flux2', 'realvis' o 'lab'), con las mismas
-  // fotos y la misma cuenta sugerida. `extra`: la semilla compartida de los InstantID y si van en anime; para 'lab', la casilla (desde 1); para 'klein' y 'pro', la proporción de la pose;
+  // fotos y la misma cuenta sugerida. `extra`: la semilla y el estilo compartidos de los InstantID; para 'lab', la casilla (desde 1); para 'klein' y 'pro', la proporción de la pose;
   // para 'duo', `cara2`: la segunda cara de la prueba «Face ID: dos caras».
   function lanzarFaceidComparada(modelo, cara, pose, prompt, sugerida, extra = {}) {
     const llamada = () => {
@@ -1063,7 +1067,7 @@
       datos.append('proveedor', sugerida)
       datos.append('modelo', modelo)
       if (extra.seed) datos.append('seed', extra.seed)
-      if (extra.anime) datos.append('anime', '1')
+      if (extra.estilo) datos.append('estilo', extra.estilo)
       if (extra.casilla) datos.append('casilla', String(extra.casilla))
       if (extra.proporcion) datos.append('proporcion', String(extra.proporcion))
       if (extra.cara2) datos.append('cara2', extra.cara2, extra.cara2.type === 'image/png' ? 'face2.png' : 'face2.jpg')
@@ -1221,8 +1225,8 @@
       console.log('🎨 Estilo automático (Caravaggio):', resultado)
       // Si la imagen ya se pidió, el estilo no llegó a ella: el aviso dice lo que de verdad pasó.
       toastCaravaggio = $t(llevaCaravaggio && !promptTomado ? 'evaluation.caravaggioDynamic' : 'evaluation.noAutoStyle')
-      // Si la de InstantID va en anime, «sin estilo agregado» confundiría: lo dicen los avisos junto a las imágenes.
-      showToastCaravaggio = avisos.caravaggio && !famoso?.anime?.va
+      // Si la de InstantID lleva estilo, «sin estilo agregado» confundiría: lo dicen los avisos junto a las imágenes.
+      showToastCaravaggio = avisos.caravaggio && !famoso?.estilo?.id
       setTimeout(() => { showToastCaravaggio = false }, 4000)
     }
     // Fuera del try: el catch también lo usa, para anotar el error en la bitácora.
@@ -2169,7 +2173,7 @@
 
   /* Fuera de la rejilla no hay nada que las separe de lo de arriba. */
   .nota-caravaggio.suelta,
-  .nota-anime.suelta {
+  .nota-instantid.suelta {
     margin-top: 1.25rem;
   }
 
@@ -3258,10 +3262,12 @@
     {/if}
   {/snippet}
 
-  <!-- Lo mismo para el anime de las imágenes de InstantID; con la bandera en «Libre» no hay nada que decir. -->
-  {#snippet notaAnime({ modo, va })}
-    <strong>Anime en InstantID: {va ? 'sí' : 'no'} se agregó.</strong>
-    {modo === 'anime' ? 'Su bandera está en «Anime»: va en todas.' : va ? 'En el sorteo (50 y 50) sí le tocó.' : 'En el sorteo (50 y 50) no le tocó, así que salió libre.'}
+  <!-- Cuál estilo lleva lo que hizo InstantID; con la bandera en «Libre» no hay nada que decir. `salio`: ya hay
+       imagen, así que el turno ya pasó al siguiente. -->
+  {#snippet notaInstantid({ modo, id, nombre, sigue }, salio)}
+    <strong>Estilo en InstantID: {id ? nombre : 'ninguno'}.</strong>
+    {#if modo === 'mitad'}En el sorteo (50 y 50) le tocó {id ? 'llevar estilo' : 'salir libre'}.{/if}
+    {#if id}Se van turnando {TURNOS}{salio ? `: el siguiente es ${sigue}` : ''}.{/if}
   {/snippet}
 
   <!-- Un recuadro de las comparaciones de modelos (Imagen y Face ID, solo administradores). -->
@@ -3515,8 +3521,8 @@
     {#if avisos.caravaggio && estiloAutomatico}
     <p class="comparacion-modo famoso-prompt nota-caravaggio">{@render notaCaravaggio()}</p>
     {/if}
-    {#if avisos.caravaggio && famosoImagen && famoso?.anime}
-    <p class="comparacion-modo famoso-prompt nota-anime">{@render notaAnime(famoso.anime)}</p>
+    {#if avisos.caravaggio && famosoImagen && famoso?.estilo}
+    <p class="comparacion-modo famoso-prompt nota-instantid">{@render notaInstantid(famoso.estilo, famosoImagen.estado === 'lista')}</p>
     {/if}
     {#if mejora}
       <div class="nota-mejora en-comparacion">{@render notaMejora()}</div>
@@ -3733,8 +3739,8 @@
       </div>
     {/if}
 
-    {#if esAdmin && avisos.caravaggio && animeFaceid && !isLoading}
-      <p class="comparacion-modo famoso-prompt nota-anime suelta">{@render notaAnime(animeFaceid)}</p>
+    {#if esAdmin && avisos.caravaggio && estiloFaceid && !isLoading}
+      <p class="comparacion-modo famoso-prompt nota-instantid suelta">{@render notaInstantid(estiloFaceid, estadoFaceid === 'lista')}</p>
     {/if}
 
     {#if recuadrosFaceid > 1}
