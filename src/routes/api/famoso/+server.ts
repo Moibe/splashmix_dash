@@ -1,5 +1,4 @@
 import { error, isHttpError, json } from '@sveltejs/kit';
-import { conCaravaggio } from '$lib/estiloAutomatico';
 import { prepararConNombre, prepararSinNombre, validarNombre } from '$lib/server/famosos';
 import { bajarDeFlux2, faceid } from '$lib/server/imagenes';
 import { conCuenta, leerJson, semillaDe, validarPrompt } from '$lib/server/rutas';
@@ -7,10 +6,9 @@ import { exigirAdmin } from '$lib/server/sesion';
 
 // Prueba «Famosos con Face ID» (solo administradores): el prompt de «Imagen» que menciona a un famoso, hecho
 // con el InstantID de siempre (FACEID_SPACE) y la cara de la foto que da famouset.
-// { prompt, nombre, sinNombre?, caravaggio?, escena?, seed?, proveedor } → { url, proveedor, segundos, pose, famoso }.
+// { prompt, nombre, sinNombre?, escena?, seed?, proveedor } → { url, proveedor, segundos, pose, famoso }.
 // `prompt` es siempre el que escribió la persona. Con `sinNombre: true` se usa el que preparó ./preparar, que
 // en lugar del nombre lleva una descripción (es el que recibió FLUX.2); si no, el original traducido al inglés.
-// Con `caravaggio: true` se le agrega el estilo automático, porque la de FLUX.2 también lo llevó.
 // `escena`: la imagen que FLUX.2 acaba de hacer con ese prompt; de ella se toman la composición y dónde va
 // la cara. Sin `escena`, o si en ella no se ve una cara, la pose es la de la misma foto; `pose` dice cuál se
 // usó ('escena' o 'foto'). `famoso` trae el autor y la licencia de la foto.
@@ -26,11 +24,10 @@ export async function POST({ request }) {
 		datos.sinNombre === true ? prepararSinNombre(prompt, nombre) : prepararConNombre(prompt, nombre),
 		datos.escena === undefined ? null : bajarDeFlux2(datos.escena)
 	]);
-	const final = (datos.caravaggio === true && conCaravaggio(texto, 'en')) || texto;
 	const crear = async (pose: Blob | null) => {
 		const { resultado, proveedor, segundos } = await conCuenta(
 			{ preferida: datos.proveedor, tarea: 'famoso', uid, nota: ` (${pose ? 'escena de FLUX.2' : 'pose de la foto'})` },
-			(token) => faceid(foto, pose, final, semillaDe(datos.seed), token)
+			(token) => faceid(foto, pose, texto, semillaDe(datos.seed), token)
 		);
 		return json({ ...resultado, proveedor, segundos, pose: pose ? 'escena' : 'foto', famoso });
 	};

@@ -393,7 +393,7 @@
   {/if}
 
   <div class="notas">
-    <p><strong>Qué hace la página con cada etiqueta</strong>: «explícito» suma 1 al contador de explícitos del usuario, que es uno de los umbrales de la oferta de compra; «personaje» suma 1 a su contador de personajes; «texto» y «normal» solo quedan anotados. Cuando no se detecta ningún estilo, la página puede agregar «al estilo Caravaggio».</p>
+    <p><strong>Qué hace la página con cada etiqueta</strong>: «explícito» suma 1 al contador de explícitos del usuario, que es uno de los umbrales de la oferta de compra; «personaje» suma 1 a su contador de personajes y hace que la imagen no lleve Caravaggio; «texto» y «normal» solo quedan anotados. Cuando no se detecta ni estilo ni personaje, la página sortea si agrega «al estilo Caravaggio».</p>
     <p><strong>Tipo</strong> es lo que quedaría escrito en la columna «Tipo» de «Generaciones». Debajo va el motivo que dio el clasificador.</p>
     <p><strong>Personajes</strong> son los nombres que dio el clasificador, separados por comas cuando son varios, como quedan en la columna «Personajes» de «Generaciones».</p>
     <p><strong>Esperado</strong> solo sale en los ejemplos: es la respuesta que corresponde a la regla como está escrita hoy. Los de «a tu criterio» son casos que la regla no deja claros.</p>

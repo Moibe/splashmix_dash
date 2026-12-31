@@ -448,7 +448,7 @@ export const BANDERAS = [
     tipo: 'si-no',
     porOmision: true,
     titulo: 'Aviso del estilo automático',
-    descripcion: 'Si el prompt no trae estilo, la app sortea (50 y 50) si le agrega «al estilo Caravaggio», y avisa si se agregó o no. A un administrador se lo dice además junto a la imagen, con el motivo. Apagarlo solo quita los avisos: el sorteo sigue igual. La imagen espera a saber si el prompt trae estilo, normalmente uno o dos segundos; si OpenAI tarda más de 8, se crea sin agregarle nada.'
+    descripcion: 'Si el prompt no trae estilo ni pide a un personaje famoso, la app sortea (50 y 50) si le agrega «al estilo Caravaggio», y avisa si se agregó o no. Solo va en las imágenes de FLUX: las de InstantID nunca lo llevan. A un administrador se lo dice además junto a la imagen, con el motivo. Apagarlo solo quita los avisos: el sorteo sigue igual. La imagen espera a saberlo, normalmente uno o dos segundos; si OpenAI tarda más de 8, se crea sin agregarle nada.'
   },
   {
     grupo: 'consola',
