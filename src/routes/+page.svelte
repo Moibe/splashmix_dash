@@ -6,6 +6,7 @@
   import FondoCristal from '$lib/FondoCristal.svelte'
   import Vortice from '$lib/Vortice.svelte'
   import CampoPrompt from '$lib/CampoPrompt.svelte'
+  import GuiaIconos from '$lib/GuiaIconos.svelte'
   import { escucharAvisos, AVISOS_POR_OMISION } from '$lib/banderas'
   import { anotarLlegada, anotarMomento } from '$lib/estudio'
   import { user, loading } from '$lib/authStore'
@@ -298,6 +299,18 @@
   let uploadedImage = $state(null) // Imagen facial cargada por el usuario
   let uploadedPoseImage = $state(null) // Imagen de pose cargada por el usuario
   let faceIDGeneratedImage = $state(null) // Imagen generada con Face ID
+
+  // La guía de los íconos de la imagen (verla en grande, descargarla) sale la primera vez que alguien los ve.
+  // Se recuerda en el navegador con el último «OK»: a quien se va antes le vuelve a salir.
+  const GUIA_VISTA = 'guiaIconosVista'
+  let guiaPendiente = $state(localStorage.getItem(GUIA_VISTA) !== '1')
+  let iconosImagen = $state(null) // el elemento con los dos íconos de la imagen que está en pantalla
+  // Con otra ventana abierta, la guía espera a que se cierre.
+  const hayVentana = $derived((showWelcomeModal && avisos.bienvenida) || showLoginPrompt || showActionCallModal || showFullImage || showFullFaceIDImage || ampliadaComparada !== null)
+  function terminarGuia() {
+    guiaPendiente = false
+    localStorage.setItem(GUIA_VISTA, '1')
+  }
 
 
 
@@ -3496,7 +3509,7 @@
       {#if generatedImage}
         <div class="image-wrapper">
           <img src={generatedImage} alt="Imagen de FLUX.2" ondblclick={() => showFullImage = true} />
-          <div class="image-actions">
+          <div class="image-actions" bind:this={iconosImagen}>
             <button class="action-btn" onclick={() => showFullImage = true} title="Ver en grande" aria-label="Ver en grande la imagen de FLUX.2">⤢</button>
             <button class="action-btn" onclick={downloadImage} title="Descargar imagen" aria-label="Descargar la imagen de FLUX.2">⬇️</button>
           </div>
@@ -3524,11 +3537,11 @@
       {#key generatedImage}
       <div class="image-wrapper">
         <img src={generatedImage} alt="Imagen generada" ondblclick={() => showFullImage = true} />
-        <div class="image-actions">
-          <button class="action-btn" onclick={() => showFullImage = true} title="Ver en grande" aria-label="Ver imagen en grande">
+        <div class="image-actions" bind:this={iconosImagen}>
+          <button class="action-btn" onclick={() => showFullImage = true} title={$t('buttons.viewFullSize')} aria-label={$t('buttons.viewFullSize')}>
             ⤢
           </button>
-          <button class="action-btn" onclick={downloadImage} title="Descargar imagen" aria-label="Descargar imagen">
+          <button class="action-btn" onclick={downloadImage} title={$t('buttons.download')} aria-label={$t('buttons.download')}>
             ⬇️
           </button>
         </div>
@@ -3666,7 +3679,7 @@
             {#if faceIDGeneratedImage}
               <div class="image-wrapper">
                 <img src={faceIDGeneratedImage} alt="Imagen Face ID generada" ondblclick={() => showFullFaceIDImage = true} />
-                <div class="image-actions">
+                <div class="image-actions" bind:this={iconosImagen}>
                   <button class="action-btn" onclick={() => showFullFaceIDImage = true} title={$t('buttons.viewFullSize')} aria-label={$t('buttons.viewFullSize')}>
                     ⤢
                   </button>
@@ -3806,6 +3819,12 @@
         <p class="compra-nota">{$t('purchase.redirectNote')}</p>
       </div>
     </div>
+  {/if}
+
+  {#if guiaPendiente && avisos.guia_iconos && iconosImagen && !isLoading && !preparando && !hayVentana}
+    {#key iconosImagen}
+      <GuiaIconos iconos={iconosImagen} alTerminar={terminarGuia} />
+    {/key}
   {/if}
 
   {#if showFullImage && generatedImage}

@@ -125,5 +125,11 @@
     "probar": "{n, plural, one {Try without an account · # free image} other {Try without an account · # free images}}",
     "confirma": "Confirm you're not a robot to create your image.",
     "entrar": "Connect with Google"
+  },
+  "guia": {
+    "paso": "Step {n} of {total}",
+    "grande": "This icon shows your image on the full screen.",
+    "descargar": "This icon saves the image to your phone or computer.",
+    "ok": "OK, got it"
   }
 }

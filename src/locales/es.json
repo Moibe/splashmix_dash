@@ -125,5 +125,11 @@
     "probar": "{n, plural, one {Probar sin cuenta · # imagen gratis} other {Probar sin cuenta · # imágenes gratis}}",
     "confirma": "Confirma que no eres un robot para crear tu imagen.",
     "entrar": "Conecta con Google"
+  },
+  "guia": {
+    "paso": "Paso {n} de {total}",
+    "grande": "Con este ícono ves tu imagen a pantalla completa.",
+    "descargar": "Con este ícono guardas la imagen en tu teléfono o computadora.",
+    "ok": "OK, entendido"
   }
 }

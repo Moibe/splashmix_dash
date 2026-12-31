@@ -125,5 +125,11 @@
     "probar": "{n, plural, one {Ohne Konto testen · # Bild gratis} other {Ohne Konto testen · # Bilder gratis}}",
     "confirma": "Bestätige, dass du kein Roboter bist, um dein Bild zu erstellen.",
     "entrar": "Mit Google anmelden"
+  },
+  "guia": {
+    "paso": "Schritt {n} von {total}",
+    "grande": "Mit diesem Symbol siehst du dein Bild im Vollbild.",
+    "descargar": "Mit diesem Symbol speicherst du das Bild auf deinem Handy oder Computer.",
+    "ok": "OK, verstanden"
   }
 }

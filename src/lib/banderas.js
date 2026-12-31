@@ -399,6 +399,15 @@ export const BANDERAS = [
   {
     grupo: 'avisos',
     documento: 'avisos',
+    campo: 'guia_iconos',
+    tipo: 'si-no',
+    porOmision: true,
+    titulo: 'Guía de los íconos de la imagen',
+    descripcion: 'La primera vez que alguien ve una imagen suya, dos pasos le señalan los íconos que trae encima: ⤢ para verla en grande y ⬇️ para descargarla, cada uno con su «OK, entendido». Después de los dos ya no le vuelve a salir en ese navegador. Apagada, no le sale a nadie.'
+  },
+  {
+    grupo: 'avisos',
+    documento: 'avisos',
     campo: 'gratis_quedan',
     tipo: 'si-no',
     porOmision: true,
