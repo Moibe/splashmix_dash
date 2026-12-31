@@ -4,7 +4,6 @@
   import { untrack } from 'svelte'
   import LoginButton from '$lib/LoginButton.svelte'
   import MedidoresCuota from '$lib/MedidoresCuota.svelte'
-  import EditorCuotas from '$lib/EditorCuotas.svelte'
   import PanelBanderas from '$lib/PanelBanderas.svelte'
   import PanelUsuarios from '$lib/PanelUsuarios.svelte'
   import PanelEstudio from '$lib/PanelEstudio.svelte'
@@ -16,7 +15,7 @@
   import { user, loading } from '$lib/authStore'
   import { getJSON, postJSON } from '$lib/api'
   import { nombreDeMejora, nombreDelTexto } from '$lib/mejora'
-  import { leerCuotaHf, guardarCuotaHf, escucharCuotaHf } from '$lib/firebase'
+  import { leerCuotaHf, escucharCuotaHf } from '$lib/firebase'
   import { proveedores } from '$lib/proveedores'
   import { cuandoVuelve } from '$lib/recarga'
 
@@ -86,7 +85,6 @@
   // Pestaña "Tokens de HF": una fila por cuenta, con su cuota real (la lee el servidor) y su contador y su
   // recarga diaria leídos de Firestore.
   let tokens = $state(null)
-  let editandoCuotas = $state(false)
   // Pestañas "Usuarios" y "Banderas": el panel lee de Firestore por su cuenta. Aquí solo se confirma
   // que quien entra es administrador (lo decide el servidor) y, para actualizar o buscar, se vuelve a montar.
   let vueltaPanel = $state(0)
@@ -187,7 +185,7 @@
         cuentas: respuesta.cuentas.map((c, i) => ({
           ...c,
           contador: cuotas[i]?.existe ? (cuotas[i].segundos ?? 0) : null,
-          // null = nadie la ha fijado; se usa la que le toca por omisión (ver «Editar cuotas»).
+          // null = nadie la ha fijado; se usa la que le toca por omisión (la pone el cron de sulku_cuota).
           recarga: cuotas[i]?.recarga ?? null,
           // Cuándo la recargó el cron por última vez (ms); null si todavía no anota ninguna.
           ultimaRecarga: cuotas[i]?.ultimaRecarga ?? null
@@ -261,7 +259,6 @@
         datos = null
         resumen = null
         tokens = null
-        editandoCuotas = false
         vueltaPanel = 0
         panelOcupado = false
         estado = 'espera'
@@ -282,11 +279,6 @@
   // que contestan el clasificador y el detector de estilos a cada prompt.
   const leerProbador = () => getJSON('/admin/probador')
   const probarClasificadores = (prompts, veces, personajes) => postJSON('/admin/probador', { prompts, veces, personajes })
-
-  function cerrarEditorCuotas(huboCambios) {
-    editandoCuotas = false
-    if (huboCambios) cargarTokens()
-  }
 
   function cambiarTabla(id) {
     if (id === tablaId) return
@@ -409,7 +401,6 @@
           </div>
           {#if tablaId === 'tokens'}
             <div class="acciones">
-              <button class="boton" disabled={!tokens || cargando} onclick={() => (editandoCuotas = true)}>Editar cuotas</button>
               <button class="boton secundario" disabled={cargando} onclick={cargarTokens}>Actualizar</button>
             </div>
           {:else if tablaId === 'estudio' || tablaId === 'probador'}
@@ -534,7 +525,6 @@
               <p><strong>Medidores</strong>: la cuota de GPU que Hugging Face dice que lleva cada cuenta; se reinicia 24 horas después de su primer uso. El servidor la revisa antes de cada imagen y, si a una cuenta no le alcanza, sigue con la siguiente, para no gastar créditos prepagados. Por eso una cuenta PRO se deja de usar un poco antes de llegar al 100 %, y no se usa si su cuota no se puede leer. «Agotada»: ya no le alcanza ni para Face ID, lo que menos pide; a partir del 80 % avisan «Por agotarse».</p>
               <p><strong>Usos</strong>: imágenes y FaceID que salieron bien con el token de esa cuenta{tokens.desde ? ` (anotados desde el ${celda(tokens.desde, 'fecha')})` : ''}. <strong>Sin cuota</strong>: veces que Hugging Face respondió que a la cuenta ya no le quedaba GPU.</p>
               <p><strong>Cuota que le queda</strong> y <strong>Se reinicia</strong>: lo que dice Hugging Face en este momento, lo mismo que los medidores. La cuota de una cuenta vuelve completa exactamente 24 horas después de su primer uso; por eso cada cuenta tiene su hora, cambia de un día a otro y una cuenta sin usar no tiene ninguna.</p>
-              <p><strong>Editar cuotas</strong>: el contador estimado que lleva la app aparte. Solo sugiere con qué cuenta empezar; si se equivoca, el servidor pasa a la siguiente, porque antes de cada imagen lee la cuota de verdad. No hace falta mantenerlo al día.</p>
               <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
               <p>Las cifras se actualizan solas unos segundos después de cada imagen.</p>
             </div>
@@ -635,14 +625,6 @@
     {/if}
   </div>
 
-  {#if editandoCuotas && tokens}
-    <EditorCuotas
-      cuentas={tokens.cuentas.filter(llevaContador)}
-      leer={leerCuotaHf}
-      guardar={guardarCuotaHf}
-      cerrar={cerrarEditorCuotas}
-    />
-  {/if}
 </main>
 
 <style>
