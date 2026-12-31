@@ -17,14 +17,10 @@
   import { getJSON, postJSON } from '$lib/api'
   import { nombreDeMejora, nombreDelTexto } from '$lib/mejora'
   import { leerCuotaHf, guardarCuotaHf, escucharCuotaHf } from '$lib/firebase'
-  import { proveedores, process_cost, cuota_diaria, cuotaDiariaDe, imagenesPosibles } from '$lib/proveedores'
-  import { recargaAtrasada } from '$lib/recarga'
+  import { proveedores } from '$lib/proveedores'
+  import { cuandoVuelve } from '$lib/recarga'
 
-  // Las recargas diarias por omisión (PRO y gratis), para explicarlas en las notas.
-  const recargas = [...new Set(Object.values(cuota_diaria))].sort((a, b) => b - a)
   const miles = (v) => v.toLocaleString('es-MX')
-  // La recarga diaria de una cuenta: la fijada en «Editar cuotas» o, si no hay, la que le toca por omisión.
-  const recargaDe = (c) => c.recarga ?? cuotaDiariaDe(c.nombre, c.hf?.pro)
   // Solo las cuentas de la rotación llevan contador; las demás (como "costo") se listan por sus usos.
   const llevaContador = (c) => proveedores.includes(c.nombre)
 
@@ -191,7 +187,7 @@
         cuentas: respuesta.cuentas.map((c, i) => ({
           ...c,
           contador: cuotas[i]?.existe ? (cuotas[i].segundos ?? 0) : null,
-          // null = nadie la ha fijado; se usa la que le toca por omisión (ver recargaDe).
+          // null = nadie la ha fijado; se usa la que le toca por omisión (ver «Editar cuotas»).
           recarga: cuotas[i]?.recarga ?? null,
           // Cuándo la recargó el cron por última vez (ms); null si todavía no anota ninguna.
           ultimaRecarga: cuotas[i]?.ultimaRecarga ?? null
@@ -449,9 +445,8 @@
                   <tr>
                     <th>Cuenta</th>
                     <th>Token</th>
-                    <th>Contador de cuota</th>
-                    <th>Recarga diaria</th>
-                    <th>Última recarga</th>
+                    <th>Cuota que le queda</th>
+                    <th>Se reinicia</th>
                     <th class="num">Usos en 24 h</th>
                     <th class="num">7 días</th>
                     <th class="num">Total</th>
@@ -490,32 +485,25 @@
                           {/if}
                         {/if}
                       </td>
-                      <td>
-                        {#if c.contador === null}
-                          —
-                        {:else}
-                          {miles(c.contador)} s
-                          <span class="sub">≈ {imagenesPosibles(c.contador)} {imagenesPosibles(c.contador) === 1 ? 'imagen' : 'imágenes'}</span>
-                        {/if}
-                      </td>
-                      <td>
-                        {#if !llevaContador(c)}
-                          —
-                        {:else}
-                          {miles(recargaDe(c))} s
-                          {#if c.recarga === null}<span class="sub">por omisión</span>{/if}
-                        {/if}
-                      </td>
-                      <td>
-                        {#if !llevaContador(c)}
-                          —
-                        {:else if c.ultimaRecarga === null}
-                          <span class="sub">sin anotar</span>
-                        {:else}
-                          {celda(c.ultimaRecarga, 'fecha')}
-                          {#if recargaAtrasada(c.ultimaRecarga)}<span class="sub"><span class="marca ambar">atrasada</span></span>{/if}
-                        {/if}
-                      </td>
+                      <!-- Lo que dice Hugging Face de la cuenta (lo mismo que los medidores), no un estimado. -->
+                      {#if !c.turno}
+                        <td>—</td>
+                        <td>—</td>
+                      {:else if c.cuota?.estado !== 'ok'}
+                        <td colspan="2"><span class="sub">Hugging Face no la dio</span></td>
+                      {:else}
+                        <td>
+                          {miles(Math.round(c.cuota.restante))} s
+                          <span class="sub">de {miles(c.cuota.base)} s</span>
+                        </td>
+                        <td>
+                          {#if cuandoVuelve(c.cuota.vuelve)}
+                            {cuandoVuelve(c.cuota.vuelve)}
+                          {:else}
+                            <span class="sub">sin usar: 24 h después de su próximo uso</span>
+                          {/if}
+                        </td>
+                      {/if}
                       <td class="num">{c.uso.ok24h}</td>
                       <td class="num">{c.uso.ok7d}</td>
                       <td class="num">
@@ -531,7 +519,7 @@
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colspan="5">Todas las cuentas</td>
+                    <td colspan="4">Todas las cuentas</td>
                     <td class="num">{totalTokens.ok24h}</td>
                     <td class="num">{totalTokens.ok7d}</td>
                     <td class="num">{totalTokens.okTotal}</td>
@@ -545,9 +533,8 @@
             <div class="notas">
               <p><strong>Medidores</strong>: la cuota de GPU que Hugging Face dice que lleva cada cuenta; se reinicia 24 horas después de su primer uso. El servidor la revisa antes de cada imagen y, si a una cuenta no le alcanza, sigue con la siguiente, para no gastar créditos prepagados. Por eso una cuenta PRO se deja de usar un poco antes de llegar al 100 %, y no se usa si su cuota no se puede leer. «Agotada»: ya no le alcanza ni para Face ID, lo que menos pide; a partir del 80 % avisan «Por agotarse».</p>
               <p><strong>Usos</strong>: imágenes y FaceID que salieron bien con el token de esa cuenta{tokens.desde ? ` (anotados desde el ${celda(tokens.desde, 'fecha')})` : ''}. <strong>Sin cuota</strong>: veces que Hugging Face respondió que a la cuenta ya no le quedaba GPU.</p>
-              <p><strong>Contador de cuota</strong>: el estimado que lleva la app ({process_cost} s por imagen). Solo decide con qué cuenta se empieza.</p>
-              <p><strong>Recarga diaria</strong>: el valor al que el contador vuelve una vez al día (lo pone el cron de <code>sulku_cuota</code> en el servidor). Las dos cifras se fijan con «Editar cuotas»; una cuenta «por omisión» recibe {recargas.map((r) => `${miles(r)} s`).join(' o ')} según la lista de ese cron.</p>
-              <p><strong>Última recarga</strong>: cuándo recargó el cron a la cuenta por última vez; llenarla a mano no cuenta. «Atrasada» quiere decir que pasó más de un día sin recargarla, y «sin anotar», que el cron todavía no ha pasado por ella.</p>
+              <p><strong>Cuota que le queda</strong> y <strong>Se reinicia</strong>: lo que dice Hugging Face en este momento, lo mismo que los medidores. La cuota de una cuenta vuelve completa exactamente 24 horas después de su primer uso; por eso cada cuenta tiene su hora, cambia de un día a otro y una cuenta sin usar no tiene ninguna.</p>
+              <p><strong>Editar cuotas</strong>: el contador estimado que lleva la app aparte. Solo sugiere con qué cuenta empezar; si se equivoca, el servidor pasa a la siguiente, porque antes de cada imagen lee la cuota de verdad. No hace falta mantenerlo al día.</p>
               <p><strong>Duración media</strong>: lo que tardó cada llamada en los últimos 7 días, con la espera en cola incluida.</p>
               <p>Las cifras se actualizan solas unos segundos después de cada imagen.</p>
             </div>
@@ -1000,11 +987,6 @@
   .marca.gris {
     background: #f1f5f9;
     color: #64748b;
-  }
-
-  .marca.ambar {
-    background: #fef3c7;
-    color: #92400e;
   }
 
   tr.apagada td {
