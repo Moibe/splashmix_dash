@@ -133,6 +133,16 @@ CUÁNDO NO HACERLO (juzga la escena como si en ella salieran esas dos personas r
 
 Devuelve SOLO json con los campos {"prompt": "...", "izquierda": 1, "motivo": "", "quien": []}.`;
 
+// Se agrega a cualquiera de las dos cuando el prompt nombra a alguien más: el papel que hace una de esas personas,
+// o las que ya no caben (van las dos primeras; las demás salen del prompt por completo).
+const INSTRUCCIONES_OTROS_NOMBRES = `
+
+OTROS NOMBRES: el prompt nombra además a los que vienen en "Otros nombres". Su cara no se usa y por eso no recibes su foto. Ninguno puede quedar con su nombre, ni con el de quien lo interpreta, ni con pistas. Qué hacer con cada uno:
+- Si es el papel o el disfraz de una de las personas de las fotos ("Daniel Craig como James Bond"), son la misma persona: descríbela con ese vestuario, sin nombres (el esmoquin de un agente secreto, la armadura de un superhéroe). Eso no es motivo de "no_aparece".
+- Si solo se le nombra por su estilo, por una obra suya o porque algo lleva su imagen o su nombre, conserva eso, descrito sin el nombre.
+- Si es alguien más que saldría en la imagen, quítalo por completo: escribe el prompt como si nunca lo hubiera mencionado, sin poner a nadie en su lugar, y ajusta las cantidades y lo que hacían juntos ("los tres brindan" queda en los dos brindando). La gente que el prompt pide sin nombrarla (un público, un equipo) sí se queda.
+Que haya otros nombres no es motivo para dejar "prompt" vacío.`;
+
 // Con la imagen que hizo FLUX.2 y ese prompt: si dejó a cada quien en el lado que se le pidió. Si no, las caras se
 // intercambian antes de mandarlas a InstantID.
 const INSTRUCCIONES_LUGARES = `Ves una imagen hecha por un modelo a partir de un prompt con dos personas. El prompt dice cuál va a la izquierda y cuál a la derecha, pero a veces el modelo las pone al revés: tu tarea es decir si pasó eso.
@@ -227,7 +237,7 @@ async function consultar(instrucciones: string, prompt: string, esperaMs = 30_00
 }
 
 // Hasta cuántos personajes se toman de un prompt, y lo más largo que puede ser un nombre.
-const MAX_PERSONAJES = 8;
+export const MAX_PERSONAJES = 8;
 const MAX_NOMBRE = 60;
 
 // Los nombres que dio el clasificador, limpios: solo textos, sin vacíos ni repetidos, y sin comas
@@ -308,15 +318,17 @@ export type SinNombres =
 	| { prompt: null; noSeUsa?: undefined; error: string };
 
 // El prompt en inglés con una descripción de cada persona (una o dos), sacada de su foto, donde estaba su nombre.
-// `nombres`: el que da el clasificador y los que da famouset (persona y personaje); ninguno debe quedar.
-export async function quitarNombres(prompt: string, personas: { nombres: string[]; foto: Blob }[]): Promise<SinNombres> {
+// `nombres`: el que da el clasificador y los que da famouset (persona y personaje); ninguno debe quedar. `otros`: los
+// demás que nombra el prompt y de los que no se usa la cara, cada uno con sus nombres; tampoco deben quedar.
+export async function quitarNombres(prompt: string, personas: { nombres: string[]; foto: Blob }[], otros: string[][] = []): Promise<SinNombres> {
 	const quienes = personas.map((p) => p.nombres.join(' / '));
+	const deOtros = otros.length ? { instrucciones: INSTRUCCIONES_OTROS_NOMBRES, renglon: [`Otros nombres: ${otros.map((o) => o.join(' / ')).join(', ')}`] } : { instrucciones: '', renglon: [] };
 	const [datos, err] =
 		personas.length === 1
-			? await consultar(INSTRUCCIONES_SIN_NOMBRE, `${prompt}\nNombre: ${quienes[0]}`, ESPERA_MEJORAR_MS, [{ imagen: personas[0].foto }])
+			? await consultar(INSTRUCCIONES_SIN_NOMBRE + deOtros.instrucciones, [prompt, `Nombre: ${quienes[0]}`, ...deOtros.renglon].join('\n'), ESPERA_MEJORAR_MS, [{ imagen: personas[0].foto }])
 			: await consultar(
-					INSTRUCCIONES_SIN_NOMBRES,
-					[prompt, ...quienes.map((q, i) => `Persona ${i + 1}: ${q}`)].join('\n'),
+					INSTRUCCIONES_SIN_NOMBRES + deOtros.instrucciones,
+					[prompt, ...quienes.map((q, i) => `Persona ${i + 1}: ${q}`), ...deOtros.renglon].join('\n'),
 					ESPERA_DOS_MS,
 					personas.map((p, i) => ({ imagen: p.foto, rotulo: `Foto de la persona ${i + 1}:` }))
 				);
@@ -327,7 +339,7 @@ export async function quitarNombres(prompt: string, personas: { nombres: string[
 	}
 	const nuevo = typeof datos?.prompt === 'string' ? datos.prompt.replace(/\s+/g, ' ').trim().slice(0, MAX_PROMPT) : '';
 	if (err || !nuevo) return { prompt: null, error: err || 'OpenAI no dio el prompt sin el nombre' };
-	if (quedaElNombre(nuevo, personas.flatMap((p) => p.nombres))) return { prompt: null, error: 'OpenAI no lo quitó del todo' };
+	if (quedaElNombre(nuevo, [...personas.flatMap((p) => p.nombres), ...otros.flat()])) return { prompt: null, error: 'OpenAI no lo quitó del todo' };
 	return { prompt: nuevo, izquierda: personas.length === 2 && Number(datos?.izquierda) === 2 ? 1 : 0 };
 }
 

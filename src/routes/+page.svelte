@@ -92,11 +92,14 @@
   // La tercera (bandera «Comparar también con FLUX.3 Image»): FLUX.3 Image por fal.ai, de pago.
   let comparacionPro = $state(null)
   let segundosFlux2 = $state(null)
+  // Si el filtro de FLUX.2 bloqueó la imagen, lo que de verdad recibió: { prompt, como, reescribir }, donde `como`
+  // dice en qué cambió lo que se escribió. null = no pasó, o quien crea no es administrador.
+  let promptBloqueado = $state(null)
   // Prueba «Famosos con Face ID» (bandera del mismo nombre, solo administradores): si el prompt pide a uno o
-  // a dos famosos, la misma imagen con InstantID y sus caras, que da famouset. `famoso`: { nombres, nota, prompt,
+  // a varios famosos, la misma imagen con InstantID y las caras de los dos primeros, que da famouset. `famoso`: { nombres, nota, prompt,
   // aviso, fichas, sinEscena, estilo }; con `nota` no se hizo, y dice por qué; `prompt` es el que recibieron las dos
   // imágenes, con una descripción en lugar de cada nombre, y `aviso` dice por qué salieron con ellos si no se
-  // pudieron quitar, o que a uno solo se le menciona; `fichas` es quién salió y de quién es cada foto (con dos, de
+  // pudieron quitar, o qué pasó con los demás que se nombran; `fichas` es quién salió y de quién es cada foto (con dos, de
   // izquierda a derecha); `sinEscena` = en la imagen de FLUX.2 no se vio una cara y la pose es la de su foto. null =
   // no aplica.
   let famoso = $state(null)
@@ -1012,17 +1015,16 @@
 
   // Prueba «Famosos con Face ID»: con lo que dijo el clasificador (`cls`) de la imagen en curso, pide la del
   // famoso en cuanto sale la de FLUX.2. `modo`: 'escena' (copia la composición de esa imagen) o 'foto' (la
-  // pose de su foto). `escena`: promesa con { url, sinNombre } de la imagen de FLUX.2; sin url, no salió.
+  // pose de su foto). `escena`: promesa con { url, sinNombre } de la imagen de FLUX.2; sin url, no salió, y sin
+  // `sinNombre` ni siquiera se le pidió.
   // Con `quitarNombre`, antes pide el prompt con una descripción del famoso en lugar de su nombre, y lo
   // regresa para que FLUX.2 lo use también. null = FLUX.2 va con el prompt de siempre.
-  // Con dos famosos la hace el InstantID de dos caras, y siempre con la escena: ninguna foto los trae juntos.
+  // Con dos famosos la hace el InstantID de dos caras, y siempre con la escena: ninguna foto los trae juntos. Con
+  // más de dos, el servidor se queda con las dos primeras personas y quita a las demás del prompt.
   async function lanzarFamoso(cls, { modo, quitarNombre, prompt, escena }) {
     if (!cls.labels.includes('specific_character') || cls.characters.length === 0) return null
     const nombres = cls.characters
-    const nota =
-      cls.labels.includes('explicit') ? 'Con contenido explícito no se usa la cara de un famoso.'
-      : nombres.length > 2 ? `Aquí hay ${nombres.length} personajes (${nombres.join(', ')}) y la prueba por ahora es con uno o con dos.`
-      : null
+    const nota = cls.labels.includes('explicit') ? 'Con contenido explícito no se usa la cara de un famoso.' : null
     const estilo = estiloInstantid(avisos.instantid_estilo)
     famoso = { nombres, nota, prompt: null, aviso: null, fichas: null, sinEscena: false, estilo }
     if (nota) return null
@@ -1034,7 +1036,7 @@
       famoso.nota = preparado.nota
       return null
     }
-    // Los que de verdad salen: si a uno de los dos solo se le menciona, queda el otro.
+    // Los que ponen su cara: no van los que solo se mencionan, ni los que ya no cupieron.
     const salen = preparado.nombres ?? nombres
     famoso.nombres = salen
     famoso.aviso = preparado.aviso ?? null
@@ -1054,14 +1056,13 @@
     }
     escena.then(({ url, sinNombre }) => {
       if (!vigente()) return
+      const conNombre = quitarNombre && sinNombre === false ? `No se ${dos ? 'pudieron quitar los nombres' : 'pudo quitar el nombre'} de ${quienes} del prompt (${preparado.falla ?? 'tardó demasiado'})` : null
       // Si FLUX.2 no dio imagen (por ejemplo, porque su filtro rechazó el prompt), la del famoso tampoco se hace.
       if (!url) {
-        famoso.nota = `FLUX.2 no dio imagen, así que la de ${quienes} no se hizo.`
+        famoso.nota = `FLUX.2 no dio imagen, así que la de ${quienes} no se hizo.${conNombre ? ` ${conNombre}.` : ''}`
         return
       }
-      if (quitarNombre && !sinNombre) {
-        famoso.aviso = `No se ${dos ? 'pudieron quitar los nombres' : 'pudo quitar el nombre'} de ${quienes} del prompt (${preparado.falla ?? 'tardó demasiado'}), así que las imágenes salieron con ${dos ? 'ellos' : 'él'}.`
-      }
+      if (conNombre) famoso.aviso = `${conNombre}, así que las imágenes salieron con ${dos ? 'ellos' : 'él'}.`
       lanzarComparada('Famoso', () => pedir(url, sinNombre), null, () => famosoImagen, (v) => (famosoImagen = v))
     })
     return preparado.prompt ?? null
@@ -1144,6 +1145,7 @@
     
     if (!textContent.trim()) {
       error = $t('messages.writeFirst')
+      promptBloqueado = null
       errorReintentable = false
       return
     }
@@ -1205,6 +1207,7 @@
     const escena = new Promise((resolver) => (darEscena = resolver)) // la imagen de FLUX.2: { url, sinNombre }
     famoso = null
     famosoImagen = null
+    promptBloqueado = null
     mejora = null
     segundosFlux2 = null
     ampliadaComparada = null
@@ -1248,6 +1251,8 @@
     // Para la bitácora (también la de errores): cómo se mejoró el prompt de esta imagen y el texto que
     // dio OpenAI. null = el intento no llegó a ese punto.
     let anotadoMejora = null
+    // Lo que se le mandó a FLUX.2: { prompt, como, reescribir, sinNombre }. null = no se llegó a mandar.
+    let enviado = null
 
     try {
       console.log('🎨 Generando imagen con prompt:', textContent)
@@ -1406,6 +1411,11 @@
       const conOpenAI = sinNombre ? { modo: 'sin_nombre', estado: 'ok' } : estadoOpenAI ? { modo: modoOpenAI, estado: estadoOpenAI } : null
       anotadoMejora = { como: comoSeMejoro(conOpenAI, reescribir), prompt: sinNombre ?? deOpenAI }
       const inicioFlux2 = Date.now()
+      const comoVa =
+        sinNombre ? `con una descripción en lugar de ${enLista.format(famoso.nombres)}`
+        : deOpenAI ? `ya ${modoOpenAI === 'traducir' ? 'traducido al inglés' : 'mejorado con OpenAI'}`
+        : 'tal como lo escribiste'
+      enviado = { prompt: pedido.prompt, como: comoVa + (caravaggioEnImagen ? ' y con el estilo Caravaggio al final' : ''), reescribir, sinNombre: sinNombre !== null }
       const principal = generarImagen({ ...pedido, reescribir })
       // FLUX.3 sale a la par con el mismo prompt y semilla.
       if (comparar) lanzarFlux3({ ...pedido, modo: modoComparar })
@@ -1533,6 +1543,7 @@
       // Al usuario, un mensaje que diga qué pasó y qué hacer; el detalle va a la consola y a la bitácora.
       error = $t(`errores.${caso}`)
       errorReintentable = SE_PUEDE_REINTENTAR.has(caso)
+      if (caso === 'filtro' && esAdmin && !sinCuenta) promptBloqueado = enviado
       if (caso === 'sesion') pedirCuenta()
 
       // Guardar log de error en la bitácora (también el de quien usa las gratis sin cuenta)
@@ -1541,7 +1552,7 @@
         await registrarErrorEnAPI(quien, cleanedPrompt, err.message, err.proveedor ?? 'ninguna', anotadoMejora)
       }
     } finally {
-      darEscena({ url: null }) // si ya se dio la imagen, esto no cambia nada
+      darEscena({ url: null, sinNombre: enviado?.sinNombre }) // si ya se dio la imagen, esto no cambia nada
       clearInterval(progressInterval)
       isLoading = false
       anotando = false
@@ -3294,12 +3305,11 @@
     {/if}
   {/snippet}
 
-  <!-- Cuál estilo lleva lo que hizo InstantID; con la bandera en «Libre» no hay nada que decir. `salio`: ya hay
-       imagen, así que el turno ya pasó al siguiente. -->
-  {#snippet notaInstantid({ modo, id, nombre, sigue }, salio)}
+  <!-- Cuál estilo lleva lo que hizo InstantID; con la bandera en «Libre» no hay nada que decir. -->
+  {#snippet notaInstantid({ modo, id, nombre })}
     <strong>Estilo en InstantID: {id ? nombre : 'ninguno'}.</strong>
     {#if modo === 'mitad'}En el sorteo (50 y 50) le tocó {id ? 'llevar estilo' : 'salir libre'}.{/if}
-    {#if id}Se van turnando {TURNOS}{salio ? `: el siguiente es ${sigue}` : ''}.{/if}
+    {#if id}Se turnan al azar {TURNOS}: salen los tres antes de que se repita uno.{/if}
   {/snippet}
 
   <!-- Un recuadro de las comparaciones de modelos (Imagen y Face ID, solo administradores). -->
@@ -3469,6 +3479,14 @@
     </div>
   {/if}
 
+  <!-- El filtro de FLUX.2 bloqueó la imagen: qué fue lo que recibió (solo administradores). -->
+  {#if error && promptBloqueado}
+    <div class="famoso-ficha prompt-bloqueado">
+      <p><strong>Lo que recibió FLUX.2</strong>, {promptBloqueado.como}: «{promptBloqueado.prompt}»</p>
+      <p>Su filtro revisa ese texto y también la imagen que salió de él, y no dice cuál de los dos bloqueó.{promptBloqueado.reescribir ? ' Además, su Space lo reescribió antes de crear y no dice cómo quedó.' : ''}</p>
+    </div>
+  {/if}
+
   {#if showRating && generatedImage}
     <div class="rating-box">
       <p class="rating-title">{$t('rating.title')}</p>
@@ -3554,7 +3572,7 @@
     <p class="comparacion-modo famoso-prompt nota-caravaggio">{@render notaCaravaggio()}</p>
     {/if}
     {#if avisos.caravaggio && famosoImagen && famoso?.estilo}
-    <p class="comparacion-modo famoso-prompt nota-instantid">{@render notaInstantid(famoso.estilo, famosoImagen.estado === 'lista')}</p>
+    <p class="comparacion-modo famoso-prompt nota-instantid">{@render notaInstantid(famoso.estilo)}</p>
     {/if}
     {#if mejora}
       <div class="nota-mejora en-comparacion">{@render notaMejora()}</div>
@@ -3775,7 +3793,7 @@
     {/if}
 
     {#if esAdmin && avisos.caravaggio && estiloFaceid && !isLoading}
-      <p class="comparacion-modo famoso-prompt nota-instantid suelta">{@render notaInstantid(estiloFaceid, estadoFaceid === 'lista')}</p>
+      <p class="comparacion-modo famoso-prompt nota-instantid suelta">{@render notaInstantid(estiloFaceid)}</p>
     {/if}
 
     {#if recuadrosFaceid > 1}

@@ -7,11 +7,12 @@ import { quedaronAlReves } from '$lib/server/openai';
 import { conCuenta, leerJson, semillaDe, validarPrompt } from '$lib/server/rutas';
 import { exigirAdmin } from '$lib/server/sesion';
 
-// Prueba «Famosos con Face ID» (solo administradores): el prompt de «Imagen» que menciona a un famoso, o a dos,
-// hecho con InstantID y las caras de las fotos que da famouset.
+// Prueba «Famosos con Face ID» (solo administradores): el prompt de «Imagen» que menciona a un famoso, o a varios (van
+// las dos primeras personas), hecho con InstantID y las caras de las fotos que da famouset.
 // { prompt, nombres, sinNombre?, escena?, estilo?, seed?, proveedor } → { url, proveedor, segundos, pose, famosos }.
 // `prompt` es siempre el que escribió la persona. Con `sinNombre: true` se usa el que preparó ./preparar, que
-// en lugar de cada nombre lleva una descripción (es el que recibió FLUX.2); si no, el original traducido al inglés.
+// en lugar de cada nombre lleva una descripción (es el que recibió FLUX.2); si no, el original traducido al inglés, y
+// entonces con más de dos personas no se hace: la tercera sigue en el prompt.
 // `escena`: la imagen que FLUX.2 acaba de hacer con ese prompt; de ella se toman la composición y dónde van
 // las caras. Con un famoso la hace el InstantID de siempre (FACEID_SPACE) y, sin `escena`, o si en ella no se ve
 // una cara, la pose es la de la misma foto; `pose` dice cuál se usó ('escena' o 'foto'). Con dos la hace el de dos

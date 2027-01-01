@@ -99,8 +99,8 @@ export function generarImagenFlux3({ prompt, seed, randomize_seed, proveedor, mo
   return postJSON('/comparar', { prompt, seed, randomize_seed, proveedor, modo })
 }
 
-// Prueba «Famosos con Face ID» (solo administradores): el mismo prompt con InstantID y la cara de cada famoso de
-// `nombres` (uno o dos), de la foto que da famouset. `sinNombre`: usar el prompt que dio quitarNombresFamosos, el
+// Prueba «Famosos con Face ID» (solo administradores): el mismo prompt con InstantID y la cara de los famosos de
+// `nombres` (si son más de dos, las de las dos primeras personas), de la foto que da famouset. `sinNombre`: usar el prompt que dio quitarNombresFamosos, el
 // que recibió FLUX.2. `escena`: la imagen de FLUX.2 de la que se toma la composición. Con dos siempre hace falta;
 // con uno, sin ella, o si en ella no se ve una cara, la pose es la de la foto. `estilo`: el id de uno de
 // ESTILOS_INSTANTID. Devuelve { url, proveedor, segundos, pose, famosos }, donde pose ('escena' o 'foto') es la que
@@ -110,8 +110,8 @@ export function generarFamoso({ prompt, nombres, sinNombre = false, escena, esti
 }
 
 // Para esa misma prueba, antes de crear: el prompt en inglés con una descripción de cada famoso, sacada de su
-// foto, en lugar de su nombre. Devuelve { prompt, nombres, aviso } (los que salen en la imagen y, si a uno solo se le
-// menciona, el aviso); { falla } si no se pudieron quitar (se crea con los nombres), o { nota } si con ese prompt no
+// foto, en lugar de su nombre; con más de dos, a los que ya no caben los quita del prompt. Devuelve
+// { prompt, nombres, aviso } (los que ponen su cara y, si se nombra a alguien más, qué pasó con él); { falla } si no se pudieron quitar (se crea con los nombres), o { nota } si con ese prompt no
 // se hace la imagen de los famosos. Nunca lanza.
 export async function quitarNombresFamosos({ prompt, nombres }) {
   try {
